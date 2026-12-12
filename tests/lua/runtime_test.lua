@@ -473,7 +473,65 @@ elseif case == "last-initial-reply" then
 end
 
 local loginWindow = originalRequire("LoginWindow")
-if case == "packed-slots" then
+if case == "packed-session-read" then
+  loginWindow.OnShowAnimationEnd()
+  menu.create("Original")
+  menu.choose()
+  drain()
+  menu.attach()
+  menu.click("manage-saves")
+  menu.click("rename")
+  menu.get("label-input").text = "Renamed"
+  menu.click("confirm")
+  menu.click("close")
+  local main = bridgePath .. "profile.json"
+  local before = Json.decode(read(main))
+  assert(before.profile._store.slotName == "Renamed")
+  local scene = ProtoEnum.SCENE_TYPE.MAIN_LINE
+  assert(AdventureData.GetSceneData(scene).currentStage == 50110101)
+  local ok, failed = 0, 0
+  local function success() ok = ok + 1 end
+  local function failure(code)
+    assert(code and code == ProtoEnum.RET_CODE.RC_INTERNAL_DATA_ERROR)
+    failed = failed + 1
+  end
+  Net.Send("ChangeNameReq", {}, success, failure)
+  Net.Send("GetSceneInfoReq", {sceneTypes = {scene}})
+  drain()
+  local bytes = read(main)
+  local saved = Json.decode(bytes)
+  assert(saved.revision == before.revision + 1 and saved.profile.scenes[1].currentStage == 50110102,
+    "post-rename transaction did not commit")
+  assert(AdventureData.GetSceneData(scene).currentStage == 50110102, "first queued read used the login snapshot")
+  assert(ok == 1 and failed == 0 and not waiting, "commit did not complete its waiter")
+  Net.Send("ChangeNameReq", {reject = true}, success, failure)
+  drain()
+  assert(ok == 1 and failed == 1 and read(main) == bytes and not waiting and #waiter.waitMsgTable == 0)
+  assert(read(bridgePath .. "diagnostics/lua.log"):find("REVISION_CONFLICT", 1, true))
+elseif case == "packed-slot-retry" then
+  loginWindow.OnShowAnimationEnd()
+  menu.create("First")
+  menu.create("Second")
+  menu.click("slot-1")
+  menu.choose()
+  drain()
+  menu.attach()
+  local calls = 0
+  Net.Send("GetActorInfoReq", {}, function() calls = calls + 1 end)
+  local retry = assert(waiter.waitMsgTable[1].timeoutCallback)
+  menu.click("manage-saves")
+  menu.click("slot-2")
+  menu.choose()
+  menu.click("confirm")
+  loginWindow.OnShowAnimationEnd()
+  drain()
+  assert(calls == 0 and beginHome == 2 and Net.IsConnect() and not waiting)
+  local sequence = Net.msgSequence
+  retry()
+  assert(#queue == 0 and #waiter.waitMsgTable == 0 and Net.msgSequence == sequence,
+    "a timeout retained from the previous slot registered a request on the new login")
+  assert(calls == 0 and not waiting)
+elseif case == "packed-slots" then
   local main = bridgePath .. "profile.json"
   loginWindow.OnShowAnimationEnd()
   assert(menu.get("save-manager"), "login must present save selection")

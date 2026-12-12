@@ -52,6 +52,7 @@
     "transact": "One synchronous writer per PackedStore module. Check operation identity and revision, validate a private draft and commit it together with the receipt. A retry of a known key with matching params returns its result and latest snapshot without writing. A nil key creates a fresh local action.",
     "receipt": "Read by key. With no key read the latest local action. Querying a receipt never seeds or modifies files.",
     "beginSession": "Check the login snapshot revision before incrementing session and revision in one commit.",
+    "requestSession": "Packed handlers receive context.session for the selected login. read() returns an isolated snapshot. transact(key, params, apply) uses the revision advanced by successful current-slot renames and commits. Check the live session, revision and non-recovered main before replay or write. Close invalidates the handle, deferred delivery and timeout retries. Rebuild read replies on the first request after a revision change.",
     "scope": "One active slot per Lua runtime. No interprocess lock, guarantee against sudden power loss, or recovery of operations newer than the surviving backup.",
     "integers": "Preserve signed 64-bit identity and counters without floating-point conversion."
   },

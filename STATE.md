@@ -1,5 +1,14 @@
 # 星落单 APK 施工状态
 
+## 2026-12-13 · T02 当前会话与请求同步子项
+
+从 `test 3678f20` 创建 `feature/t02-slot-session`，[认领 #30](https://github.com/luckyking232/starfall-standalone/issues/30)。固定资源仍为 `ef06c70`。请求使用 `context.session`，当前档改名与业务提交共享修订号。切档或重登使旧对象、延迟响应与超时回调失效。下一次请求在执行时检查版本并重建读响应。见[接入与验收记录](docs/profile-transactions.md)。
+
+- Windows 全量通过 476 项及 55 个子测试。两个符号链接用例在 WSL 补验通过。正式包已在隔离 MuMu Android 15 断网同签升级，实点改名、取消、切档、成员页往返、强停与重进。选档前五档共十份主备文件未改变。
+- 另用 #28 的 `d1ca68a` 本地适配会话，改名后不重登即可完成单抽并在重启后读回。测试证据在 `.local/t02/device`。此组合仍未扣券。正式分支未引入抽卡逻辑或钱包，业务通知、增量同步与红点仍待各自接入。
+
+以下为上一阶段记录。
+
 最后更新于 2026-12-12。功能分支 `feature/t01-profile-transactions` 从 `test c6261fe` 开发，[认领记录 #24](https://github.com/luckyking232/starfall-standalone/issues/24) 与 [PR #25](https://github.com/luckyking232/starfall-standalone/pull/25) 关联。资源引用仍为 `ef06c70`。本次在 T01 提交 `c45508f` 上继续接入 D06 多档管理，合入情况以 GitHub PR 为准。
 
 ## D06 登录选档与本机存档管理

@@ -185,7 +185,7 @@ function Bootstrap.install(store, trace, menu)
   local waiter = require("MsgWaiter")
   local codes = ProtoEnum.RET_CODE
   local replies, generation, starting, skipAutoLogin = nil, 0, false, false
-  local loginWorker, retryGeneration, pendingSlot
+  local loginWorker, retryGeneration, pendingSlot, projectedRevision
 
   local function warn(reason)
     trace(reason)
@@ -194,7 +194,7 @@ function Bootstrap.install(store, trace, menu)
 
   local function discardAttempt()
     generation = generation + 1
-    replies, starting = nil, false
+    replies, projectedRevision, starting = nil, nil, false
     retryGeneration = nil
     net.isConnect = false
     if menu then
@@ -259,7 +259,27 @@ function Bootstrap.install(store, trace, menu)
     if onError then onError(code) end
   end
 
+  local function project(snapshot, cards, fashions)
+    if not cards then cards, fashions = makeCards(snapshot.profile) end
+    replies = buildReplies(snapshot.profile, cards, fashions)
+    projectedRevision = snapshot.revision
+  end
+
+  local storageMessages = {
+    STORAGE_NEWER_VERSION = "存档版本较高，请更新应用",
+    STORAGE_MIGRATION_FAILED = "存档升级失败，已保留原件",
+    STORAGE_INVALID_PROFILE = "存档和备份不可用，已保留原件",
+    STORAGE_ERROR = "存档读写失败，请检查可用空间",
+    REVISION_CONFLICT = "存档已更新，请重新进入",
+    COUNTER_EXHAUSTED = "存档计数已达上限，无法保存",
+  }
+
   local function localSend(name, request, onResponse, onError, sequence, resend)
+    local current = generation
+    local session = menu and menu.slots.session
+    local function active()
+      return current == generation and (not menu or session == menu.slots.session)
+    end
     local command = rawget(Proto.MsgIdByName, name)
     local responseName = command and rawget(Proto.MsgNameByID, command + 100000)
     local responseId = responseName and command + 100000
@@ -269,25 +289,43 @@ function Bootstrap.install(store, trace, menu)
     end
     if responseName and name ~= "HeartBeatReq" and name ~= "ClientAbnormalReportReq" then
       MsgWaiter(responseName, name, function()
+        if not active() then return end
         localSend(name, request, onResponse, onError, sequence, true)
       end, sequence, onResponse, onError)
     end
-    local current = generation
     LeanTween.delayedCall(0.001, function()
-      if current ~= generation then return end
-      local handler = responseName and replies and replies[name]
-      if not handler then
+      if not active() then return end
+      if not (responseName and replies and replies[name]) then
         refuse(name, responseId, sequence, codes.RC_NO_MSG_HANDLER, "当前版本未实现此功能", onError)
         return
       end
-      local ok, envelope = pcall(function()
-        local body = pb.encode(responseName, handler(request or {}))
+      local ok, envelope, rejection = pcall(function()
+        -- Resolve at delivery time. An earlier request in this queue may have
+        -- committed after both requests were registered with MsgWaiter.
+        if session and projectedRevision ~= session:revision() then
+          local latest, reason = session:read()
+          if not latest then return nil, reason end
+          project(latest)
+        end
+        local result, reason = replies[name](request or {}, {
+          session = session, sequence = sequence, resend = resend,
+        })
+        if result == nil then return nil, reason end
+        local body = pb.encode(responseName, result)
         assert(type(body) == "string", "protobuf response encoding failed")
         local packet = pb.encode("Msg", {head = {cmd = responseId, sequence = sequence,
           retCode = codes.RC_OK, resend = resend}, body = body})
         assert(type(packet) == "string", "protobuf envelope encoding failed")
         return packet
       end)
+      if not active() then return end
+      if ok and not envelope then
+        trace("request-rejected " .. name .. " " .. tostring(rejection))
+        local message = storageMessages[rejection] or "操作未完成，请重试"
+        if starting then abortStartup(message)
+        else refuse(name, responseId, sequence, codes.RC_INTERNAL_DATA_ERROR, message, onError) end
+        return
+      end
       if not ok then
         trace("encode-error " .. responseName)
         if starting then
@@ -300,15 +338,6 @@ function Bootstrap.install(store, trace, menu)
       dispatch(responseId, responseName, envelope, current)
     end)
   end
-
-  local storageMessages = {
-    STORAGE_NEWER_VERSION = "存档版本较高，请更新应用",
-    STORAGE_MIGRATION_FAILED = "存档升级失败，已保留原件",
-    STORAGE_INVALID_PROFILE = "存档和备份不可用，已保留原件",
-    STORAGE_ERROR = "存档读写失败，请检查可用空间",
-    REVISION_CONFLICT = "存档已更新，请重新进入",
-    COUNTER_EXHAUSTED = "存档计数已达上限，无法保存",
-  }
 
   local function failLogin(reason)
     skipAutoLogin = true
@@ -365,13 +394,17 @@ function Bootstrap.install(store, trace, menu)
       if snapshot.revision ~= expectedRevision + 1 then return failLogin("REVISION_CONFLICT") end
     end
     local previousRevision = snapshot.revision
-    snapshot, failure = store:beginSession(previousRevision, menu and os.time() or nil)
+    if menu then
+      snapshot, failure = menu.slots:beginSession(previousRevision, os.time())
+    else
+      snapshot, failure = store:beginSession(previousRevision)
+    end
     if current ~= generation then return end
     if not snapshot then return failLogin(failure) end
     if snapshot.revision ~= previousRevision + 1 then return failLogin("REVISION_CONFLICT") end
     if not validProfile(snapshot.profile) then return failLogin("INVALID_PROFILE") end
     if recovered then trace("storage-recovered") end
-    replies = buildReplies(snapshot.profile, cards, fashions)
+    project(snapshot, cards, fashions)
     starting = true
     net.reconnectEnable = true
     trace("local-session " .. tostring(snapshot.session) .. (menu and (" slot=" .. menu.slots.active) or ""))

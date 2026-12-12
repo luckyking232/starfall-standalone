@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "as_of": "2026-12-12",
+  "as_of": "2026-12-13",
   "milestone": {
     "summary": "本机多档管理已在 MuMu 断网验证。登录时选择存档，进入主页后可切换、退出和管理。原版主页与成员导航可用，底包程序和固定资源分仓维护。",
     "boundary": "编队与战斗、招募、完整角色养成及其他业务系统待开发。",
@@ -8,6 +8,42 @@
     "package_name": "dev.fallstar.standalone"
   },
   "evidence": [
+    {
+      "id": "session-host",
+      "kind": "host",
+      "result": "verified",
+      "title": "当前档改名后连续保存，切档后丢弃旧请求",
+      "date": "2026-12-13",
+      "summary": "改名后在同一会话提交测试变更，排队中的下一次场景读取拿到新进度。切档前保留的超时回调无法向新档登记请求。",
+      "details": [
+        "使用正式存档模块和原版等待、场景读取逻辑。测试写入只在宿主夹具中启用。",
+        "验证取消、写入失败、回执重放、另一个登录写入及主档损坏时的版本保护。"
+      ],
+      "links": [
+        {
+          "label": "T02 会话接入与测试",
+          "url": "https://github.com/luckyking232/starfall-standalone/blob/main/docs/profile-transactions.md"
+        }
+      ]
+    },
+    {
+      "id": "session-device",
+      "kind": "device",
+      "result": "verified",
+      "title": "MuMu · 改名、切档和冷启核对",
+      "date": "2026-12-13",
+      "summary": "正式候选断网同签升级，01 档改名后取消第二次修改。切到 02 档打开成员列表，强停重启后重进 01 档，成员和名称均与对应存档一致。",
+      "details": [
+        "改名只更新存档名及修订号。冷启停在选档页时，五份主档和五份备份均与强停前逐字节相同。",
+        "本次正式包没有引入招募分支。"
+      ],
+      "links": [
+        {
+          "label": "当前存档会话验收记录",
+          "url": "https://github.com/luckyking232/starfall-standalone/blob/main/docs/profile-transactions.md"
+        }
+      ]
+    },
     {
       "id": "slots-host",
       "kind": "host",
@@ -465,6 +501,8 @@
         "PackedStore",
         "CAS",
         "T01",
+        "T02",
+        "改名",
         "回执"
       ],
       "boundary": "目前支持本机管理。文件导入导出、跨设备同步和具体玩法的写入仍待接入。",
@@ -472,6 +510,7 @@
         "outcome": "verified",
         "summary": "验证主备版本、操作重送、切换隔离、回收恢复、删除中断和误操作保护。",
         "records": [
+          "session-host",
           "slots-host",
           "t01-host",
           "directory-tests",
@@ -480,8 +519,9 @@
       },
       "device": {
         "outcome": "verified",
-        "summary": "断网实点登录选档、主页切换、退出、回收与恢复。四档跨进程保留。",
+        "summary": "断网实点登录选档、改名、切换、退出、回收与恢复。最近一次冷启核对了五档的主备文件。",
         "records": [
+          "session-device",
           "slots-device",
           "t01-device",
           "directory-device",
