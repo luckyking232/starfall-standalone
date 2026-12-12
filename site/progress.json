@@ -2,12 +2,84 @@
   "schema_version": 1,
   "as_of": "2026-12-12",
   "milestone": {
-    "summary": "既有签名 APK 已通过 MuMu 断网首次准备、原主页与成员导航、冷启及档案验收。底包程序现保存于主仓库，AB/assets 由资源子模块提供；分仓前后 APK 整包一致。",
+    "summary": "本机多档管理已在 MuMu 断网验证。登录时选择存档，进入主页后可切换、退出和管理。原版主页与成员导航可用，底包程序和固定资源分仓维护。",
     "boundary": "编队与战斗、招募、完整角色养成及其他业务系统待开发。",
     "resource_version": "A162.D415.O170.V6",
     "package_name": "dev.fallstar.standalone"
   },
   "evidence": [
+    {
+      "id": "slots-host",
+      "kind": "host",
+      "result": "verified",
+      "title": "多档隔离、切换和回收站",
+      "date": "2026-12-12",
+      "summary": "不同等级的两份合成存档在组合入口来回切换。另测同一操作键在两档的独立结果、已取消的确认、中断清理及错误档保护。",
+      "details": [
+        "Windows 全量通过 470 项及 55 个子测试。两项符号链接用例在 WSL 补验通过。",
+        "独立复核验证正常档、回收档、清理中断、未来版本及仅存备份等状态共存。"
+      ],
+      "links": [
+        {
+          "label": "存档管理说明与验证范围",
+          "url": "https://github.com/luckyking232/starfall-standalone/blob/main/docs/save-manager.md"
+        }
+      ]
+    },
+    {
+      "id": "slots-device",
+      "kind": "device",
+      "result": "verified",
+      "title": "MuMu · 登录选档与主页管理",
+      "date": "2026-12-12",
+      "summary": "同签升级识别 01 号旧档，新建 02 后在主页切回 01，退出后删除并恢复 02。四档断网强停冷启时，选档前六份主备文件均未变化。",
+      "details": [
+        "冷启后重新打开 02，原进度保持。取消一次永久删除，逐一确认清除三个临时档后保留原档，退出游戏后进程已结束。",
+        "签名包 SHA-256 b8f98a8f06013cad4ff82fc4c20cb696f715c99fd1f84664f67d41ca2ee0f274"
+      ],
+      "links": [
+        {
+          "label": "多档设备验收",
+          "url": "https://github.com/luckyking232/starfall-standalone/blob/main/docs/save-manager.md"
+        }
+      ]
+    },
+    {
+      "id": "t01-host",
+      "kind": "host",
+      "result": "verified",
+      "title": "共享存档与操作回执",
+      "date": "2026-12-12",
+      "summary": "验证单笔提交、重送、重入、迁移、备份中断和跨进程恢复。正式组合入口读取代表事务后的账号等级，重新登录仍一致。",
+      "details": [
+        "Windows 全套 460 项通过，55 个子测试通过，两个符号链接用例在 WSL 补验通过。",
+        "独立复核覆盖六种高版本文档分别作为主档和备份的 12 种情形。"
+      ],
+      "links": [
+        {
+          "label": "T01 接入与回归",
+          "url": "https://github.com/luckyking232/starfall-standalone/blob/main/docs/profile-transactions.md"
+        }
+      ]
+    },
+    {
+      "id": "t01-device",
+      "kind": "device",
+      "result": "verified",
+      "title": "T01 同签升级与离线恢复",
+      "date": "2026-12-12",
+      "summary": "MuMu Android 15 同签升级后进入本地账号。强停并断网重启，原有业务字段保持一致。",
+      "details": [
+        "签名包 SHA-256 4017e753220aace05cd3dbeffe4417d880bf05518111535aef511e7382904cec",
+        "设备实测高版本拒绝、双坏档原件保留和有效备份恢复。"
+      ],
+      "links": [
+        {
+          "label": "T01 验收记录",
+          "url": "https://github.com/luckyking232/starfall-standalone/blob/main/docs/profile-acceptance.md"
+        }
+      ]
+    },
     {
       "id": "mumu-navigation",
       "kind": "device",
@@ -349,7 +421,7 @@
       "area": "profile",
       "implementation": "available",
       "title": "断网冷启动与本地账号",
-      "summary": "本地账号进入原主页，同签升级与物理断网冷启动保留账号和原档业务字段。",
+      "summary": "在登录页选择本机存档后进入原主页。同签升级与断网冷启保留原档业务字段。",
       "keywords": [
         "离线",
         "本地身份",
@@ -358,7 +430,7 @@
         "UID",
         "冷启"
       ],
-      "boundary": "本轮新档在断网冷启后全部业务字段一致；旧档等级迁移与同签覆盖升级仍引用历史设备记录。",
+      "boundary": "每个存档独立记录进度。新档沿用相同的本地账号起点。旧档等级迁移另见历史设备记录。",
       "host": {
         "outcome": "verified",
         "summary": "本地运行时处理账号、会话和旧档迁移，宿主回归覆盖对应行为。",
@@ -369,8 +441,9 @@
       },
       "device": {
         "outcome": "verified",
-        "summary": "新实例首次与冷启持续无默认网络，两个进程进入同一本地账号，档案业务字段全等。",
+        "summary": "强停并断网冷启时等候玩家选档，选档前所有存档文件保持原样。",
         "records": [
+          "slots-device",
           "directory-device",
           "mumu-navigation"
         ]
@@ -379,29 +452,38 @@
     {
       "id": "RUN-04",
       "area": "profile",
-      "implementation": "implemented",
-      "title": "本地档案保存与恢复",
-      "summary": "本地 JSON 主档和备份使用校验、原子发布与版本冲突检查。",
+      "implementation": "available",
+      "title": "存档选择、切换与恢复",
+      "summary": "登录先选档，主页可以打开存档管理。新建、重命名、退出、回收与恢复分别作用于所选档，各档独立保存进度、备份和回执。",
       "keywords": [
         "存档",
         "备份",
+        "多档",
+        "回收站",
+        "D06",
         "64 位",
         "PackedStore",
-        "CAS"
+        "CAS",
+        "T01",
+        "回执"
       ],
-      "boundary": "宿主回归覆盖异常与恢复路径。设备验收覆盖同签升级和断网冷启中的档案保持。",
+      "boundary": "目前支持本机管理。文件导入导出、跨设备同步和具体玩法的写入仍待接入。",
       "host": {
         "outcome": "verified",
-        "summary": "完整宿主回归覆盖主档、备份校验、版本冲突与 64 位字段。",
+        "summary": "验证主备版本、操作重送、切换隔离、回收恢复、删除中断和误操作保护。",
         "records": [
+          "slots-host",
+          "t01-host",
           "directory-tests",
           "directory-build"
         ]
       },
       "device": {
         "outcome": "verified",
-        "summary": "本轮冷启前后业务 profile 全字段一致，仅预期会话与存档修订号增加。",
+        "summary": "断网实点登录选档、主页切换、退出、回收与恢复。四档跨进程保留。",
         "records": [
+          "slots-device",
+          "t01-device",
           "directory-device",
           "mumu-navigation"
         ]

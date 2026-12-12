@@ -1,8 +1,10 @@
 import subprocess
+import sys
 
 import pytest
 
 from tools.project_inputs import REFERENCE_ROOT, ROOT
+from tools.compose_packed_runtime import compose
 from tools.toolchain import lua_command
 
 
@@ -16,11 +18,40 @@ def stage_runtime(tmp_path):
 
 def run_case(case, tmp_path):
     result = subprocess.run(
-        [lua_command(), str(ROOT / "tests/lua/runtime_test.lua"), str(ROOT), str(REFERENCE_ROOT), str(tmp_path), case],
+        [lua_command(), str(ROOT / "tests/lua/runtime_test.lua"), str(ROOT), str(REFERENCE_ROOT), str(tmp_path), case,
+         sys.executable],
         encoding="utf-8", errors="replace", capture_output=True, cwd=ROOT, check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert f"RUNTIME_OK {case}" in result.stdout
+
+
+@pytest.mark.parametrize("case", (
+    "packed-legacy", "packed-backup", "packed-newer", "packed-broken",
+    "packed-backup-cancel", "packed-backup-retry", "packed-backup-cancel-retry",
+    "packed-backup-session-failure",
+))
+def test_production_login_and_profile_protection(tmp_path, case):
+    (tmp_path / "StarfallStandalone/diagnostics").mkdir(parents=True)
+    (tmp_path / "o").write_bytes(compose(ROOT / "runtime", ROOT / "config/local-seed.json"))
+    run_case(case, tmp_path)
+    if case in ("packed-legacy", "packed-backup"):
+        run_case("packed-restart", tmp_path)
+
+
+def test_committed_profile_reaches_original_reader_and_survives_restart(tmp_path):
+    (tmp_path / "StarfallStandalone/diagnostics").mkdir(parents=True)
+    (tmp_path / "o").write_bytes(compose(ROOT / "runtime", ROOT / "config/local-seed.json"))
+    run_case("packed-change", tmp_path)
+    run_case("packed-replay", tmp_path)
+
+
+def test_packed_save_selection_management_and_switch(tmp_path):
+    (tmp_path / "StarfallStandalone/diagnostics").mkdir(parents=True)
+    for slot in range(2, 7):
+        (tmp_path / f"StarfallStandalone/slots/{slot}").mkdir(parents=True)
+    (tmp_path / "o").write_bytes(compose(ROOT / "runtime", ROOT / "config/local-seed.json"))
+    run_case("packed-slots", tmp_path)
 
 
 @pytest.mark.parametrize("case", ("json", "store", "home", "refusal", "broken-storage", "broken-seed"))

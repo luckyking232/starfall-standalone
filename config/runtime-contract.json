@@ -28,7 +28,7 @@
     "runtimeAsset": "assets/standalone.lua",
     "runtimeAssetOffset": 128,
     "alignment": "Android ZIP alignment extra 0xd935 with 128-byte alignment, verified after zipalign and APK signing.",
-    "runtimeComposition": ["StandaloneJson", "PackedStore", "StandaloneBootstrap", "config/local-seed.json"],
+    "runtimeComposition": ["StandaloneJson", "PackedStore", "StandaloneBootstrap", "StandaloneSlots", "StandaloneSaveMenu", "StandaloneSaveView", "config/local-seed.json"],
     "sourceApkPath": "Unity Application.dataPath",
     "loader": "Read only 128 plus the exact runtime size from the APK, discard the prefix and execute the Lua chunk."
   },
@@ -37,14 +37,27 @@
     "main": "StarfallStandalone/profile.json",
     "backup": "StarfallStandalone/profile.backup.json",
     "envelope": {"schema": 1, "revision": "nonnegative signed 64-bit integer", "session": "nonnegative signed 64-bit integer", "profile": "validated local account object"},
-    "load": "Seed only when both copies are missing. Validate envelope and Bootstrap.validProfile business rules. Recover a bad main from a valid backup; reject two bad copies.",
-    "save": "Compare expectedRevision and increment revision. Flush and close a same-directory pending file, then rename atomically. Preserve a validated backup through interrupted publication.",
-    "beginSession": "Atomically increment session and revision in the same snapshot.",
+    "slots": {
+      "first": "Slot 1 uses the original main and backup paths without moving them.",
+      "additional": "StarfallStandalone/slots/<integer ID>/profile.json and profile.backup.json. Names are display data only.",
+      "selection": "Show the chooser at login. Listing and selection never seed a missing account. Only explicit creation initializes a managed slot.",
+      "metadata": "profile._store.slotName and lastPlayed are optional. lastPlayed records session start in Unix seconds.",
+      "deletion": "Publish a deleted marker for reversible removal. Confirmed purge first changes it to purging, then removes only the two snapshots and their pending writes. Retain the marker to retire the ID."
+    },
+    "load": "Refuse a higher envelope, profile or _store schema in either copy. An I/O or migration error stops loading. A missing or invalid main may recover a validated backup with recovered=true.",
+    "profile": {"schema": 1, "lists": ["cards", "items", "badges", "teams", "storyList", "scenes"], "reserved": "_store"},
+    "ledger": {"path": "profile._store", "schema": 1, "lastUid": "nonnegative signed 64-bit high-water mark", "lastAction": "nonnegative sequential local action count", "receipts": "object keyed by operation, containing key, revision, params and result"},
+    "migration": "Legacy v1 without _store is upgraded in memory. Convert empty object representations of items, badges, teams and storyList to lists. Retain unknown business fields. Publish on the next successful commit.",
+    "save": "Login compatibility only. Compare expectedRevision and increment revision. Flush and close a same-directory pending file, then rename atomically. Only a validated main can rotate into backup.",
+    "transact": "One synchronous writer per PackedStore module. Check operation identity and revision, validate a private draft and commit it together with the receipt. A retry of a known key with matching params returns its result and latest snapshot without writing. A nil key creates a fresh local action.",
+    "receipt": "Read by key. With no key read the latest local action. Querying a receipt never seeds or modifies files.",
+    "beginSession": "Check the login snapshot revision before incrementing session and revision in one commit.",
+    "scope": "One active slot per Lua runtime. No interprocess lock, guarantee against sudden power loss, or recovery of operations newer than the surviving backup.",
     "integers": "Preserve signed 64-bit identity and counters without floating-point conversion."
   },
   "diagnostics": "StarfallStandalone/diagnostics/lua.log",
   "identity": {"uin": 10001, "openId": "standalone-local", "name": "单机玩家", "initialAccountLevel": 3},
   "navigationStart": "Direct home entry uses the maximum original level requirement of JUMP_HOME, JUMP_DETAIL and JUMP_BACK. Existing lower-level local profiles are upgraded through compare-and-save while preserving identity, creation time, experience, cards, items and stage progress. This does not grant tutorial rewards or mark stages complete.",
-  "scope": "Local account, original home, member list and initial character detail. Later game systems return explicit unimplemented responses until separately completed and verified.",
+  "scope": "Save selection, local accounts and slot management, original home, member list and initial character detail. Later game systems return explicit unimplemented responses until separately completed and verified.",
   "previousExperimentContract": "docs/research/native-host-contract-v1.json"
 }

@@ -6,6 +6,14 @@ function Json.isObject(value)
   return type(value) == "table" and getmetatable(value) == object
 end
 
+function Json.array()
+  return setmetatable({}, array)
+end
+
+function Json.isArray(value)
+  return type(value) == "table" and getmetatable(value) == array
+end
+
 function Json.decode(input)
   assert(type(input) == "string", "JSON input must be a string")
   local pos = 1
@@ -147,6 +155,7 @@ function Json.encode(root)
       end
     end
     local shape = getmetatable(value)
+    assert(shape ~= array or (dense and count == maxIndex), "invalid JSON array indices")
     local useArray = shape ~= object and dense and count == maxIndex and (count > 0 or shape == array)
     local parts = {}
     if useArray then

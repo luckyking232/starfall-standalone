@@ -107,7 +107,7 @@ end
 
 tests["invalid-storage"] = function()
   local current = store()
-  for _, invalid in ipairs({"partial", '{"schema":2,"revision":1,"session":0,"profile":{}}',
+  for _, invalid in ipairs({"partial",
     '{"schema":1,"revision":1.0,"session":0,"profile":{}}',
     '{"schema":1,"revision":1,"session":-1,"profile":{}}',
     '{"schema":1,"revision":9223372036854775808,"session":0,"profile":{}}',
@@ -286,6 +286,516 @@ tests["create-directory"] = function()
   end)
   assert(current:load())
   assert(current:load() and calls == 1)
+end
+
+local function protectFuture(kind)
+  local current = saved()
+  local higher = json.decode(read(main))
+  if kind == "profile" then
+    higher.profile.schema = 2
+  elseif kind == "ledger" then
+    higher.profile._store = {schema = 2}
+  else
+    higher.schema = 2
+  end
+  if kind == "only" then assert(os.remove(backup)) end
+  write(kind == "backup" and backup or main, json.encode(higher))
+  local before = read(main)
+  local second = kind ~= "only" and read(backup)
+  for _, invoke in ipairs({
+    function() return current:load() end,
+    function() return current:beginSession() end,
+    function() return current:save(seed, 2) end,
+    function() return current:transact(2, "test", {}, function() error("must not run") end) end,
+  }) do
+    expectError("STORAGE_NEWER_VERSION", invoke())
+    assert(read(main) == before)
+    if second then assert(read(backup) == second) else assert(not io.open(backup, "rb")) end
+  end
+end
+for _, kind in ipairs({"envelope", "profile", "ledger", "backup", "only"}) do
+  tests["future-" .. kind] = function() protectFuture(kind) end
+end
+
+tests["recovery-flag"] = function()
+  local current = saved()
+  assert(not current:load().recovered)
+  write(main, "broken")
+  local copy = read(backup)
+  assert(current:load().recovered == true)
+  assert(current:beginSession(2))
+  assert(read(backup) == copy and not current:load().recovered)
+end
+
+tests["stale-session"] = function()
+  local current = saved()
+  local before, other = read(main), read(backup)
+  expectError("REVISION_CONFLICT", current:beginSession(2))
+  assert(read(main) == before and read(backup) == other)
+end
+
+tests["legacy-migration"] = function()
+  local old = json.decode([[{"schema":1,"revision":80,"session":10,"profile":{"schema":1,
+    "actor":{"createStamp":123},"cards":[{"cardUid":9007199254740993}],
+    "unknown":{"1":[],"01":{},"int":-9223372036854775808}}}]])
+  local bytes = json.encode(old)
+  write(main, bytes)
+  local current = store()
+  local starting = assert(current:load())
+  assert(read(main) == bytes and starting.revision == 80)
+  local resumed = assert(current:beginSession(80))
+  local upgraded = json.decode(read(main))
+  assert(upgraded.profile._store, "missing transaction metadata")
+  assert(upgraded.profile._store.schema == 1 and upgraded.profile._store.lastUid == 9007199254740993)
+  assert(upgraded.revision == 81 and upgraded.session == 11 and read(backup) == bytes)
+  assert(json.encode(resumed.profile) == json.encode(old.profile))
+  assert(json.encode(assert(store():beginSession(81)).profile) == json.encode(old.profile))
+  assert(json.encode(json.decode(read(main)).profile._store) == json.encode(upgraded.profile._store))
+end
+
+local function writable()
+  local current = store()
+  assert(type(current.transact) == "function" and type(current.receipt) == "function",
+         "missing shared transaction and receipt API")
+  local initial = assert(current:load())
+  initial.profile.stock, initial.profile.level, initial.profile.progress = 10, 1, 0
+  return current, assert(current:save(initial.profile, initial.revision))
+end
+
+local function upgrade(draft)
+  if draft.stock < 3 then return nil, "INSUFFICIENT" end
+  draft.stock = draft.stock - 3
+  draft.level, draft.progress = draft.level + 1, draft.progress + 1
+  return {level = draft.level, remaining = draft.stock}
+end
+
+tests["atomic-change"] = function()
+  local current, start = writable()
+  local key = "test:period:42"
+  local params = {cost = 3, id = math.maxinteger}
+  local changed = assert(current:transact(start.revision, key, params, upgrade))
+  assert(changed.revision == 3 and not changed.replayed and changed.receipt.key == key)
+  assert(changed.profile.level == 2 and changed.profile.stock == 7 and changed.profile.progress == 1)
+  assert(changed.receipt.result.remaining == 7 and changed.receipt.revision == 3)
+  local later = assert(current:beginSession(3))
+  local before, other = read(main), read(backup)
+  local replay = assert(current:transact(2, key, {id = math.maxinteger, cost = 3}, error))
+  assert(replay.replayed and replay.revision == later.revision and replay.receipt.revision == 3)
+  assert(replay.receipt.result.level == 2 and replay.profile.progress == 1)
+  expectError("OPERATION_CONFLICT", current:transact(4, key, {id = math.maxinteger, cost = 4}, upgrade))
+  expectError("REVISION_CONFLICT", current:transact(2, "test:other", {}, upgrade))
+  assert(read(main) == before and read(backup) == other)
+end
+
+tests["reject-change"] = function()
+  local current, start = writable()
+  local before, other = read(main), read(backup)
+  local function rejected(draft, allocate)
+    draft.stock = 0
+    assert(allocate() == 1)
+    return nil, "INSUFFICIENT"
+  end
+  expectError("INSUFFICIENT", current:transact(start.revision, "op", {}, rejected))
+  expectError("OPERATION_FAILED", current:transact(2, "op", {}, function(draft)
+    draft.stock = 0
+    error("callback failed")
+  end))
+  expectError("OPERATION_FAILED", current:transact(2, "op", {}, coroutine.yield))
+  expectError("INVALID_PROFILE", current:transact(2, "op", {}, function(p)
+    p.actor.createStamp = "bad"
+    return {}
+  end))
+  expectError("RECEIPT_NOT_FOUND", current:receipt("op"))
+  assert(read(main) == before and read(backup) == other)
+  local savedChange = assert(current:transact(2, "op", {}, function(p, allocate)
+    assert(allocate() == 1)
+    return upgrade(p)
+  end))
+  assert(savedChange.profile.stock == 7)
+end
+
+tests["reentrant"] = function()
+  local current = writable()
+  local function nested(draft)
+    expectError("STORAGE_BUSY", store():save(draft, 2))
+    expectError("STORAGE_BUSY", current:beginSession())
+    expectError("STORAGE_BUSY", current:transact(2, "inner", {}, upgrade))
+    return upgrade(draft)
+  end
+  local once = assert(current:transact(2, "outer", {}, nested))
+  assert(once.revision == 3 and once.profile.stock == 7)
+end
+
+tests["invalid-operation"] = function()
+  local current = writable()
+  local before, other = read(main), read(backup)
+  local cycle = {}
+  cycle.cycle = cycle
+  for _, params in ipairs({json.null, json.decode("[]"), cycle, {value = math.huge}}) do
+    expectError("INVALID_OPERATION", current:transact(2, "op", params, upgrade))
+  end
+  for _, key in ipairs({"", 42, "local:1"}) do
+    expectError("INVALID_OPERATION", current:transact(2, key, {}, upgrade))
+  end
+  expectError("INVALID_RESULT", current:transact(2, "op", {}, function() return cycle end))
+  expectError("INVALID_PROFILE", current:transact(2, "op", {}, function(p) p._store = {}; return {} end))
+  assert(read(main) == before and read(backup) == other)
+end
+
+tests["id-allocation"] = function()
+  local current, start = writable()
+  start.profile.cards = {{cardUid = math.maxinteger - 1}}
+  assert(current:save(start.profile, 2))
+  local allocated = assert(current:transact(3, "allocate", {}, function(_, allocate)
+    return {uid = allocate()}
+  end))
+  assert(allocated.receipt.result.uid == math.maxinteger)
+  local before = read(main)
+  expectError("COUNTER_EXHAUSTED", store():transact(4, "overflow", {}, function(_, allocate)
+    return {uid = allocate()}
+  end))
+  assert(read(main) == before)
+end
+
+tests["interrupted-change"] = function()
+  local current = writable()
+  local before = read(main)
+  local rename = os.rename
+  os.rename = function(source, destination)
+    if destination == main then return nil, "interrupted", 5 end
+    return rename(source, destination)
+  end
+  expectError("STORAGE_ERROR", current:transact(2, "op", {}, upgrade))
+  os.rename = rename
+  assert(read(main) == before and store():load().profile.stock == 10)
+  expectError("RECEIPT_NOT_FOUND", current:receipt("op"))
+  assert(current:transact(2, "op", {}, upgrade).profile.stock == 7)
+end
+
+tests["invalid-receipts"] = function()
+  local current = writable()
+  assert(current:transact(2, "op", {}, upgrade))
+  local value = json.decode(read(main))
+  value.profile._store.receipts.op.revision = 4
+  write(main, json.encode(value))
+  write(backup, json.encode(value))
+  expectError("STORAGE_INVALID_PROFILE", current:load())
+end
+
+tests["commit-before-reply"] = function()
+  local current = writable()
+  assert(current:transact(2, nil, {cost = 3}, upgrade))
+  -- Process exits with no in-memory operation id carried into the next run.
+end
+
+tests["resume-result"] = function()
+  local current = store()
+  assert(type(current.receipt) == "function", "missing receipt recovery")
+  local receipt = assert(current:receipt())
+  assert(receipt.key == "local:1" and receipt.result.remaining == 7)
+  local first = assert(current:transact(2, receipt.key, {cost = 3}, error))
+  assert(first.replayed and first.profile.stock == 7)
+  local nextClick = assert(current:transact(first.revision, nil, {cost = 3}, upgrade))
+  assert(nextClick.receipt.key == "local:2" and nextClick.profile.stock == 4)
+  assert(current:receipt().result.remaining == 4)
+  assert(current:receipt(receipt.key).result.remaining == 7)
+end
+
+local function production()
+  ProtoEnum = {SCENE_TYPE = {MAIN_LINE = 1}}
+  local profile = json.decode(read("config/local-seed.json"))
+  local bootstrap = require("StandaloneBootstrap")
+  return PackedStore.new(root, json, profile, nil, bootstrap.validProfile, bootstrap.migrateLegacy)
+end
+
+tests["legacy-empty-lists"] = function()
+  local current = production()
+  local old = assert(current:load())
+  old.profile.actor.exp = 100
+  for _, name in ipairs({"items", "teams", "badges", "storyList"}) do old.profile[name] = {} end
+  write(backup, read(main))
+  local bytes = json.encode({schema = 1, revision = 7, session = 3, profile = old.profile})
+  write(main, bytes)
+  local fresh = assert(current:load())
+  assert(fresh.revision == 7 and not fresh.recovered and fresh.profile.actor.exp == 100)
+  assert(read(main) == bytes)
+  local upgraded = assert(current:beginSession(7))
+  assert(upgraded.profile.actor.exp == 100 and read(backup) == bytes)
+  for _, name in ipairs({"items", "teams", "badges", "storyList"}) do
+    assert(json.isArray(upgraded.profile[name]) and #upgraded.profile[name] == 0)
+  end
+end
+
+tests["production-shape"] = function()
+  local current = production()
+  assert(current:load())
+  local before = read(main)
+  for _, mutate in ipairs({
+    function(p) p.items = {} end,
+    function(p) p.badges = json.null end,
+    function(p) p.teams = {["1"] = 42} end,
+    function(p) p.cards[2] = p.cards[1] end,
+    function(p) p.cards[1].level = 1.0 end,
+    function(p) p.actor.exp = -1 end,
+    function(p) p.scenes[1].currentStage = "bad" end,
+  }) do
+    expectError("INVALID_PROFILE", current:transact(1, "shape", {}, function(p)
+      mutate(p)
+      return {}
+    end))
+    assert(read(main) == before)
+  end
+end
+
+tests["array-shape"] = function()
+  assert(type(json.array) == "function" and type(json.isArray) == "function", "missing JSON list API")
+  local list = json.array()
+  assert(json.isArray(list) and json.encode(list) == "[]" and not json.isArray(json.decode("{}")))
+  list[2] = 1
+  assert(not pcall(json.encode, list), "sparse array became an object")
+end
+
+tests["profile-schema"] = function()
+  local current = production()
+  local initial = assert(current:load())
+  initial.profile.schema = 1.0
+  expectError("INVALID_PROFILE", current:save(initial.profile, 1))
+end
+
+tests["request-isolation"] = function()
+  local current = writable()
+  local input = {ids = json.decode("[]"), value = "prior"}
+  local first = assert(current:transact(2, "key", input, function(p)
+    input.value = "later"
+    return upgrade(p)
+  end))
+  assert(first.receipt.params.value == "prior")
+  first.receipt.result.remaining, first.profile.stock = -1, -1
+  local resumed = assert(current:load())
+  assert(resumed.profile.stock == 7 and current:receipt("key").result.remaining == 7)
+  expectError("OPERATION_CONFLICT", current:transact(3, "key", {ids = {}, value = "prior"}, error))
+  assert(current:save(resumed.profile, resumed.revision))
+  assert(current:receipt("key").revision == 3)
+end
+
+tests["future-payload"] = function()
+  local current = saved()
+  local second = read(backup)
+  local deep = string.rep("[", 90) .. "0" .. string.rep("]", 90)
+  for _, bytes in ipairs({
+    '{"extra":9223372036854775808,"schema":2}',
+    '{"profile":{"unknown":' .. deep .. ',"sch\\u0065ma":3},"schema":1}',
+    '{"profile":{"_store":{"opaque":1e400,"schema":4}},"schema":1}',
+    '{"schema":9223372036854775808,"profile":{}}',
+    '{"schema":1e1,"profile":{"id":18446744073709551615}}',
+    '{"profile":{"schema":0.25E+2,"data":1e400}}',
+  }) do
+    write(main, bytes)
+    expectError("STORAGE_NEWER_VERSION", current:beginSession())
+    assert(read(main) == bytes and read(backup) == second)
+  end
+end
+
+tests["no-false-version"] = function()
+  local current = saved()
+  write(main, [[{"other":{"schema":2},"profile":{"x":{"schema":9},"data":"} \"schema\":5"},
+                 "invalid":9223372036854775808,"schema":1}]])
+  assert(current:load().recovered)
+end
+
+tests["migration-error"] = function()
+  saved()
+  local prev = read(backup)
+  local legacy = json.encode({schema = 1, revision = 100, session = 2, profile = seed})
+  write(main, legacy)
+  local current = PackedStore.new(root, json, seed, nil, validateActor,
+    function(draft)
+      draft.actor.createStamp = 12
+      error("interrupted migration")
+    end)
+  expectError("STORAGE_MIGRATION_FAILED", current:beginSession())
+  assert(read(main) == legacy and read(backup) == prev)
+end
+
+tests["alias-lock"] = function()
+  local current = writable()
+  local rival = PackedStore.new(root .. "/.", json, seed, nil, validateActor)
+  local nestedFailure
+  local function nested(draft)
+    local _, failure = rival:transact(2, "inner", {}, upgrade)
+    nestedFailure = failure
+    return upgrade(draft)
+  end
+  local changed = assert(current:transact(2, "outer", {}, nested))
+  assert(nestedFailure == "STORAGE_BUSY", "another store committed inside the draft")
+  assert(changed.revision == 3 and current:receipt("outer"))
+end
+
+local function library()
+  assert(type(store().inspect) == "function", "slot listing must not initialize the account")
+  local module = require("StandaloneSlots")
+  local function factory(id)
+    return PackedStore.new(root, json, seed, nil, validateActor, nil, id)
+  end
+  return module.new(factory)
+end
+
+tests["slot-empty"] = function()
+  local slots = library()
+  assert(#slots:list() == 0 and not io.open(main, "rb"))
+  expectError("INVALID_SLOT", slots:open("../"))
+  expectError("INVALID_SLOT", slots:open(-1))
+  expectError("PROFILE_UNINITIALIZED", slots:open(1))
+  expectError("INVALID_SLOT_NAME", slots:create("  "))
+  expectError("INVALID_SLOT_NAME", slots:create("过长的文字过长的文字过长的文字"))
+  assert(not io.open(main, "rb"))
+  local first = assert(slots:create("  测试一  "))
+  assert(first.name == "测试一" and first.id == 1 and first.session == 0)
+  local old = read(main)
+  local picked = assert(slots:open(1))
+  assert(picked:load().revision == 1 and read(main) == old)
+  assert(picked:beginSession(1, 1797000000))
+  assert(slots:list()[1].lastPlayed == 1797000000)
+  assert(not pcall(PackedStore.new, root, json, seed, nil, nil, nil, "../other"))
+end
+
+tests["slot-distinct"] = function()
+  local old, start = writable()
+  assert(old:transact(start.revision, "once", {}, upgrade))
+  local a, b = read(main), read(backup)
+  local slots = library()
+  assert(slots:list()[1].id == 1 and read(main) == a and read(backup) == b)
+  local second = assert(slots:create("二号"))
+  assert(second.id == 2)
+  local other = assert(slots:open(2))
+  local row = assert(other:load())
+  assert(row.profile.stock == nil and row.revision == 1 and row.session == 0)
+  expectError("RECEIPT_NOT_FOUND", other:receipt("once"))
+  assert(other:transact(1, "once", {}, function(p)
+    p.stock = 77
+    return {remaining = 77}
+  end))
+  expectError("ACTIVE_SLOT", slots:trash(second))
+  slots:close()
+  expectError("REVISION_CONFLICT", slots:rename(second, "stale"))
+  assert(slots:rename(slots:list()[2], "另一个存档"))
+  local again = library()
+  local rows = assert(again:list())
+  assert(#rows == 2 and rows[2].name == "另一个存档")
+  assert(again:open(2):receipt("once").result.remaining == 77)
+  again:close()
+  assert(again:open(1):receipt("once").result.remaining == 7)
+  assert(read(main) == a and read(backup) == b)
+end
+
+tests["slot-recycle"] = function()
+  local slots = library()
+  local entry = assert(slots:create("主档"))
+  local original = read(main)
+  local other = assert(slots:create("保留"))
+  assert(slots:trash(entry))
+  assert(read(main) == original)
+  expectError("SLOT_DELETED", slots:open(1))
+  local trash = library():list()
+  assert(trash[1].deleted and trash[2].id == other.id)
+  assert(slots:restore(trash[1]))
+  assert(read(main) == original)
+  expectError("SLOT_CHANGED", slots:purge(trash[1]))
+  write(directory .. "/untouched.txt", "keep")
+  assert(slots:trash(slots:list()[1]))
+  assert(slots:purge(slots:list()[1]))
+  assert(not io.open(main, "rb") and not io.open(backup, "rb"))
+  assert(read(directory .. "/untouched.txt") == "keep")
+  local after = library()
+  assert(#after:list() == 1 and after:list()[1].id == other.id)
+  assert(after:create("third").id == 3)
+end
+
+tests["slot-recover"] = function()
+  saved()
+  local before = read(backup)
+  write(main, "broken")
+  local slots = library()
+  local entry = slots:list()[1]
+  assert(entry.recovered and read(main) == "broken" and read(backup) == before)
+  expectError("RECOVER_FIRST", slots:rename(entry, "changed"))
+  local future = '{"schema":3}'
+  write(main, future)
+  local row = slots:list()[1]
+  assert(row.error == "STORAGE_NEWER_VERSION")
+  expectError("STORAGE_NEWER_VERSION", slots:open(1))
+  expectError("STORAGE_NEWER_VERSION", slots:trash(row))
+  assert(slots:create("另开").id == 2)
+  assert(read(main) == future and read(backup) == before)
+end
+
+tests["slot-fault"] = function()
+  local slots = library()
+  local entry = slots:create("sample")
+  local before = read(main)
+  local rename = os.rename
+  os.rename = function() return nil, "interrupted", 5 end
+  expectError("STORAGE_ERROR", slots:trash(entry))
+  os.rename = rename
+  assert(not library():list()[1].deleted and read(main) == before)
+  assert(slots:trash(entry))
+  local remove = os.remove
+  os.remove = function(path) if path == main then return nil, "busy", 5 end; return remove(path) end
+  expectError("STORAGE_ERROR", slots:purge(slots:list()[1]))
+  os.remove = remove
+  local partial = library():list()[1]
+  assert(partial.deleted and partial.purging)
+  expectError("SLOT_CHANGED", slots:restore(partial))
+  assert(slots:purge(partial) and #slots:list() == 0)
+end
+
+local function slotMenu()
+  CS = {UnityEngine = {Application = {}}, System = {IO = {Directory = {}}}}
+  local ui = dofile("tests/lua/menu_fixture.lua")(directory .. "/")
+  FloatTipsUtil = {ShowWarnTips = function(message) error(message) end}
+  local slots = library()
+  local view = require("StandaloneSaveView")
+  local menu = require("StandaloneSaveMenu").new(slots, view, function() end)
+  local opened
+  menu:bind(function(id) opened = id end)
+  return menu, ui, function() return opened end
+end
+
+tests["slot-menu"] = function()
+  local menu, ui, selected = slotMenu()
+  menu:show()
+  assert(ui.get("empty-action") and not io.open(main, "rb"))
+  ui.create("")
+  assert(ui.get("slot-1") and not selected())
+  local before = read(main)
+  ui.create("二")
+  ui.click("delete")
+  local stale = ui.get("confirm").onClick.handler
+  ui.click("cancel")
+  stale()
+  assert(ui.get("slot-2") and not ui.get("confirm"))
+  ui.click("delete")
+  ui.click("confirm")
+  ui.click("bin")
+  ui.click("restore")
+  ui.click("confirm")
+  ui.choose()
+  assert(selected() == 2 and read(main) == before)
+end
+
+tests["slot-read-error"] = function()
+  local menu, ui = slotMenu()
+  local open = io.open
+  io.open = function(path, mode)
+    if path == main then return nil, "io error", 5 end
+    return open(path, mode)
+  end
+  menu:show()
+  assert(ui.get("slot-error") and ui.get("retry") and not ui.get("create"))
+  assert(not ui.get("empty-action") and not ui.get("play"))
+  io.open = open
+  ui.click("retry")
+  assert(ui.get("create") and not ui.get("slot-error") and not io.open(main,"rb"))
 end
 
 assert(tests[case], case)()

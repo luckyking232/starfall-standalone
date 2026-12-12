@@ -11,10 +11,43 @@ from tools.toolchain import lua_command
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.mark.parametrize("unavailable", ("Graph", "InputText"))
+def test_slot_menu_render_failure_does_not_block_the_login_screen(tmp_path, unavailable):
+    program = """
+package.path = "runtime/?.lua;" .. package.path
+CS = {UnityEngine = {Application = {}}, System = {IO = {Directory = {}}}}
+local ui = dofile("tests/lua/menu_fixture.lua")("")
+local warnings = 0
+FloatTipsUtil = {ShowWarnTips = function() warnings = warnings + 1 end}
+local slots = {list = function() return {} end}
+local menu = require("StandaloneSaveMenu").new(slots, require("StandaloneSaveView"), function() end)
+menu:bind(function() error("unexpected entry") end)
+local factory = CS.FairyGUI.UIObjectFactory
+local real = factory.NewObject
+factory.NewObject = function(kind)
+  if kind == arg[1] then error("unavailable") end
+  return real(kind)
+end
+menu:show()
+if arg[1] == "InputText" then ui.click("create") end
+assert(warnings == 1 and not ui.get("save-manager"), "opaque layer still blocks login")
+factory.NewObject = real
+menu:show()
+ui.click("close")
+assert(not ui.get("save-manager"))
+"""
+    path = tmp_path / "render.lua"
+    path.write_text(program, encoding="utf-8")
+    run = subprocess.run([lua_command(), str(path), unavailable], cwd=ROOT,
+                         capture_output=True, text=True, encoding="utf-8")
+    assert run.returncode == 0, run.stderr
+
+
 def fixture(tmp_path, bootstrap):
     modules = tmp_path / "modules"
     modules.mkdir()
-    (modules / "StandaloneJson.lua").write_bytes((ROOT / "runtime/StandaloneJson.lua").read_bytes())
+    for name in ("StandaloneJson", "StandaloneSlots", "StandaloneSaveMenu", "StandaloneSaveView"):
+        (modules / f"{name}.lua").write_bytes((ROOT / f"runtime/{name}.lua").read_bytes())
     (modules / "PackedStore.lua").write_text('''
 return {new=function(root, json, seed, mkdir, validate)
   assert(root == TEST_ROOT)

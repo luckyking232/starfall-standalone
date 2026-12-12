@@ -4,11 +4,41 @@ local function refreshBoundary(timestamp)
   return ((timestamp + 10800) // 86400 + 1) * 86400 - 10800
 end
 
-local function validProfile(profile)
-  if profile.schema ~= 1 or type(profile.actor) ~= "table" or type(profile.settings) ~= "string" then
+local function integer(value, minimum)
+  return math.type(value) == "integer" and value >= minimum
+end
+
+local function validCard(card, seen)
+  if type(card) ~= "table" or not integer(card.cardUid, 1) or seen[card.cardUid]
+      or not integer(card.cardId, 1) or not integer(card.level, 1) or not integer(card.grade, 0)
+      or not integer(card.quality, 0) or not integer(card.exp, 0) then return false end
+  seen[card.cardUid] = true
+  return true
+end
+
+local function validProfile(profile, json)
+  if math.type(profile.schema) ~= "integer" or profile.schema ~= 1
+      or type(profile.actor) ~= "table" or type(profile.settings) ~= "string" then
     return false
   end
   local actor = profile.actor
+  -- PackedStore passes the codec that decoded this document. The historical
+  -- host bridge uses a separate Lua module instance with different metatables.
+  if json then
+    if not json.isObject(actor) or not json.isObject(actor.actorHead)
+        or not integer(actor.exp, 0) or not integer(actor.createStamp, 0) then return false end
+    for _, field in ipairs({"cards", "items", "badges", "teams", "storyList", "scenes"}) do
+      if not json.isArray(profile[field]) then return false end
+    end
+    local seen = {}
+    for _, card in ipairs(profile.cards) do
+      if not validCard(card, seen) then return false end
+    end
+    for _, scene in ipairs(profile.scenes) do
+      if not json.isObject(scene) or not integer(scene.sceneType, 1)
+          or not integer(scene.currentStage, 0) or not integer(scene.currentChapter, 0) then return false end
+    end
+  end
   return math.type(actor.uin) == "integer" and actor.uin == 10001 and actor.openId == "standalone-local"
     and type(actor.name) == "string" and #actor.name > 0 and math.type(actor.createStamp) == "integer"
     and type(actor.actorHead) == "table" and math.type(actor.level) == "integer" and actor.level > 0
@@ -18,6 +48,19 @@ local function validProfile(profile)
     and profile.scenes[1].sceneType == ProtoEnum.SCENE_TYPE.MAIN_LINE
 end
 Bootstrap.validProfile = validProfile
+
+function Bootstrap.migrateLegacy(profile, json)
+  -- Empty Lua tables could be serialized as {} by the old writer. Only
+  -- normalize known list fields, leaving maps and extension fields intact.
+  if profile.schema == 1 then
+    for _, name in ipairs({"items", "badges", "teams", "storyList"}) do
+      if json.isObject(profile[name]) and next(profile[name]) == nil then
+        profile[name] = json.array()
+      end
+    end
+  end
+  return true
+end
 
 local function navigationStartLevel()
   local level = 1
@@ -37,11 +80,7 @@ local function makeCards(profile)
   local cards, fashions, seen = {}, {}, {}
   local attributeConfig = TableData.GetTable("BaseAttribute")
   for index, initial in ipairs(profile.cards) do
-    assert(type(initial) == "table" and math.type(initial.cardUid) == "integer" and initial.cardUid > 0
-      and not seen[initial.cardUid] and math.type(initial.cardId) == "integer"
-      and math.type(initial.level) == "integer" and initial.level > 0 and math.type(initial.grade) == "integer"
-      and math.type(initial.quality) == "integer" and math.type(initial.exp) == "integer", "invalid card seed")
-    seen[initial.cardUid] = true
+    assert(validCard(initial, seen), "invalid card seed")
     local config = assert(TableData.GetConfig(initial.cardId, "BaseCard", true), "missing card config")
     local face = config.fashion_id
     assert(TableData.GetConfig(face, "BaseFashion", true), "missing default fashion")
@@ -139,14 +178,14 @@ local function buildReplies(profile, cards, fashions)
   return replies
 end
 
-function Bootstrap.install(store, trace)
+function Bootstrap.install(store, trace, menu)
   local net, pb = require("Net"), require("pb")
   if net.standalone then return end
   local loginWindow = require("LoginWindow")
   local waiter = require("MsgWaiter")
   local codes = ProtoEnum.RET_CODE
   local replies, generation, starting, skipAutoLogin = nil, 0, false, false
-  local loginWorker, retryGeneration
+  local loginWorker, retryGeneration, pendingSlot
 
   local function warn(reason)
     trace(reason)
@@ -158,6 +197,10 @@ function Bootstrap.install(store, trace)
     replies, starting = nil, false
     retryGeneration = nil
     net.isConnect = false
+    if menu then
+      menu:close()
+      menu.slots:close()
+    end
   end
 
   local function abortStartup(reason)
@@ -258,11 +301,26 @@ function Bootstrap.install(store, trace)
     end)
   end
 
+  local storageMessages = {
+    STORAGE_NEWER_VERSION = "存档版本较高，请更新应用",
+    STORAGE_MIGRATION_FAILED = "存档升级失败，已保留原件",
+    STORAGE_INVALID_PROFILE = "存档和备份不可用，已保留原件",
+    STORAGE_ERROR = "存档读写失败，请检查可用空间",
+    REVISION_CONFLICT = "存档已更新，请重新进入",
+    COUNTER_EXHAUSTED = "存档计数已达上限，无法保存",
+  }
+
   local function failLogin(reason)
     skipAutoLogin = true
     waiter.HideWaitingWindow()
     LoginMgr.canTouch = true
-    warn(reason)
+    if menu then menu.slots:close() end
+    if storageMessages[reason] then
+      trace(reason)
+      FloatTipsUtil.ShowWarnTips(storageMessages[reason])
+    else
+      warn(reason)
+    end
   end
 
   local function beginLogin(current)
@@ -270,6 +328,7 @@ function Bootstrap.install(store, trace)
     if current ~= generation then return end
     if not snapshot then return failLogin(failure) end
     if not validProfile(snapshot.profile) then return failLogin("INVALID_PROFILE") end
+    local recovered = snapshot.recovered
     local actor = snapshot.profile.actor
     local firstLogin = actor.createStamp == 0
     -- Direct entry skips the tutorial that ordinarily unlocks the navigation bar.
@@ -287,6 +346,17 @@ function Bootstrap.install(store, trace)
       trace("card-config-error " .. tostring(cards))
       return failLogin("INVALID_CARD_CONFIG")
     end
+    if recovered then
+      -- A navigation migration may repair the main file before beginSession.
+      -- Warn first, so cancellation leaves both files intact and a subsequent
+      -- write failure cannot silently hide the rollback from the next login.
+      waiter.HideWaitingWindow()
+      FloatTipsUtil.ShowWarnTips("已读取备份，进度可能回退")
+      trace("storage-backup-loaded")
+      coroutine.yield(2)
+      if current ~= generation then return end
+      waiter.ShowWaitingWindow()
+    end
     if firstLogin or needsNavigationMigration then
       local expectedRevision = snapshot.revision
       snapshot, failure = store:save(snapshot.profile, expectedRevision)
@@ -295,15 +365,16 @@ function Bootstrap.install(store, trace)
       if snapshot.revision ~= expectedRevision + 1 then return failLogin("REVISION_CONFLICT") end
     end
     local previousRevision = snapshot.revision
-    snapshot, failure = store:beginSession()
+    snapshot, failure = store:beginSession(previousRevision, menu and os.time() or nil)
     if current ~= generation then return end
     if not snapshot then return failLogin(failure) end
     if snapshot.revision ~= previousRevision + 1 then return failLogin("REVISION_CONFLICT") end
     if not validProfile(snapshot.profile) then return failLogin("INVALID_PROFILE") end
+    if recovered then trace("storage-recovered") end
     replies = buildReplies(snapshot.profile, cards, fashions)
     starting = true
     net.reconnectEnable = true
-    trace("local-session " .. tostring(snapshot.session))
+    trace("local-session " .. tostring(snapshot.session) .. (menu and (" slot=" .. menu.slots.active) or ""))
     local timestamp = os.time()
     LoginData.ClearData()
     LoginData.SetSeverTime(timestamp)
@@ -324,6 +395,7 @@ function Bootstrap.install(store, trace)
 
   local function startLogin(manual)
     if net.IsConnect() then return end
+    if menu and not menu.slots.active then return menu:show() end
     if loginWorker then
       if manual == true and loginWorker.generation ~= generation then retryGeneration = generation end
       return
@@ -356,7 +428,37 @@ function Bootstrap.install(store, trace)
   end
 
   local function manualLogin()
+    if menu then
+      if not net.IsConnect() and (not loginWorker or loginWorker.generation ~= generation) then
+        menu:show()
+      end
+    else
+      startLogin(true)
+    end
+  end
+
+  local function enterSlot(id)
+    local selected, reason = menu.slots:open(id)
+    if not selected then
+      failLogin(reason)
+      return menu:show(reason)
+    end
+    store = selected
     startLogin(true)
+  end
+
+  if menu then
+    menu:bind(function(id)
+      if net.IsConnect() then
+        -- Tear down the old consumers and pending replies before another
+        -- store is allowed to provide the next login snapshot.
+        pendingSlot = id
+        LoginData.ClearData()
+        LoginMgr.ReturnToLogin(true)
+      elseif id then
+        enterSlot(id)
+      end
+    end)
   end
 
   local transitionIn = UIUtil.ChangeLoginScreenEffectIn
@@ -391,7 +493,13 @@ function Bootstrap.install(store, trace)
   loginWindow.ClickEnterGame = manualLogin
   loginWindow.OnShowAnimationEnd = function()
     LoginMgr.canTouch = true
-    if not skipAutoLogin then startLogin() end
+    if menu then
+      local requested = pendingSlot
+      pendingSlot = nil
+      if requested then enterSlot(requested) else manualLogin() end
+    elseif not skipAutoLogin then
+      startLogin()
+    end
   end
   trace("installed")
 end
