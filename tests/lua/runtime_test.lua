@@ -473,7 +473,60 @@ elseif case == "last-initial-reply" then
 end
 
 local loginWindow = originalRequire("LoginWindow")
-if case == "packed-session-read" then
+if case == "packed-roster" or case == "packed-roster-restart" then
+  local first = case == "packed-roster"
+  for _, name in ipairs({"TeamData", "TeamService", "FormationData", "FormationService", "BattleService"}) do
+    originalRequire(name)
+  end
+  for _, name in ipairs({"TeamWindow", "TeamRenameWindow", "TeamEditWindow"}) do windows[name] = {name=name} end
+  WindowMsgEnum.Team = {TEAM_UPDATE=1, RENAME=2}
+  FormationMgr = {GetPrepareSceneType=function() return ProtoEnum.SCENE_TYPE.PREPARE_STORE_COMMON end}
+  loginWindow.OnShowAnimationEnd()
+  if first then menu.create("Roster") end
+  menu.choose()
+  drain()
+  local card = assert(CardData.GetCardDataById(10000101))
+  local main = bridgePath .. "profile.json"
+  local scene = ProtoEnum.SCENE_TYPE.MAIN_LINE
+  assert(TeamData.GetTeamCardLimitNum()==20 and TeamData.maxTeamIndex==8)
+  assert(TableData.GetConfig(originalFeatures.FORMATION_TIPS, "BaseFeature").stageId==50110106)
+  if first then
+    assert(not card.focus and not TeamData.GetTeamInfoById(1))
+    menu.attach()
+    menu.click("manage-saves")
+    menu.click("rename")
+    menu.get("label-input").text = "New name"
+    menu.click("confirm")
+    menu.click("close")
+    CardService.SetCardFocusReq(card.cardId, true, function() card.focus = not card.focus end)
+    CardMgr.SaveEventNewReq({card.cardId}, {card.fashionId})
+    TeamService.SetCardTeamReq(1, {card.cardId}, "one")
+    TeamService.ChangeCardTeamNameReq(1, "party")
+    drain()
+    assert(Json.decode(read(main)).profile._store.slotName=="New name")
+    local last = read(main)
+    local failed = false
+    Net.Send("SetCardTeamReq",{teamId=1,name="party",cardIds={card.cardUid}},nil,function() failed=true end)
+    drain()
+    assert(failed and read(main)==last)
+    FormationService.GetStagePrepareInfoReq(scene, 50110102)
+    drain()
+    assert(not FormationData.GetStagePrepareInfo(scene, 50110102))
+    BattleService.SaveStagePrepareInfoReq(scene, {[card.cardUid]=103}, {}, card.cardId,
+      {{job=CardData.GetBaseConfig(card.cardId).type, cardList={card.cardUid}}})
+    drain()
+  end
+  assert(card.focus and CardMgr.CheckClicked(card.cardId, card.fashionId))
+  assert(TeamData.GetTeamNameById(1)=="party" and TeamData.IsCardInTeam(card.cardId,1))
+  FormationService.GetStagePrepareInfoReq(scene, 50110108)
+  drain()
+  local info = assert(FormationData.GetStagePrepareInfo(scene, 50110108))
+  assert(info.cardUid2Pos[card.cardUid]==103 and info.leaderCardId==card.cardId)
+  assert(info.burstOrderSetting[1].cardList[1]==card.cardUid)
+  assert(not waiting and #waiter.waitMsgTable==0)
+  local log = read(bridgePath .. "diagnostics/lua.log")
+  assert(not log:find("dispatch-error") and not log:find("refresh-error"),log)
+elseif case == "packed-session-read" then
   loginWindow.OnShowAnimationEnd()
   menu.create("Original")
   menu.choose()

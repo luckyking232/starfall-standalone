@@ -55,6 +55,13 @@ def test_packed_save_selection_management_and_switch(tmp_path, case):
     run_case(case, tmp_path)
 
 
+def test_original_members_and_teams_across_two_processes(tmp_path):
+    (tmp_path / "StarfallStandalone/diagnostics").mkdir(parents=True)
+    (tmp_path / "o").write_bytes(compose(ROOT / "runtime", ROOT / "config/local-seed.json"))
+    run_case("packed-roster", tmp_path)
+    run_case("packed-roster-restart", tmp_path)
+
+
 def test_packed_session_commit_reaches_next_original_reader(tmp_path):
     # Add one test operation to the local request table. The production entry,
     # storage, waiter, scene handler and original scene consumer run unmodified.

@@ -89,7 +89,7 @@ local function makeCards(profile)
       level = initial.level, grade = initial.grade, quality = initial.quality, exp = initial.exp,
       fashionId = face, ownFashionIds = {[face] = profile.actor.createStamp},
       gradeUpSkills = {}, wearBadgeUids = {}, badgeSuitIds = {}, badgeAttributes = {}, badgeId2Levels = {},
-      focus = false, handBookReward = false,
+      focus = initial.focus == true, handBookReward = false,
     }
     card.skill2Level = CardData.GetCardSkillFromConfig(card.cardId, card.quality, card.grade)
     card.attributes = CardData.CalculatorCardAttr(card, {})
@@ -178,7 +178,24 @@ local function buildReplies(profile, cards, fashions)
   return replies
 end
 
-function Bootstrap.install(store, trace, menu)
+-- Rebind reads to the latest snapshot. Writes always inspect the fresh draft,
+-- including when two requests were queued before the first one committed.
+function Bootstrap.bind(replies, snapshot, json, modules)
+  local function write(name, apply, after)
+    replies[name] = function(request, context)
+      if not context.session or not integer(context.sequence, 0) then return nil, "SESSION_CLOSED" end
+      local key = table.concat({name, snapshot.session, context.sequence}, ":")
+      local saved, reason = context.session:transact(key, request, function(draft, allocate)
+        return apply(draft, request, context.session, allocate)
+      end)
+      if not saved then return nil, reason end
+      return saved.receipt.result, nil, after and function() after(saved.profile) end
+    end
+  end
+  for _, module in ipairs(modules) do module.bind(replies, snapshot.profile, write, json) end
+end
+
+function Bootstrap.install(store, trace, menu, json, modules)
   local net, pb = require("Net"), require("pb")
   if net.standalone then return end
   local loginWindow = require("LoginWindow")
@@ -262,6 +279,7 @@ function Bootstrap.install(store, trace, menu)
   local function project(snapshot, cards, fashions)
     if not cards then cards, fashions = makeCards(snapshot.profile) end
     replies = buildReplies(snapshot.profile, cards, fashions)
+    if modules then Bootstrap.bind(replies, snapshot, json, modules) end
     projectedRevision = snapshot.revision
   end
 
@@ -272,6 +290,9 @@ function Bootstrap.install(store, trace, menu)
     STORAGE_ERROR = "存档读写失败，请检查可用空间",
     REVISION_CONFLICT = "存档已更新，请重新进入",
     COUNTER_EXHAUSTED = "存档计数已达上限，无法保存",
+    INVALID_MEMBER = "请检查当前存档的成员和已解锁内容",
+    INVALID_TEAM = "请检查编队名称和成员",
+    INVALID_FORMATION = "请检查当前关卡的站位、队长和总攻顺序",
   }
 
   local function localSend(name, request, onResponse, onError, sequence, resend)
@@ -299,7 +320,7 @@ function Bootstrap.install(store, trace, menu)
         refuse(name, responseId, sequence, codes.RC_NO_MSG_HANDLER, "当前版本未实现此功能", onError)
         return
       end
-      local ok, envelope, rejection = pcall(function()
+      local ok, envelope, rejection, after = pcall(function()
         -- Resolve at delivery time. An earlier request in this queue may have
         -- committed after both requests were registered with MsgWaiter.
         if session and projectedRevision ~= session:revision() then
@@ -307,7 +328,7 @@ function Bootstrap.install(store, trace, menu)
           if not latest then return nil, reason end
           project(latest)
         end
-        local result, reason = replies[name](request or {}, {
+        local result, reason, complete = replies[name](request or {}, {
           session = session, sequence = sequence, resend = resend,
         })
         if result == nil then return nil, reason end
@@ -316,7 +337,7 @@ function Bootstrap.install(store, trace, menu)
         local packet = pb.encode("Msg", {head = {cmd = responseId, sequence = sequence,
           retCode = codes.RC_OK, resend = resend}, body = body})
         assert(type(packet) == "string", "protobuf envelope encoding failed")
-        return packet
+        return packet, nil, complete
       end)
       if not active() then return end
       if ok and not envelope then
@@ -336,6 +357,7 @@ function Bootstrap.install(store, trace, menu)
         return
       end
       dispatch(responseId, responseName, envelope, current)
+      if after and active() and not pcall(after) then trace("refresh-error " .. name) end
     end)
   end
 

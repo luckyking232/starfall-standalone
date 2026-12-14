@@ -901,5 +901,12 @@ tests["slot-read-error"] = function()
   assert(ui.get("create") and not ui.get("slot-error") and not io.open(main,"rb"))
 end
 
+if case == "members" or case == "teams" or case == "formation" then
+  seed = json.decode(read("config/local-seed.json"))
+  seed.cards[1].cardUid = 9007199254740993
+  tests[case] = function()
+    dofile("tests/lua/members_teams_test.lua")(case, library(), login, function() return read(main) end)
+  end
+end
 assert(tests[case], case)()
 print("PACKED_STORE_OK " .. case)

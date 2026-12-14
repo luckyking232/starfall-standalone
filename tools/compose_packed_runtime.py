@@ -45,7 +45,7 @@ def compose(runtime: Path, seed: Path) -> bytes:
         raise ValueError("local seed must be a JSON object")
     sources = {name: (runtime / (name + ".lua")).read_text(encoding="utf-8") for name in
                ("StandaloneJson", "PackedStore", "StandaloneBootstrap", "StandaloneSlots",
-                "StandaloneSaveMenu", "StandaloneSaveView")}
+                "StandaloneSaveMenu", "StandaloneSaveView", "StandaloneMembers", "StandaloneTeams")}
     def module(name: str) -> str:
         return "(function()\n" + sources[name] + "\nend)()"
     source = '''local root = CS.UnityEngine.Application.persistentDataPath
@@ -73,11 +73,16 @@ local ok, failure = xpcall(function()
     source += "  local Slots = " + module("StandaloneSlots") + "\n"
     source += "  local Menu = " + module("StandaloneSaveMenu") + "\n"
     source += "  local View = " + module("StandaloneSaveView") + "\n"
-    source += '''  local function factory(id)
-    return Store.new(root, json, seed, mkdir, Bootstrap.validProfile, Bootstrap.migrateLegacy, id)
+    source += "  local Members = " + module("StandaloneMembers") + "\n"
+    source += "  local Teams = " + module("StandaloneTeams") + "\n"
+    source += '''  local function validate(profile)
+    return Bootstrap.validProfile(profile, json) and Members.valid(profile, json) and Teams.valid(profile, json)
+  end
+  local function factory(id)
+    return Store.new(root, json, seed, mkdir, validate, Bootstrap.migrateLegacy, id)
   end
   local slots = Slots.new(factory)
-  Bootstrap.install(factory(1), trace, Menu.new(slots, View, trace))
+  Bootstrap.install(factory(1), trace, Menu.new(slots, View, trace), json, {Members, Teams})
 end, debug.traceback)
 if not ok then
   trace("entry-error " .. tostring(failure))
