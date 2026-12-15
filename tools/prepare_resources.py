@@ -16,6 +16,7 @@ LUA_CONSUMERS = """
 ActorData ActorMgr ActorService AdventureData AdventureService CardData CardMgr CardService
 Class CurrencyReturnWindow DailySupplyData DailySupplyService EnergyService
 DailySupplyMgr InitialEnergyWindow TimeUtil
+CarnivalData InitialSignWindow InitialSignAutoWindow
 EnterClampUtil ErrorCode GlobalConst Handler LoginData LoginMgr LoginService LoginWindow MsgWaiter
 MusicPlaybackData MusicPlaybackService Net TeamData TeamService FormationData FormationService BattleService
 PlotPlayData PlotPlayService Proto Protoc SealService SignData SignService StoryMgr StoryService TableData
@@ -49,6 +50,7 @@ BaseActivityAgreement BaseActivityAgreementReward BaseActivityPayWeek
 BaseBattlePass BaseBattlePassport BaseBattlePassLevel BaseBattlePassReward
 BaseActivity BaseGacha BaseGachaMode BaseGachaBottomPool BaseGachaBottomUp
 BaseActivityVitGet
+BaseActivityCheckIn
 """.split()
 SHA256 = re.compile(r"[0-9a-f]{64}")
 PART_NAME = re.compile(r"part-[0-9]{5,}\.bin")

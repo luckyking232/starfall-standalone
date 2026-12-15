@@ -106,18 +106,24 @@ local function makeCards(profile, shared)
   return cards, fashions
 end
 
+-- Shared by feature projection and activity writes. Zero means the current
+-- chapter is complete, not that the player is at its first stage.
+function Bootstrap.stagePassed(profile, stageId)
+  local stage = TableData.GetConfig(stageId, "BaseStage", true)
+  if not stage or stage.chapter_type ~= ProtoEnum.SCENE_TYPE.MAIN_LINE then return false end
+  local main = profile.scenes[1] -- enforced by validProfile
+  return main.sceneType == ProtoEnum.SCENE_TYPE.MAIN_LINE and
+    (stage.chapter_id < main.currentChapter or (stage.chapter_id == main.currentChapter
+      and (main.currentStage == 0 or stageId < main.currentStage)))
+end
+
 local function buildReplies(profile, cards, fashions, dayBoundary)
   local actor = profile.actor
   local byScene = {}
   for _, scene in ipairs(profile.scenes) do byScene[scene.sceneType] = scene end
-  -- Match AdventureData.IsStagePassed. Zero is the cleared sentinel for
-  -- the current chapter, not a stage to look up in the player detail UI.
   local main = byScene[ProtoEnum.SCENE_TYPE.MAIN_LINE] or profile.scenes[1]
   local function passed(stageId)
-    local stage = TableData.GetConfig(stageId, "BaseStage", true)
-    return stage and main and stage.chapter_type == ProtoEnum.SCENE_TYPE.MAIN_LINE
-      and (stage.chapter_id < main.currentChapter or (stage.chapter_id == main.currentChapter
-        and (main.currentStage == 0 or stageId < main.currentStage)))
+    return Bootstrap.stagePassed(profile, stageId)
   end
   local replies = {
     EnterGameReq = function(_, context)
@@ -384,7 +390,8 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     -- protocol name. Retain the full context in the local diagnostic log.
     local short = name == "UseItemReq" or name == "UseExchangeCodeReq" or name == "DeleteMailReq"
         or name == "FetchMailAttachmentReq" or name == "MarkMailReadReq"
-        or name == "RewardSupplyReq" or name == "FashionBuyReq" or name == "PurchaseBuyReq" or name == "MonthCardDailyRewardReq"
+        or name == "ActivitySignInReq" or name == "RewardSupplyReq"
+        or name == "FashionBuyReq" or name == "PurchaseBuyReq" or name == "MonthCardDailyRewardReq"
         or name == "BuyShopGoodsReq" or name == "BuySealShopGoodsReq" or name == "BuyGiftReq"
         or name == "GetGiftRewardReq" or name == "FetchWeekPayRewardReq" or name == "RewardAgreementReq"
         or (type(name) == "string" and (name:find("BattlePass", 1, true) or name:find("Gacha", 1, true)))
@@ -472,6 +479,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     if not saved then return nil, reason end
     publish(saved)
     if session:isCurrent() and oldDay ~= purchaseDay then
+      if shared.initialSign then push("GetActivityAllRsp", replies.GetActivityAllReq(nil,{now=now})) end
       if shared.supply then
         push("GetSupplyInfoRsp", replies.GetSupplyInfoReq(nil,{now=now}))
         shared.supply.refreshHome()
@@ -544,6 +552,9 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     SUPPLY_CLOCK = "请检查本机时间",
     SUPPLY_CLAIMED = "本时段已领取",
     SUPPLY_UNAVAILABLE = "暂无可领取的补给",
+    SIGN_LOCKED = "该签到活动尚未开放",
+    SIGN_CLOCK = "请检查本机时间",
+    SIGN_CLAIMED = "签到奖励已领取",
     MAIL_NOT_EXIST = "邮件不存在",
     MAIL_EXPIRED = "邮件已过期",
     MAIL_ALREADY_FETCHED = "附件已领取",

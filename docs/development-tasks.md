@@ -235,7 +235,7 @@
 
 ### T21 新手／活动／回归签到与时段补给
 
-依赖：T03、T04、T19。维护者在 [#68](https://github.com/luckyking232/starfall-standalone/issues/68) 认领时段补给。其他活动签到分别跟进，探险队签到归 T41。
+依赖：T03、T04、T19。维护者在 [#68](https://github.com/luckyking232/starfall-standalone/issues/68) 认领时段补给。[#70](https://github.com/luckyking232/starfall-standalone/issues/70) 接入[启程助力九日签到](initial-sign.md)。其他活动签到分别跟进，探险队签到归 T41。
 
 - [ ] 按类型实现资格、日历／累计、缺勤／补领、回归判定、固定时段补给和奖励；不同活动期互不串。
 - [ ] 验收：E05、E06；同日重领、错过时段、跨多日／反拨、回归资格及冷启正确；资产进入统一背包／钱包。

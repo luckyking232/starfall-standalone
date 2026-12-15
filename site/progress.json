@@ -9,6 +9,20 @@
   },
   "evidence": [
     {
+      "id": "initial-sign-host", "kind": "host", "result": "verified",
+      "title": "启程助力 · 完整九次领取", "date": "2026-12-16",
+      "summary": "通过原签到服务核对 1-6 通关前后、领取日界、缺席数日、回拨、拒绝和重启。",
+      "details": ["累计第九次发放 10 张命运留影和 80,000 金币。终态不再开放领取。"],
+      "links": [{"label": "活动规则", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/initial-sign.md"}]
+    },
+    {
+      "id": "initial-sign-device", "kind": "device", "result": "verified",
+      "title": "MuMu · 新手九日签到", "date": "2026-12-16",
+      "summary": "已通关档实点第一天的签到奖励并查看九天预览。未通关档没有入口。",
+      "details": ["首次点击得到 500 欧泊和 20,000 金币。重进活动页时显示已领，点击不多发。"],
+      "links": [{"label": "断网实测", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/initial-sign.md"}]
+    },
+    {
       "id": "supply-host", "kind": "host", "result": "verified",
       "title": "时段补给的日界与上限", "date": "2026-12-16",
       "summary": "单领、批领、快速连点、重发、次日重置、回拨和存档隔离通过。",
@@ -994,6 +1008,15 @@
       "boundary": "人民币标价商品为本档模拟。运营排期采用本地规则。地图商店、活动专属货架及未开放玩法的任务进度另行接入。",
       "host": {"outcome":"verified","summary":"逐格核对扣费和到账，覆盖限购、跨期、重启和切档。","records":["market-host"]},
       "device": {"outcome":"verified","summary":"实测源晶、赠礼、星辉兑换、衣装、买等级、开通和双轨领取。","records":["market-device"]}
+    },
+    {
+      "id": "GAME-11", "area": "other", "implementation": "available",
+      "title": "启程助力 · 新手九日签到",
+      "summary": "通关 1-6 后从主页弹窗或活动页领取。按实际领取次数推进，每天 05:00 刷新。",
+      "keywords": ["T21", "启程助力", "新手签到", "命运留影", "每日奖励"],
+      "boundary": "普通 3 级新档尚不能自然通关 1-6，实机使用独立进度档。回归签到及其他活动另行接入。",
+      "host": {"outcome":"verified","summary":"完整九次、领取门槛、时钟回拨及重复领取通过。","records":["initial-sign-host"]},
+      "device": {"outcome":"verified","summary":"实测第一天领取、预览、切档和入口限制。","records":["initial-sign-device"]}
     },
     {
       "id": "GAME-04",
