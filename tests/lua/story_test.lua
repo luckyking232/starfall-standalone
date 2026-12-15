@@ -1,6 +1,8 @@
 if ... == "packed" then
   local _, case, loginWindow, menu, drain, path, read, waiter = ...
   require("RedDot_Story")
+  require("TeamData")
+  require("TeamService")
   MusicPlaybackMgr = require("MusicPlaybackMgr")
   SoundUtil = require("SoundUtil")
   local windows, open = 0, OpenWindow
@@ -17,7 +19,27 @@ if ... == "packed" then
   menu.choose()
   drain()
   assert(ActorMgr.necessaryInfoSuccess, read(path .. "diagnostics/lua.log"))
+  -- Reopen the preset from the original service after every refresh. The
+  -- saved team only contains card IDs, never a snapshot of a member's stats.
+  local function checkTeam(fashion, bonus)
+    local preset = assert(TeamData.GetTeamInfoById(8))
+    local rows = CardData.GetCardListByTeam(preset)
+    assert(#rows == 2 and rows[1].cardId == 10000101 and rows[2].cardId == 10000104)
+    local book = ActorData.GetActorInfo().activeHandBookGrowId
+    local attack = ProtoEnum.ATTR_ID.ATK
+    for _, row in ipairs(rows) do
+      local detail = assert(CardData.GetCardDataById(row.cardId))
+      local stats = CardData.CalculatorCardAttr(row, {handBookGrowId=book})
+      assert(row.fashionId == detail.fashionId and row.power == detail.power)
+      assert(stats[attack] == detail.attributes[attack] + bonus)
+    end
+    assert(rows[1].fashionId == fashion)
+  end
   if case == "packed-story" then
+    checkTeam(12001011, 0)
+    CardService.ChangeCardFashionReq(10000101, 12001012)
+    drain()
+    checkTeam(12001012, 0)
     local cards = ActorData.GetCardList()
     assert(RedDotStory.CanCradBookReward() and RedDotStory.CanCradStarUp())
     assert(RedDotStory.MonsterOneLock(70181001) and RedDotStory.MusicOneShowByChapterId(70160001))
@@ -46,6 +68,7 @@ if ... == "packed" then
   assert(not log:find("dispatch-error") and not log:find("refresh-error") and not log:find("encode-error"), log)
   assert(#waiter.waitMsgTable == 0 and ActorData.GetItemCount(21000001) == 1580)
   assert(ActorData.GetActorInfo().activeHandBookGrowId == 24040101, log)
+  checkTeam(12001012, 2)
   for _, card in ipairs(ActorData.GetCardList()) do
     local attack = ProtoEnum.ATTR_ID.ATK
     local base = CardData.CalculatorCardAttr(card, {})

@@ -29,9 +29,12 @@ def test_story_via_packed_login_and_original_dispatcher(tmp_path):
     (folder / "diagnostics").mkdir(parents=True)
     seed = ROOT / "config/local-seed.json"
     (tmp_path / "o").write_bytes(compose(ROOT / "runtime", seed))
-    # Independent legacy slot with a single awakening star and earned tracks.
+    # A legacy slot with one star, an owned outfit and a sparse team preset.
     profile = json.loads(seed.read_text(encoding="utf-8"))
-    profile["cards"][0]["grade"] = 1
+    profile["cards"][0].update(grade=1, level=71, quality=2, ownFashionIds={"12001012": 1797000000})
+    profile["teams"] = [
+        dict(teamId=8, name="Eight", uin=profile["actor"]["uin"], cardIds=[10000101, 10000104])
+    ]
     profile["storyList"] = [70160001, 70160003]
     profile["storyMonsterIds"] = [70181001]
     (folder / "profile.json").write_text(

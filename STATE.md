@@ -1,5 +1,11 @@
 # 星落单 APK 施工状态
 
+## 2026-12-15 · 普通编队、剧情回看和音频补验
+
+- [成员 #37](https://github.com/luckyking232/starfall-standalone/issues/37) 补齐[普通编队与成员详情联验](docs/member-systems.md#普通编队与成员详情联验)。菲尼斯换装后外观同步，穿戴徽章后攻击 309 → 363，图鉴激活后为 365，冷启后两页均为 365。组合测试增加了第 8 队在换装、图鉴激活和重启后的读取。
+- [事迹 #40](https://github.com/luckyking232/starfall-standalone/issues/40) 已核对[断网设备的剧情、CG 与音乐](docs/story.md#断网设备补验)。剧情回看前后存档完全一致，切歌与复播已核对进程音频。原有 24 份档案的 48 个主备文件全部未变。保留 3 级正式新档，未更换 APK。
+- Lenfoled 的 [普通预设文档](docs/team-presets-projection.md)、[招募配置核对](docs/gacha-config-verification.md)和[战斗应答示例](docs/battle-apk-integration.md)已分别随 #50、#44、#42 合入 `test`。后两项提供固定配置和宿主验证，实际抽取与主线战斗仍按原任务跟进。
+
 ## 2026-12-15 · T12 职介刻印与同批领奖合并
 
 [#48](https://github.com/luckyking232/starfall-standalone/issues/48) 与 [#40](https://github.com/luckyking232/starfall-standalone/issues/40) 追加到 [PR #46](https://github.com/luckyking232/starfall-standalone/pull/46)。固定资源、正式 3 级新档未改变。见[刻印与实测记录](docs/seals.md)和[同批奖励](docs/wallet-energy.md#同批奖励的显示)。
