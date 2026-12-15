@@ -29,6 +29,8 @@ ShopScriptList RedDot_Shop MonthGetWindow PassportData PassportMgr PassportServi
 PassportBuyWindow PassportBuyLevelWindow RedDot_Passport PassportScriptList PassportLevelUpTipsWindow
 WatchWindow HomeData CardLevelUpWindow StoryWindow MainOpalExchangeWindow OpalExchangeWindow
 UIUtil GetItemTipsWindow LotteryPaintingShowWindow ClothesGetShowWindow
+LotteryData LotteryService LotteryMgr LotteryWindow LotteryOptionalWindow LotteryStartChoiceWindow
+LotteryRecordWindow LotteryProbabilityWindow RedDot_Gacha
 """.split()
 LUA_CONFIG_BUNDLE = "Bundles/904ee34c766c4bfeb496b9ebe55a1571.bundle"
 LUA_CONFIG_SHA256 = "5a0d472218c939ad3aae2b5698112a11ae0e614ec63ce00629a3db98db001aad"
@@ -44,6 +46,7 @@ BaseMonsterGroup BaseBuilding BaseMonster BaseMonsterPart4000 BaseMonsterPart110
 BaseShop BaseShopGrid BaseShopPool BasePayProduct BaseGift BaseGiftPage BaseGiftReward
 BaseActivityAgreement BaseActivityAgreementReward BaseActivityPayWeek
 BaseBattlePass BaseBattlePassport BaseBattlePassLevel BaseBattlePassReward
+BaseActivity BaseGacha BaseGachaMode BaseGachaBottomPool BaseGachaBottomUp
 """.split()
 SHA256 = re.compile(r"[0-9a-f]{64}")
 PART_NAME = re.compile(r"part-[0-9]{5,}\.bin")

@@ -1,0 +1,282 @@
+-- One receipt per tap. The client supplies a mode, never prices, odds or rewards.
+local Gacha = {}
+local recordLimit, hardPity, tenPullPity = 50, 70, 10
+local beginner, regular, choice = "beginner", "regular", "choice"
+local groups = {beginner, regular, choice}
+
+local function integer(n, low, high)
+  return math.type(n) == "integer" and n >= low and n <= (high or 2147483647)
+end
+
+local function includes(values, id)
+  for _,v in ipairs(values) do if v == id then return true end end
+  return false
+end
+
+local function config(name,id) return TableData.GetConfig(id, name, true) end
+
+local function blank(json)
+  local state = {schema=1, chosen=0, extra=0, modes={}}
+  for _,key in ipairs(groups) do
+    state[key] = {count=0, miss5=0, miss4=0, guaranteed=false, records=json.array()}
+  end
+  return state
+end
+
+-- Kept separate from prototype saves containing an unversioned global gacha.pity.
+-- Never grant currency or change an existing profile while answering a query.
+local function writable(draft, json)
+  if not draft.recruitment then draft.recruitment = blank(json) end
+  return draft.recruitment
+end
+
+local function belongs(catalog, key, id)
+  if key == choice then return catalog.choice(id) end
+  return id == catalog[key]
+end
+
+function Gacha.valid(profile, json, catalog)
+  local state = profile.recruitment
+  if state == nil then return true end
+  if not json.isObject(state) or state.schema ~= 1 or not json.isObject(state.modes)
+      or (state.chosen ~= 0 and not catalog.choice(state.chosen))
+      or not integer(state.extra,0) then return false end
+  local counts = {beginner=0, regular=0, choice=0}
+  for k,v in pairs(state.modes) do
+    local id = tonumber(k)
+    if not integer(id,1) or tostring(id) ~= k or not json.isObject(v)
+        or not integer(v.total,1) or not integer(v.day,0) or not integer(v.daily,1,v.total) then return false end
+    local key
+    if id == 24001012 then key = beginner
+    elseif id == 24001021 or id == 24001022 then key = regular
+    elseif catalog.choice(24000000 + (id - 24001000) // 10) and (id%10 == 1 or id%10 == 2) then
+      key = choice
+    else return false end
+    counts[key] = counts[key] + v.total * (id%10 == 1 and 1 or 10)
+  end
+  if counts.beginner > 30 or (state.extra ~= 0 and (counts.beginner ~= 30
+      or not includes({10000131,10000132,10000117,10000148}, state.extra)))
+      or (state.chosen == 0 and counts.choice > 0) then return false end
+  for _,key in ipairs(groups) do
+    local g = state[key]
+    if not json.isObject(g) or not integer(g.count,0) or g.count ~= counts[key]
+        or not integer(g.miss5,0,math.min(hardPity-1,g.count))
+        or not integer(g.miss4,0,math.min(tenPullPity-1,g.miss5))
+        or type(g.guaranteed) ~= "boolean" or (key ~= choice and g.guaranteed)
+        or not json.isArray(g.records) or #g.records > recordLimit then return false end
+    local tail = g.count
+    for i=#g.records,1,-1 do
+      local r = g.records[i]
+      if not json.isObject(r) or not belongs(catalog,key,r.poolId) or not integer(r.timestamp,0,math.maxinteger)
+          or r.index ~= tail or not json.isArray(r.ids) or (#r.ids ~= 1 and #r.ids ~= 10) then return false end
+      for _,id in ipairs(r.ids) do if not integer(id,10000001,10999999) then return false end end
+      tail = tail - #r.ids
+    end
+    if tail < 0 or (#g.records < recordLimit and tail ~= 0) then return false end
+  end
+  return true
+end
+
+local function available(profile)
+  return profile.actor.level >= config("BaseFeature",10103).level
+end
+
+local function poolShow(state, key, catalog)
+  local group = state[key]
+  return {poolId=key==choice and state.chosen or catalog[key], actId=key==choice and catalog.activity or 0,
+    gachaCount=group.count, floorMax=key==beginner and 0 or hardPity, floorCount=group.miss5,
+    isReach=group.guaranteed, extraRewarded=key==beginner and state.extra or 0, point=0, exchangeList={}}
+end
+
+local function info(profile, day, shared)
+  local catalog = shared.gachaCatalog
+  local result = {openList={}, poolList={}, dailyGachaCount={}, totalGachaCount={}, dailyFreeCount={}}
+  if not available(profile) then return result end
+  catalog.install()
+  local state = profile.recruitment or blank(shared.json)
+  for _,key in ipairs(groups) do
+    if key ~= beginner or state.extra == 0 then
+      result.openList[key==choice and catalog.activity or catalog[key]] = -1
+      result.poolList[#result.poolList+1] = poolShow(state,key,catalog)
+    end
+  end
+  for id,stats in pairs(state.modes) do
+    result.totalGachaCount[tonumber(id)] = stats.total
+    if stats.day == day then result.dailyGachaCount[tonumber(id)] = stats.daily end
+  end
+  return result
+end
+
+-- The four lists are the same ones consumed by LotteryProbabilityWindow.
+-- Keep the featured card out of the off-banner bucket for an exact 50/50.
+local cache = {}
+local function buckets(pool)
+  if cache[pool.id] then return cache[pool.id] end
+  local result = {}
+  if pool.bottom_main_type == 2 then result.up = pool.main_card_ids[1] end
+  for star,index in pairs({[5]=3,[4]=6,[3]=9,[2]=11}) do
+    local list = {}
+    for token in pool.content[index]:gmatch("%d+") do
+      local id = tonumber(token)
+      local card = config("BaseCard",id)
+      if not card or math.max(2,card.star) ~= star then return nil end
+      if id ~= result.up then list[#list+1] = id end
+    end
+    if #list == 0 then return nil end
+    result[star] = list
+  end
+  cache[pool.id] = result
+  return result
+end
+
+-- BaseWord_cn 80614041-45 and 80614061-67. miss5 counts prior misses.
+local function roll(group, list)
+  local chance = 0.02
+  if group.miss5 >= hardPity-1 then chance = 1
+  elseif group.miss5 >= 60 then chance = chance + (group.miss5-59)*0.05 end
+  local value = math.random()
+  local star
+  if value < chance then star = 5
+  elseif group.miss4 >= tenPullPity-1 or value < chance+0.10 then star = 4
+  elseif value < chance+0.40 then star = 3
+  else star = 2 end
+  group.miss5 = star == 5 and 0 or group.miss5+1
+  group.miss4 = star >= 4 and 0 or group.miss4+1
+  if star == 5 and list.up then
+    local won = group.guaranteed or math.random() < 0.5
+    group.guaranteed = not won
+    if won then return list.up end
+  end
+  return list[star][math.random(#list[star])]
+end
+
+local function grant(draft, id, shared, allocate, now)
+  local item = {tupleType=ProtoEnum.TUPLE_TYPE.CARD, itemId=id, count=1}
+  local goods, reason = shared.rewards.apply(draft, {}, {item}, shared, allocate, now)
+  if not goods then return nil, reason end
+  if goods[1].tupleType == item.tupleType then return {item=goods[1], isNew=true} end
+  return {item=item, isNew=false, changeItem=goods}
+end
+
+local function pay(draft, mode, shared, allocate, now)
+  local ticket, amount = mode.cost[1]:match("^1:(%d+):(%d+)$")
+  local source, item, price = mode.cost_change[1]:match("^(%d+):(%d+):(%d+)$")
+  if not source or ticket ~= source then return nil, "INVALID_GACHA" end
+  ticket, amount = tonumber(ticket), tonumber(amount)
+  local used = math.min(shared.items.count(draft.items,ticket,now),amount)
+  local costs = {}
+  local function add(id,n)
+    if n>0 then costs[#costs+1] = {tupleType=ProtoEnum.TUPLE_TYPE.ITEM, itemId=id, count=n} end
+  end
+  add(ticket,used)
+  add(tonumber(item),(amount-used)*tonumber(price))
+  return shared.wallet.apply(draft,costs,{},shared,allocate,now)
+end
+
+local function draw(draft, request, allocate, now, shared, activity)
+  if not available(draft) then return nil,"INVALID_GACHA" end
+  local catalog, id = shared.gachaCatalog, request.gachaMode
+  catalog.install()
+  local state = writable(draft,shared.json)
+  local key, poolId
+  if activity then
+    if request.actId ~= catalog.activity or state.chosen == 0 then return nil,"GACHA_CHOICE" end
+    key,poolId = choice,state.chosen
+  elseif includes(config("BaseGacha",catalog.regular).gacha_mode,id) then
+    key,poolId = regular,catalog.regular
+  elseif state.extra == 0 then
+    key,poolId = beginner,catalog.beginner
+  else return nil,"INVALID_GACHA" end
+  local pool = config("BaseGacha",poolId)
+  if not includes(pool.gacha_mode,id) then return nil,activity and "GACHA_CHOICE" or "INVALID_GACHA" end
+  local mode = config("BaseGachaMode",id)
+  local day, group = shared.clock:day(now), state[key]
+  local stats = state.modes[tostring(id)] or {total=0,daily=0,day=day}
+  if stats.day ~= day then stats.daily,stats.day = 0,day end
+  if mode.max_num >= 0 and stats.total >= mode.max_num
+      or mode.day_limit_num >= 0 and stats.daily >= mode.day_limit_num then return nil,"INVALID_GACHA" end
+  local list = buckets(pool)
+  if not list then return nil,"INVALID_GACHA" end
+  local paid, code = pay(draft,mode,shared,allocate,now)
+  if not paid then return nil,code end
+  local drops, ids = {}, {}
+  for i=1,mode.gacha_time do
+    local cardId = roll(group,list)
+    local drop, reason = grant(draft,cardId,shared,allocate,now)
+    if not drop then return nil,reason end
+    drops[i],ids[i] = drop,cardId
+  end
+  group.count = group.count + #drops
+  stats.total,stats.daily = stats.total+1,stats.daily+1
+  state.modes[tostring(id)] = stats
+  local records = group.records
+  records[#records+1] = {poolId=poolId, ids=ids, index=group.count, timestamp=now}
+  if #records > recordLimit then table.remove(records,1) end
+  return {drops=drops, poolId=poolId, poolInfo={poolShow(state,key,catalog)}, day=day}
+end
+
+local function drawResult(result, profile, _, shared)
+  local view = info(profile,result.day,shared)
+  view.drops,view.poolId,view.poolInfo = result.drops,result.poolId,result.poolInfo
+  -- Original SavePoint appends once for every nonmatching row preceding
+  -- the target. Reorder only its cache. Banner order is set by BaseGacha.sort.
+  local data = rawget(_G,"LotteryData")
+  local list = data and data.Info and data.Info.poolList
+  for i,row in ipairs(list or {}) do
+    if row.poolId == result.poolId then list[1],list[i] = row,list[1]; break end
+  end
+  return view
+end
+
+function Gacha.bind(replies, profile, write, json, shared)
+  local catalog = shared.gachaCatalog
+  replies.GetGachaInfoReq = function(_, context)
+    return info(profile,shared.clock:day(context.now),shared)
+  end
+  replies.GetGachaRecordsReq = function(request)
+    local id, result = request.poolId,{records={}}
+    local key = id == 2 and choice or id == catalog.regular and regular or id == catalog.beginner and beginner
+    if not key or not available(profile) then return nil,"INVALID_GACHA" end
+    if not profile.recruitment then return result end
+    catalog.install()
+    local records = profile.recruitment[key].records
+    for i=#records,1,-1 do
+      local record, items = records[i],{}
+      for j,cardId in ipairs(record.ids) do
+        items[j] = {tupleType=ProtoEnum.TUPLE_TYPE.CARD,itemId=cardId,count=1}
+      end
+      result.records[#result.records+1] = {poolId=record.poolId, timestamp=record.timestamp,
+        gachaDrop=items, uin=profile.actor.uin, index=record.index, recordId=record.index}
+    end
+    return result
+  end
+  write("ChooseActGachaReq", function(draft, request)
+    if not available(draft) or request.actId ~= catalog.activity or not catalog.choice(request.choosePool) then
+      return nil,"GACHA_CHOICE"
+    end
+    catalog.install()
+    local state = writable(draft,json)
+    state.chosen = request.choosePool
+    return {poolInfo=poolShow(state,choice,catalog)}
+  end)
+  write("DoGachaReq", function(draft, request, _, allocate, now)
+    return draw(draft,request,allocate,now,shared,false)
+  end, nil, drawResult)
+  write("DoActGachaReq", function(draft, request, _, allocate, now)
+    return draw(draft,request,allocate,now,shared,true)
+  end, nil, drawResult)
+  write("GetGachaExtraReq", function(draft, request, _, allocate, now)
+    local state = draft.recruitment
+    local pool = config("BaseGacha",catalog.beginner)
+    if not available(draft) or not state or state.extra ~= 0 or state.beginner.count ~= pool.extra_time
+        or request.gachaId ~= catalog.beginner or not includes(pool.extra_card_ids,request.cardId) then
+      return nil,"GACHA_EXTRA"
+    end
+    local reward, reason = grant(draft,request.cardId,shared,allocate,now)
+    if not reward then return nil,reason end
+    state.extra = request.cardId
+    return {poolInfo=poolShow(state,beginner,catalog), reward=reward}
+  end)
+end
+
+return Gacha

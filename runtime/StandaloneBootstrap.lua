@@ -387,7 +387,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
         or name == "FashionBuyReq" or name == "PurchaseBuyReq" or name == "MonthCardDailyRewardReq"
         or name == "BuyShopGoodsReq" or name == "BuySealShopGoodsReq" or name == "BuyGiftReq"
         or name == "GetGiftRewardReq" or name == "FetchWeekPayRewardReq" or name == "RewardAgreementReq"
-        or (type(name) == "string" and name:find("BattlePass", 1, true))
+        or (type(name) == "string" and (name:find("BattlePass", 1, true) or name:find("Gacha", 1, true)))
     warn(tostring(name) .. " (" .. reason .. ")", short and reason)
     if onError then onError(code) end
   end
@@ -541,6 +541,9 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     EXCHANGE_CODE_INVALID = "兑换码无效",
     EXCHANGE_CODE_USED = "兑换码已使用",
     INVALID_GROWTH = "请检查成员等级、消耗与开放条件",
+    INVALID_GACHA = "招募未开放或次数已用完",
+    GACHA_CHOICE = "请先选择本次招募的目标",
+    GACHA_EXTRA = "启程奖励未满足条件或已领取",
     MEMBER_CAP = "已达当前阶段上限",
     INVALID_SKILL = "技能未解锁或已达上限",
     INVALID_FASHION = "衣装尚未获得或不属于该成员",

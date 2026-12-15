@@ -1,13 +1,27 @@
 {
   "schema_version": 1,
-  "as_of": "2026-12-15",
+  "as_of": "2026-12-16",
   "milestone": {
-    "summary": "主页集市和凭证已接入单机存档。MuMu 断网实测源晶首购、衣装、星辉兑换、凭证升级和两条奖励轨一键领取。人民币标价只在本档模拟购买。",
-    "boundary": "普通新档保留 3 级。探险队、徽章、刻印和主刻印分别需 12、15、30、40 级。实测使用独立验收档。主线战斗、正常账号升级和招募仍待接入。",
+    "summary": "主页招募已接入启程、常驻与 46 选一典藏。MuMu 断网实测更换目标、三次启程十连、领取五星四选一和新成员编队。",
+    "boundary": "普通新档保留 3 级。探险队、徽章、刻印和主刻印分别需 12、15、30、40 级。实测使用独立验收档。主线战斗和正常账号升级仍待接入。",
     "resource_version": "A162.D415.O170.V6",
     "package_name": "dev.fallstar.standalone"
   },
   "evidence": [
+    {
+      "id": "recruitment-host", "kind": "host", "result": "verified",
+      "title": "招募配置、保底与扣发", "date": "2026-12-16",
+      "summary": "对照 46 个自选目标，检查十抽保底、概率提升、70 抽上限和跨池继承。",
+      "details": ["正常新档 1,500 欧泊可完成五次常驻单抽，再抽时拒绝且存档不变。", "独立夹具覆盖券不足补差、重复请求、首获、转化、四选一与冷启。"],
+      "links": [{"label": "规则与复核", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/recruitment.md"}]
+    },
+    {
+      "id": "recruitment-device", "kind": "device", "result": "verified",
+      "title": "MuMu · 三类招募与编队", "date": "2026-12-16",
+      "summary": "独立档实测典藏单抽和更换目标、启程三次十连、常驻单抽与成员详情。",
+      "details": ["换目标保留 1/70，记录显示原池名。启程十连三次消耗 24 张命运留影。", "四选一领取舒芙蕾后启程页关闭，可从成员列表打开详情并加入编队。"],
+      "links": [{"label": "验证范围", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/recruitment.md"}]
+    },
     {
       "id": "systems-host",
       "kind": "host",
@@ -872,9 +886,9 @@
     {
       "id": "GAME-02",
       "area": "growth",
-      "implementation": "planned",
+      "implementation": "available",
       "title": "招募与保底",
-      "summary": "待实现招募、消耗、保底和获得角色后的跨界面持久化。",
+      "summary": "启程满 30 抽五星四选一。常驻与典藏各自保底，典藏可切换 46 名目标。",
       "keywords": [
         "抽卡",
         "招募",
@@ -882,16 +896,16 @@
         "卡池",
         "角色"
       ],
-      "boundary": "验收覆盖资源扣减、保底计数、取得角色、状态刷新及重启。",
+      "boundary": "没有独立历史池、在线排期与积分兑换。任务和其他模式联动待验。",
       "host": {
-        "outcome": "pending",
-        "summary": "待实现后加入宿主回归。",
-        "records": []
+        "outcome": "verified",
+        "summary": "复核 46 个目标、券币补差、保底、记录、重复请求和跨会话四选一。",
+        "records": ["recruitment-host"]
       },
       "device": {
-        "outcome": "pending",
-        "summary": "待实点招募与后续角色浏览。",
-        "records": []
+        "outcome": "verified",
+        "summary": "隔离档完成三类招募，领取五星角色后打开详情并加入编队。",
+        "records": ["recruitment-device"]
       }
     },
     {

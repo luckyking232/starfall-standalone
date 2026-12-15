@@ -50,7 +50,8 @@ def compose(runtime: Path, seed: Path) -> bytes:
                 "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild",
                 "StandaloneGuildBattle", "StandaloneSeals", "StandaloneSealSynthesis",
                 "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop",
-                "StandalonePassport", "StandalonePurchase", "StandaloneMarketView")}
+                "StandalonePassport", "StandalonePurchase", "StandaloneMarketView",
+                "StandaloneGachaCatalog", "StandaloneGacha")}
     def module(name: str) -> str:
         return "(function()\n" + sources[name] + "\nend)()"
     source = '''local root = CS.UnityEngine.Application.persistentDataPath
@@ -92,6 +93,8 @@ local ok, failure = xpcall(function()
     source += "  local Purchase = " + module("StandalonePurchase") + "\n"
     source += "  local MarketView = " + module("StandaloneMarketView") + "\n"
     source += "  local Growth = " + module("StandaloneGrowth") + "\n"
+    source += "  local GachaCatalog = " + module("StandaloneGachaCatalog") + "\n"
+    source += "  local Gacha = " + module("StandaloneGacha") + "\n"
     source += "  local Badges = " + module("StandaloneBadges") + "\n"
     source += "  local Story = " + module("StandaloneStory") + "\n"
     source += "  local Guild = " + module("StandaloneGuild") + "\n"
@@ -106,6 +109,7 @@ local ok, failure = xpcall(function()
       and GuildBattle.valid(profile, json) and Seals.valid(profile, json)
       and Mail.valid(profile, json) and Rewards.valid(profile, json)
       and Shop.valid(profile, json) and Passport.valid(profile, json) and Purchase.valid(profile, json)
+      and Gacha.valid(profile, json, GachaCatalog)
   end
   local function factory(id)
     return Store.new(root, json, seed, mkdir, validate, Bootstrap.migrateLegacy, id)
@@ -117,13 +121,14 @@ local ok, failure = xpcall(function()
   local shared = {items=Items, wallet=Wallet, energy=Energy, clock=clock, clockModule=Clock,
     mail=Mail, notices=Notices, json=json,
     rewards=Rewards, shop=Shop, passport=Passport, purchase=Purchase, marketView=MarketView, trace=trace,
+    gachaCatalog=GachaCatalog,
     growth=Growth, members=Members, teams=Teams, badges=Badges, badgeRules=Badges.localRules,
     story=Story, guild=Guild, seals=Seals, sealSynthesis=Synthesis, sealRules=Synthesis.localRules,
     limits={[Energy.ENERGY_ITEM]=Energy.overflow}}
   shared.card = function(profile, id) return Growth.card(profile, id, shared) end
   Bootstrap.install(factory(1), trace, Menu.new(slots, View, trace), json,
     {Members, Teams, Wallet, Energy, Growth, Badges, Story, Guild, GuildBattle, Seals, Mail,
-      Rewards, Shop, Passport, Purchase}, shared)
+      Rewards, Shop, Passport, Purchase, Gacha}, shared)
 end, debug.traceback)
 if not ok then
   trace("entry-error " .. tostring(failure))
