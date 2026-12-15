@@ -955,7 +955,7 @@
       "id": "GAME-09", "area": "other", "implementation": "available",
       "title": "邮件、公告与兑换码", "summary": "存档内收信、领取附件、删除、离线公告与单机兑换。",
       "keywords": ["T19","邮箱","邮件","公告","兑换码","礼品码"],
-      "boundary": "仅处理本机邮件和单机兑换码。普通物品入库和开通权益各有条件。空邮箱按原版显示“暂无邮件”。"
+      "boundary": "仅处理本机邮件和单机兑换码。普通物品入库和开通权益各有条件。空邮箱按原版显示“暂无邮件”。",
       "host": {"outcome":"verified","summary":"核对原版消息、写盘中断、时间边界、切档和重送。","records":["mail-host"]},
       "device": {"outcome":"verified","summary":"核对两个公告入口、邮件红点、领取、删除与单机兑换。","records":["mail-device"]}
     },
