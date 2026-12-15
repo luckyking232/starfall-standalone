@@ -207,6 +207,7 @@ local function draw(draft, request, allocate, now, shared, activity)
     drops[i],ids[i] = drop,cardId
   end
   group.count = group.count + #drops
+  if shared.passport then shared.passport.recordDraws(draft,now,#drops) end
   stats.total,stats.daily = stats.total+1,stats.daily+1
   state.modes[tostring(id)] = stats
   local records = group.records

@@ -167,8 +167,8 @@ def test_real_ledger_distinguishes_scope_and_historical_artefacts():
     assert features["RUN-07"]["device"]["records"] == ["wallet-device", "supply-device"]
     assert features["GAME-01"]["implementation"] == "planned"
     assert features["GAME-02"]["implementation"] == "available"
-    assert features["GAME-02"]["host"]["records"] == ["recruitment-host"]
-    assert features["GAME-02"]["device"]["records"] == ["recruitment-device"]
+    assert features["GAME-02"]["host"]["records"] == ["recruitment-host", "passport-draws-host"]
+    assert features["GAME-02"]["device"]["records"] == ["recruitment-device", "passport-draws-device"]
     for identity in ("GAME-03", "GAME-05", "GAME-06", "GAME-07"):
         assert features[identity]["implementation"] == "available"
         assert features[identity]["host"]["records"] == ["systems-host"]
@@ -180,8 +180,8 @@ def test_real_ledger_distinguishes_scope_and_historical_artefacts():
     assert features["GAME-09"]["host"]["records"] == ["mail-host"]
     assert features["GAME-09"]["device"]["records"] == ["mail-device"]
     assert features["GAME-10"]["implementation"] == "available"
-    assert features["GAME-10"]["host"]["records"] == ["market-host"]
-    assert features["GAME-10"]["device"]["records"] == ["market-device"]
+    assert features["GAME-10"]["host"]["records"] == ["market-host", "passport-draws-host"]
+    assert features["GAME-10"]["device"]["records"] == ["market-device", "passport-draws-device"]
     assert features["GAME-11"]["implementation"] == "available"
     assert features["GAME-11"]["host"]["records"] == ["initial-sign-host"]
     assert features["GAME-11"]["device"]["records"] == ["initial-sign-device"]

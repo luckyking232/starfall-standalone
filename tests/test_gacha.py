@@ -15,18 +15,23 @@ def test_gacha_rules_from_snapshots():
                    timeout=30, check=True)
 
 
-@pytest.mark.parametrize("funded", [False, True])
-def test_gacha_across_original_services(tmp_path, funded):
+@pytest.mark.parametrize("scenario", ["fresh", "funded", "passport"])
+def test_gacha_across_original_services(tmp_path, scenario):
     directory = tmp_path / "StarfallStandalone"
     (directory / "diagnostics").mkdir(parents=True)
     seed = ROOT / "config/local-seed.json"
     (tmp_path / "o").write_bytes(compose(ROOT / "runtime", seed))
     profile = json.loads(seed.read_text(encoding="utf-8"))
     phases = ["fresh"]
-    if funded:
-        for uid, item_id, count in [(501, 21100001, 33), (502, 21100004, 3)]:
-            profile["items"].append(dict(itemUid=uid, itemId=item_id, count=count, uin=10001, expireStamp=0))
+    supplies = []
+    if scenario == "funded":
+        supplies = [(21100001, 33), (21100004, 3)]
         phases = ["funded", "restart", "claimed"]
+    elif scenario == "passport":
+        supplies = [(21100001, 36), (21100004, 11), (21090005, 1)]
+        phases = ["passport", "passport-restart"]
+    for uid, (item_id, count) in enumerate(supplies, 501):
+        profile["items"].append(dict(itemUid=uid, itemId=item_id, count=count, uin=10001, expireStamp=0))
     path = directory / "profile.json"
     path.write_text(json.dumps(dict(schema=1, session=0, revision=1, profile=profile)), encoding="utf-8")
     for phase in phases:

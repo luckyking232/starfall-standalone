@@ -12,6 +12,12 @@ end
 local data=read("gacha_pools_extracted.json")
 data.BaseGachaBottomPool=read("bottom_pool_extracted.json")
 local tables={BaseActivity={},BaseFeature={[10103]={level=3}},BaseCard={}}
+-- Minimal pass fixture. Packed tests separately check all 28 D415 phases.
+tables.BaseFeature[10111]={level=3}
+tables.BaseBattlePassport={{id=70040120,group_id=1,day_task={},week_task={},period_task={70050351,70050352}}}
+tables.BaseTask={
+  [70050351]={id=70050351,task_condition=400,task_parameter={3000,21000004}},
+  [70050352]={id=70050352,task_condition=504,task_parameter={30}}}
 for id,star in pairs(data.BaseCardStar) do tables.BaseCard[tonumber(id)]={star=star} end
 for _,key in ipairs({"BaseGacha","BaseGachaMode","BaseGachaBottomPool","BaseGachaBottomUp"}) do
   tables[key]={}
@@ -25,6 +31,8 @@ local shared={json=json,gachaCatalog=catalog,clock=require("StandaloneClock").ne
     assert(#costs==1 and costs[1].itemId==21000001 and costs[1].count==300)
     return true
   end},rewards={apply=function(_,_,grants)return grants end}}
+shared.passport=require("StandalonePassport")
+shared.passport.install(nil,shared)
 local handlers={}
 local now=1700000000
 local function write(name,apply,_,project)
@@ -59,14 +67,18 @@ for token in choices:gmatch("%d+") do
   assert(m==55 and p.content[3]:match("^%d+")==tostring(up))
   assert(handlers.ChooseActGachaReq({actId=act,choosePool=id}).poolInfo.poolId==id)
 end
-assert(n==46)
+assert(n==46 and not profile.passport)
 local function draw(r)
   math.random=function(limit) if limit then return 1 end return r end
   local msg=handlers.DoGachaReq({gachaMode=24001021})
   assert(LotteryData.Info.poolList[1].poolId==regular)
   return msg.poolInfo[1].floorCount,tables.BaseCard[msg.drops[1].item.itemId].star
 end
-for i=1,60 do assert(draw(0.999)==i) end
+for i=1,60 do
+  assert(draw(0.999)==i)
+  assert(profile.passport.tasks["70050352"].value==math.min(i,30))
+  assert(not profile.passport.tasks["70050351"])
+end
 assert(draw(0.071)==61)
 local miss,star=draw(0.119)
 assert(miss==0 and star==5)
@@ -82,6 +94,11 @@ assert(info().dailyGachaCount[24001021]==132)
 now=now+86400
 assert(not info().dailyGachaCount[24001021] and info().totalGachaCount[24001021]==132)
 assert(draw(0.99)==1 and info().dailyGachaCount[24001021]==1)
+assert(profile.passport.tasks["70050352"].value==30)
+now=profile.passport.start+shared.passport.periodDays*86400
+draw(0.99)
+assert(profile.passport.tasks["70050352"].value==1)
+assert(shared.passport.valid(profile,json))
 local reloaded=json.decode(json.encode(profile))
 assert(gacha.valid(reloaded,json,catalog))
 reloaded.recruitment.regular.miss5=70

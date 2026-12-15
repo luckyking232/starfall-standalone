@@ -469,6 +469,9 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     if shared.seals then shared.seals.publish(saved.profile, name, change) end
     if shared.growth then shared.growth.sync(saved, cards, fashions, shared, push) end
     if shared.player then shared.player.sync(saved.profile, name, push) end
+    if shared.passport and not saved.replayed and (name == "DoGachaReq" or name == "DoActGachaReq") then
+      shared.passport.refresh(replies, saved.profile.clock.seen, push)
+    end
     -- A producer can send mail in its own transaction. Also evict expired
     -- entries from the client cache when the shared timer reaches a deadline.
     if shared.mail and (previousUid ~= nextMailUid or previousExpiry <= saved.profile.clock.seen) then

@@ -9,6 +9,20 @@
   },
   "evidence": [
     {
+      "id": "passport-draws-host", "kind": "host", "result": "verified",
+      "title": "当期招募委托与名望", "date": "2026-12-16",
+      "summary": "核对 28 期常规凭证，原服务与红点读取三个卡池的当期抽数，满 30 次可提交。",
+      "details": ["覆盖首获、转化、换目标、失败、重发、领取 75 名望、重启、换期和时钟回拨。邀请函和启程四选一不计入。"],
+      "links": [{"label": "深渊凭证委托", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/passport.md"}]
+    },
+    {
+      "id": "passport-draws-device", "kind": "device", "result": "verified",
+      "title": "MuMu · 三池合计 30 次招募", "date": "2026-12-16",
+      "summary": "从本期委托前往招募，启程、常驻和典藏各做一次十连。返回查看进度从 0 到 10、20、30。",
+      "details": ["跨过早上 5 点仍保留当期抽数。提交后本周名望从 10 升至 85，凭证升至 2 级，实领两档免费奖励。"],
+      "links": [{"label": "招募实测", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/passport.md"}]
+    },
+    {
       "id": "packages-host", "kind": "host", "result": "verified",
       "title": "自选礼包与邀请函", "date": "2026-12-16",
       "summary": "逐一验证 21 种礼包的 287 个选择，另有 27 种缺少掉落表的箱子不扣除。",
@@ -952,16 +966,16 @@
         "卡池",
         "角色"
       ],
-      "boundary": "没有独立历史池、在线排期与积分兑换。任务和其他模式联动待验。",
+      "boundary": "启程、常驻、典藏合计当期凭证抽数。没有独立历史池、在线排期与积分兑换。",
       "host": {
         "outcome": "verified",
         "summary": "复核 46 个目标、券币补差、保底、记录、重复请求和跨会话四选一。",
-        "records": ["recruitment-host"]
+        "records": ["recruitment-host", "passport-draws-host"]
       },
       "device": {
         "outcome": "verified",
         "summary": "隔离档完成三类招募，领取五星角色后打开详情并加入编队。",
-        "records": ["recruitment-device"]
+        "records": ["recruitment-device", "passport-draws-device"]
       }
     },
     {
@@ -1034,8 +1048,8 @@
       "title": "集市与凭证", "summary": "兑换、礼包、衣装、探索合约、首购、每周累计、常规凭证与奖励。",
       "keywords": ["T18","T23","T43","商店","集市","月卡","密约","衣装","星辉","通行证","凭证","源晶"],
       "boundary": "人民币标价商品为本档模拟。运营排期采用本地规则。地图商店、活动专属货架及未开放玩法的任务进度另行接入。",
-      "host": {"outcome":"verified","summary":"逐格核对扣费和到账，覆盖限购、跨期、重启和切档。","records":["market-host"]},
-      "device": {"outcome":"verified","summary":"实测源晶、赠礼、星辉兑换、衣装、买等级、开通和双轨领取。","records":["market-device"]}
+      "host": {"outcome":"verified","summary":"逐格核对扣费和到账，覆盖限购、招募委托、跨期、重启和切档。","records":["market-host","passport-draws-host"]},
+      "device": {"outcome":"verified","summary":"实测源晶、赠礼、星辉兑换、衣装、买等级、招募委托、开通和双轨领取。","records":["market-device","passport-draws-device"]}
     },
     {
       "id": "GAME-11", "area": "other", "implementation": "available",

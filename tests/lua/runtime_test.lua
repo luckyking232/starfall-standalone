@@ -857,6 +857,9 @@ elseif case:match("^packed%-initial%-sign") then
 elseif case:match("^packed%-supply") then
   assert(loadfile(root .. "/tests/lua/daily_supply_test.lua"))(
     case, loginWindow, menu, drain, bridgePath, read, waiter, activeUpdates)
+elseif case:match("^packed%-gacha%-passport") then
+  assert(loadfile(root .. "/tests/lua/recruitment_passport.lua"))(
+    case, loginWindow, menu, drain, bridgePath, read, waiter)
 elseif case:match("^packed%-gacha") then
   assert(loadfile(root .. "/tests/lua/gacha_test.lua"))(case, loginWindow, menu, drain, bridgePath, read, waiter, windows)
 elseif case:match("^packed%-growth") then

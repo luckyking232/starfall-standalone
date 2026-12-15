@@ -111,8 +111,25 @@ local function tasks(state, config, now, visit)
   end
 end
 
--- Called after actual reservations and grants, in the *same* draft. D415's
--- other tasks need recruitment, combat or exploration results of their own.
+local function advance(state, row, task, key, amount)
+  local target = row.task_parameter[1]
+  if task.claimed or task.value >= target then return end
+  task.value = task.value + math.min(target - task.value, amount)
+  state.tasks[key] = task
+end
+
+-- Record only the results of a successful pool draw. Tickets, opal payments,
+-- duplicate conversions and member grants are not reliable draw counters.
+function Passport.recordDraws(draft, now, amount)
+  if not unlocked(draft) then return end
+  now = effective(draft, now)
+  local state, config = current(draft, now, true)
+  tasks(state, config, now, function(row, task, key)
+    if row.task_condition == 504 then advance(state, row, task, key, amount) end
+  end)
+end
+
+-- Called after actual reservations and grants, in the same draft.
 function Passport.track(draft, now, spent, granted)
   local function relevant(list, id)
     for _, change in ipairs(list) do if change.itemId == id then return true end end
@@ -125,13 +142,10 @@ function Passport.track(draft, now, spent, granted)
   local state, config = current(draft, now, true)
   tasks(state, config, now, function(row, task, key)
     local source = row.task_condition == 400 and spent or row.task_condition == 401 and granted
-    if not source or task.claimed then return end
-    local target, id = table.unpack(row.task_parameter)
+    if not source then return end
+    local id = row.task_parameter[2]
     for _, change in ipairs(source) do
-      if change.itemId == id then
-        task.value = task.value + math.min(target - task.value, change.count)
-        state.tasks[key] = task
-      end
+      if change.itemId == id then advance(state, row, task, key, change.count) end
     end
   end)
   return true
