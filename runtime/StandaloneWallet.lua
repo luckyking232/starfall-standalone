@@ -113,6 +113,9 @@ function Wallet.apply(draft, costs, grants, shared, allocate, now)
     granted[i] = {uid=row.itemUid, itemId=row.itemId, count=grant.count, expireStamp=row.expireStamp}
   end
   draft.items = staged
+  if shared.guild and shared.guild.onSpend and draft.guild and #spent > 0 then
+    shared.guild.onSpend(draft, spent, now, shared.clock)
+  end
   return {spent=spent, granted=granted}
 end
 

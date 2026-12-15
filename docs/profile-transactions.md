@@ -40,7 +40,8 @@ return {remaining = saved.profile.example.stock, level = saved.profile.example.l
 ### 回调的约束
 
 - 回调接收 `draft, allocate`，只能改这次读出的草稿。成功时返回 JSON 对象，无额外结果可返回 `{}`。拒绝时返回 `nil, "业务错误码"`。不要在回调里发通知、调用其他写入、等待异步结果或改变外部对象。事务只能回滚草稿。
-- 需要实例编号时在回调内调用 `allocate()`。分配器从现有 `cardUid`、`itemUid` 和已存分配值三者的最大值继续递增。旧档先按原有成员规则验证，再在内存中预留物品编号，下一次成功写入时保存新上界。失败不占号，删除旧实例也不能降低已提交的最大值。详见[钱包和理性接入](wallet-energy.md)。
+- 通过 `Bootstrap.bind` 的 `write(name, apply, after, project)` 注册时，`apply` 收到草稿、请求、会话、编号分配器和本次时间。可选的 `project(result, profile, request, shared, saved)` 在成功或重送时把回执转为原响应，例如恢复数值键或读取最新角色。此时事务已提交，投影不得再次扣发，也不能依赖在这一步回滚。原响应分发完成后才调用 `after(profile, request, saved)`。
+- 需要实例编号时在回调内调用 `allocate()`。分配器从现有 `cardUid`、`itemUid`、`badgeUid` 和已存分配值的最大值继续递增。旧档先按原有成员规则验证，再在内存中预留物品和徽章编号，下一次成功写入时保存新上界。失败不占号，删除旧实例也不能降低已提交的最大值。详见[钱包和理性接入](wallet-energy.md)与[徽章实例](badges.md)。
 - 随机结果要同业务改动一起写入回执。重试读原结果，不重新随机。回执只存本次结果所需的小对象，避免保存完整快照、个人资料或资源内容。
 - 同一 Lua 模块同一时间只有一次存档操作。重入返回 `STORAGE_BUSY`。回调抛错或挂起返回 `OPERATION_FAILED`。不要用多个运行时或进程同时编辑一份存档。
 
