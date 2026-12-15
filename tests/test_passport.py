@@ -14,7 +14,7 @@ def test_d415_passport(tmp_path):
         "BaseTask", "BaseFeature", "BaseItem", "BasePayProduct", "BaseFashion", "BaseCard",
         "PassportData", "PassportService", "PassportMgr", "PassportWindow", "PassportBuyLevelWindow",
         "PassportBuyWindow", "RedDot_Passport",
-        "TableData", "Protoc", "Proto",
+        "TableData", "Protoc", "Proto", "BagService", "Util", "OpalExchangeWindow", "MainOpalExchangeWindow",
     )
     if any(not (REFERENCE_ROOT / f"{name}.lua").is_file() for name in modules):
         pytest.skip("Run python -m tools.prepare_resources to prepare the D415 passport client")

@@ -34,6 +34,7 @@ end
 require("PassportData")
 require("PassportMgr")
 require("PassportService")
+require("BagService")
 require("RedDot_Passport")
 package.loaded.Passport_PassportWindowByName, package.loaded.Passport_BuyLevelDesWindowByName = true, true
 local window, buy = require("PassportWindow"), require("PassportBuyLevelWindow")
@@ -68,7 +69,7 @@ local function change(apply, failure)
 end
 local function send(name, request, failure, retry)
   local replies = {}
-  Bootstrap.bind(replies, snapshot, json, {Passport, Purchase, shared.wallet}, shared)
+  Bootstrap.bind(replies, snapshot, json, {Passport, Purchase, shared.wallet, shared.badges}, shared)
   sequence = sequence + 1
   local revision = snapshot.revision
   local result, reason, after, saved = assert(replies[name], name)(request or {},
@@ -83,7 +84,7 @@ local function send(name, request, failure, retry)
   if saved then snapshot=saved end
   local response = assert(Proto.MsgNameByID[assert(Proto.MsgIdByName[name])+100000])
   local data = pb.decode(response, pb.encode(response, result))
-  if name:find("BattlePass") then assert(callbacks[response], response)(data) end
+  if name:find("BattlePass") or name=="UseItemReq" then assert(callbacks[response], response)(data) end
   if after then after() end
   return data
 end
@@ -167,6 +168,100 @@ local function buySilver()
   main.BuyItemBtn.onClick.click()
 end
 local id, free, paid = 70040280, 70040281, 70040282
+-- Run the original buttons and completion callbacks. Only the FairyGUI views,
+-- window stack and actor cache are substituted in this slot-level test.
+local function exchangeAndBuy()
+  local crystal, opal = 21000002, 21000001
+  change(function(p)
+    shared.items.stack(p.items,crystal).count=392
+    shared.items.stack(p.items,opal).count=6300
+    return {}
+  end)
+  send("BattlePassBuyLevelReq", {phaseId=id,buyLevel=2})
+  assert(read().lv==12 and balance(opal)==5700)
+  COMMON_ITEM_ID = {RECHARGE_DIAMOND=crystal, BIND_DIAMOND=opal}
+  local util = setmetatable({CS=false}, {__index=_G})
+  for _, key in ipairs({"string","table","math"}) do util[key]=setmetatable({}, {__index=_G[key]}) end
+  assert(loadfile(reference.."/Util.lua","bt",util))()
+  GetDiamondConvertValue = util.GetDiamondConvertValue
+  assert(GetDiamondConvertValue().value==120)
+  ActorData = {GetItemCount=balance, GetItemInfoById=function(item)
+    return shared.items.stack(snapshot.profile.items,item)
+  end}
+  local function event() return {Set=function(self,callback) self.click=callback end} end
+  local function button() return {onClick=event()} end
+  local function strip()
+    return {MaxBtn=button(),MinBtn=button(),AddBtn=button(),ReduceBtn=button(),ChoiceNumberTxt={}}
+  end
+  local function pane(args)
+    return {argTable=args,SetViewAsync=function(_, _, _, callback) callback({Center=function() end}) end}
+  end
+  local confirm, cancel, popup
+  local function noop() end
+  UIUtil = {SetText=noop,SetBtnText=noop,InitAssetsTips=noop,SetPrice=noop,SetIconById=noop,
+    SetPopupBtnGroup=function(_, ok, back) confirm,cancel=ok.touchCallback,back.touchCallback end}
+  LongPressGesture = {GetLongPressGesture=function()
+    return {onAction=event(),onBegin=event(),onEnd=event()}
+  end}
+  SoundUtil, SOUND_EVENT_ENUM, ChangeUIController = {PlayUISfx=noop}, {}, noop
+  function T(_, value) return value end
+  function ld(_, callback) callback() end
+  local panel = {TitleTxt={},WordTxt={},BuyLevelBtn=button(),NumberStrip=strip(),ItemList={},
+    BuyPriceNumber={WordTxt={},NumberTxt={}}}
+  function GetPassport_BuyLevelDesWindowUis() return {Main={TouchScreenBtn=button(),BuyLevelDes1=panel}} end
+  local main = {TouchScreenBtn=button(),Popup_Opal={BtnGroup={}},Rename1={WordTxt={}},
+    MainOpalExchange1={WordTxt={},OpalNumberStrip=strip(),Number1={NumberTxt={}},Number2={NumberTxt={}}}}
+  function GetMessage_OpalExchangeWindowUis() return {Main=main} end
+  GetMessage_MainOpalExchangeWindowUis=GetMessage_OpalExchangeWindowUis
+  for _, name in ipairs({"OpalExchangeWindow","MainOpalExchangeWindow","DiamondWindow"}) do
+    WinResConfig[name]={name=name}
+    package.loaded["Message_"..name.."ByName"]=true
+  end
+  local opalWindow = require("OpalExchangeWindow")
+  local exchangeAt, req
+  function OpenWindow(name, _, ...)
+    opened=name
+    if name=="OpalExchangeWindow" then
+      local args = {...}
+      assert(args[1]==48 and args[3]==1057)
+      opalWindow.OnInit(pane(args))
+    end
+  end
+  UIMgr.SendWindowMessage=noop
+  UIMgr.CloseWindow=function(_, name)
+    if name=="OpalExchangeWindow" then opalWindow.OnClose(); buy.OnShown() end
+  end
+  Net.Send=function(name,request,callback)
+    local data=send(name,request)
+    if name=="UseItemReq" and not exchangeAt then
+      req, exchangeAt=request,sequence
+      assert(req.count==48 and req.params=="nil" and data.items[1].item.count==5760)
+      assert(balance(crystal)==344 and balance(opal)==11460)
+    end
+    if callback then callback(data) end
+  end
+  buy.ShowReward=noop -- Skip the Unity reward icon renderer.
+  buy.OnInit(pane({id}))
+  panel.NumberStrip.MaxBtn.onClick.click()
+  assert(panel.BuyPriceNumber.NumberTxt.text==11400)
+  panel.BuyLevelBtn.onClick.click()
+  cancel()
+  assert(not exchangeAt and balance(crystal)==392 and read().lv==12)
+  panel.BuyLevelBtn.onClick.click()
+  confirm()
+  assert(opened=="LevelUp" and read().lv==50 and balance(crystal)==344 and balance(opal)==60)
+  assert(send("UseItemReq",req,nil,exchangeAt).items[1].item.count==5760)
+  assert(balance(crystal)==344 and balance(opal)==60)
+  GetItemTips={Show=function(items) popup=items end}
+  require("MainOpalExchangeWindow").OnInit(pane({}))
+  main.MainOpalExchange1.OpalNumberStrip.AddBtn.onClick.click()
+  confirm()
+  assert(#popup==1 and popup[1].item.itemId==opal and popup[1].item.count==240)
+  assert(balance(crystal)==342 and balance(opal)==300)
+  opalWindow.OnInit(pane({343}))
+  confirm()
+  assert(opened=="DiamondWindow" and balance(crystal)==342 and balance(opal)==300)
+end
 local all = {phaseId=id, rewardAll=true}
 local claim = {phaseId=id, passId=free, rewardLv=0}
 local task = {phaseId=id, taskUid=0}
@@ -310,5 +405,6 @@ else
   local repeatBuy = activate(6)
   assert(repeatBuy.limitRecord[25000383]==1 and read().lv==10 and window.IsReward(free,0)==1)
   for _, grant in ipairs(repeatBuy.reward) do assert(grant.itemId~=12001734) end
+  exchangeAndBuy()
 end
 print("PASSPORT_OK "..step)

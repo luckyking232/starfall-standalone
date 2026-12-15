@@ -27,6 +27,8 @@ MailData MailService MailMgr MailWindow RedDot_Mail CodeWindow PlayerWindow Util
 ShopService ShopData ShopWindow ShopMgr ShopTokensTipsWindow ShopClothesDetailsWindow ShopGiftTipsWindow
 ShopScriptList RedDot_Shop MonthGetWindow PassportData PassportMgr PassportService PassportWindow
 PassportBuyWindow PassportBuyLevelWindow RedDot_Passport PassportScriptList PassportLevelUpTipsWindow
+WatchWindow HomeData CardLevelUpWindow StoryWindow MainOpalExchangeWindow OpalExchangeWindow
+UIUtil GetItemTipsWindow LotteryPaintingShowWindow ClothesGetShowWindow
 """.split()
 LUA_CONFIG_BUNDLE = "Bundles/904ee34c766c4bfeb496b9ebe55a1571.bundle"
 LUA_CONFIG_SHA256 = "5a0d472218c939ad3aae2b5698112a11ae0e614ec63ce00629a3db98db001aad"

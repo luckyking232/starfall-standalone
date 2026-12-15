@@ -415,12 +415,11 @@ local function recommendations(v)
   end
   local month = config("BasePayProduct", MONTH_CARD)
   if v.shared.marketView then
-    local ok, reason = pcall(v.shared.marketView.prepare, month, CARD_DAYS, v.shared.trace)
+    local ok, reason = pcall(v.shared.marketView.prepare, v.shared.trace)
     if not ok then v.shared.trace("market-prepare-error "..tostring(reason)) end
   end
   if available(v, month) then
-    -- month.icon_pic references ShopPicMonth_1001, absent from D415.
-    add(month.id, "探索合约", "Monthly Contract", "UIBackGround:Shop_1000", "3:"..month.id)
+    add(month.id, "探索合约", "Monthly Contract", "ShopPic:ShopPicMonth_1000", "3:"..month.id)
   end
   if v.shared.passport then
     for _, product in pairs(TableData.GetTable("BasePayProduct")) do
@@ -430,6 +429,16 @@ local function recommendations(v)
         add(pass.id, "凭证", "Passport", pass.fashion_pic, "6:"..product.id, finish)
         break
       end
+    end
+  end
+  if v.p.actor.level >= config("BaseFeature",10107).level then
+    local black = config("BasePayProduct", 25000401)
+    if available(v, black) then
+      add(black.id, "黑市密约", "Black Market", "ShopPic:ShopPicOneYuan_1000", "8:"..black.id)
+    end
+    if not v.s.first then
+      add(FIRST_GIFT, "补给激励", "First Purchase", "ShopPic:ShopPicFirst_1000", "7:"..FIRST_GIFT)
+      rows[#rows].boughtHide = true
     end
   end
   return {infos=rows}

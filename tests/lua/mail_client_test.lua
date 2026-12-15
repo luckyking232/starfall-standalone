@@ -26,7 +26,7 @@ do
   assert(store:transact(snapshot.revision, nil, {}, function(draft)
     local function send(uid, reward, expires, canDelete)
       local id, reason = mail.send(draft, {title="Letter " .. uid, content="Text " .. uid,
-        attachment=reward, expireStamp=expires, canDelete=canDelete}, now - 100 + uid, json)
+        attachment=reward, expireStamp=expires, canDelete=canDelete}, now - (uid > 7 and 500 or 100) + uid, json)
       assert(id == uid, reason)
     end
     if first then
@@ -37,6 +37,17 @@ do
       send(5, "1:21000001:10")
       send(6, "")
       send(7, "1:21000003:99", now+10)
+      send(8, "2:10000131:1|3:21080011:2|4:12001313:1|1:21010001:13")
+      send(9, "2:10000101:1")
+      send(10, "4:12001113:1")
+      send(11, "4:12001103:1|1:21010001:7")
+      -- Simulate obtaining two outfits via a different feature after send.
+      draft.unboundFashions = {["12001113"]=now, ["12001103"]=now}
+      for _, text in ipairs({"4:12001313:1","4:12001113:1","4:12001011:1",
+          "4:12002024:1","4:12002034:1","2:10000199:1","2:10000200:1",
+          "3:21080011:1501","3:10000131:1","2:12001313:1"}) do
+        assert(not mail.send(draft, {attachment=text}, now, json),text)
+      end
     else
       send(1, "1:21000003:100", now+10)
     end
@@ -55,13 +66,16 @@ string.isEmptyOrNil, string.trim = util.string.isEmptyOrNil, util.string.trim
 Split, GetConfigItemList = util.Split, util.GetConfigItemList
 RED_DOT_DATA_TYPE.MAIL = 19
 WindowMsgEnum.Mail = {REFRESH_LIST=1, DELETE=2}
-for _, name in ipairs({"MailWindow", "CodeWindow", "PlayerWindow", "GetItemTipsWindow"}) do
+for _, name in ipairs({"MailWindow", "CodeWindow", "PlayerWindow", "GetItemTipsWindow",
+    "LotteryPaintingShowWindow", "ClothesGetShowWindow"}) do
   WinResConfig[name] = {name=name}
 end
 require("MailData")
 require("MailService")
 require("MailMgr")
 require("RedDot_Mail")
+require("BadgeData")
+require("BadgeService")
 GetItemTips = require("GetItemTips")
 package.loaded.Mail_MailWindowByName, package.loaded.Message_CodeWindowByName = true, true
 local inbox, codes = require("MailWindow"), require("CodeWindow")
@@ -153,12 +167,30 @@ CurrencyReturnWindow = {SetCurrencyReturn=noop}
 TimerUtil = {new=function() return {start=noop, stop=noop} end}
 TimeUtil = {FormatDate=noop}
 ChangeUIController, PlayUITrans = noop, noop
-local preview, buttons = {}, {}
+local preview, buttons, frames, typed = {}, {}, {}, nil
+local draw = require("UIUtil")
+package.loaded.ItemGetShow_GetItemTipsWindowByName=true
+local resultWindow=require("GetItemTipsWindow")
+draw.GetResUrl = function(value) return value end
+draw.SetHeadByFaceId = function(id,loader) loader.url=TableData.GetConfig(id,"BaseFashion").head_icon_rect end
+HEAD_ICON_TYPE_ENUM = {RECT=1}
+local function widget()
+  return {onClick=event(),GetChild=function(self,key)
+    if not self[key] then self[key]=widget() end
+    return self[key]
+  end}
+end
 function UIMgr:CreateObject(packageName, name)
   assert(packageName == "CommonResource" and name == "ItemFrame")
-  return {}
+  return widget()
 end
-function UIUtil.ShowItemFrame(id, _, quantity) preview[id] = quantity end
+function UIUtil.ShowItemFrame(id, row, quantity, ...)
+  preview[id] = quantity
+  draw.ShowItemFrame(id,row,quantity,...)
+  local click = row.ItemCardPic or row.ItemLoader
+  assert(click and click.onClick.Call and (click.ItemLoader or click).url, id)
+  frames[id] = click
+end
 -- FairyGUI renders rows when numItems changes. The first row's original
 -- handler selects it and requests MarkMailRead automatically.
 setmetatable(ui.ChoiceList, {
@@ -190,7 +222,40 @@ function RedDotMgr.UpdateNode(node)
 end
 local open = OpenWindow
 function OpenWindow(name, layer, list, ...)
-  if name == "MailWindow" then
+  if typed and name=="ClothesGetShowWindow" then
+    assert(#list==1 and list[1].id==12001313 and list[1].new)
+    assert(CardData.FashionIsContain(12001313))
+    typed.clothes=true
+    local nextWindow = ...
+    nextWindow()
+  elseif typed and name=="LotteryPaintingShowWindow" then
+    assert(#list==1 and list[1].item.itemId==10000131 and list[1].isNew)
+    assert(CardData.GetCardDataById(10000131).cardUid==list[1].item.uid)
+    typed.member=true
+    local nextWindow = ...
+    nextWindow()
+  elseif typed and name=="GetItemTipsWindow" then
+    assert(#list>0)
+    local rendered=0
+    local view={Main={GetItemTips1={Item={ItemList={AddChild=function() rendered=rendered+1 end}}}}}
+    UIUtil.SetHolderCenter,UIUtil.SetEffectToUI,TimerUtil.setTimeout=noop,noop,noop
+    RES_PATH_PREFIX={GET_ITEM_PATH="reward%d"}
+    assert(debug.setupvalue(resultWindow.InitList,1,list)=="msg")
+    assert(debug.setupvalue(resultWindow.InitList,2,true)=="notSort")
+    assert(debug.setupvalue(resultWindow.InitList,5,view)=="uis")
+    resultWindow.InitList()
+    assert(rendered==#list)
+    for _, item in ipairs(list) do
+      if item.tupleType==3 then
+        assert(ActorData.GetBadgeInfoByUid(item.uid).badgeId==21080011)
+        assert(not typed[item.uid])
+        typed[item.uid]=true
+      else
+        assert(item.tupleType==1 and ActorData.GetItemCount(item.itemId)>0)
+      end
+    end
+    typed.items=list
+  elseif name == "MailWindow" then
     opened = true
     inbox.OnInit(view)
   elseif name == "CodeWindow" then
@@ -240,11 +305,11 @@ check()
 local count = ActorData.GetItemCount
 if first then
   assert(count(21000001) == 1500 and count(21000003) == 5000)
-  assert(#MailData.mails == 6 and not letter(4) and not letter(5).read)
+  assert(#MailData.mails == 10 and not letter(4) and not letter(5).read)
   assert(red and RedDot_Mail.CanGetItem() and letter(5).expireStamp == 0)
   MailService.GetAllMailsReq(0, function() MailMgr.OpenMailWindow() end)
   check()
-  assert(opened and ui.ChoiceList.numItems == 6 and letter(7).read and ui.AllGetBtn.visible)
+  assert(opened and ui.ChoiceList.numItems == 10 and letter(7).read and ui.AllGetBtn.visible)
   assert(ui.Title.TitleTxt.text == "Letter 7")
   local discard, cancel
   MessageBox = {Show=function(prompt, ok, no)
@@ -262,12 +327,51 @@ if first then
   now = now + 10
   ActorService.SyncItemsReq()
   check()
-  assert(not letter(7) and not buttons[7] and ui.ChoiceList.numItems == 5)
+  assert(not letter(7) and not buttons[7] and ui.ChoiceList.numItems == 9)
   assert(ui.c1Ctr.selectedIndex == 0 and red and RedDot_Mail.ShowHome())
   selectLetter(3)
   assert(letter(3).read and not letter(3).fetched and ui.c1Ctr.selectedIndex == 1)
   rejected(function() MailService.FetchMailAttachmentReq(3) end, "MAIL_NO_ATTACHMENT")
   rejected(function() MailService.FetchMailAttachmentReq(4) end, "MAIL_EXPIRED")
+  selectLetter(8)
+  assert(preview[10000131]==1 and preview[12001313]==1 and preview[21080011]==2)
+  local typeById={}
+  UIUtil.CommonItemClickCallback=function(id,kind) typeById[id]=kind end
+  for _,id in ipairs({10000131,12001313,21080011,21010001}) do frames[id].onClick.Call() end
+  assert(typeById[10000131]==2 and typeById[21080011]==3 and typeById[12001313]==4 and typeById[21010001]==1)
+  -- Interrupt a mixed grant after staging every type. Retry only once.
+  local savedRename=os.rename
+  os.rename=function(src,dst)
+    if dst==main then return nil,"interrupted",5 end
+    return savedRename(src,dst)
+  end
+  rejected(ui.GetBtn.onClick.Call,"STORAGE_ERROR")
+  os.rename=savedRename
+  assert(not letter(8).fetched and #profile().badges==0 and not CardData.GetCardDataById(10000131))
+  typed={}
+  local mixedSeq=Net.msgSequence
+  ui.GetBtn.onClick.Call()
+  check()
+  assert(typed.member and typed.clothes and #typed.items==3 and count(21010001)==5013,log())
+  local mixedSave=read(main)
+  typed={}
+  Net.Send("FetchMailAttachmentReq",{mailUid=8},nil,nil,mixedSeq,true)
+  check()
+  assert(not next(typed) and read(main)==mixedSave)
+  selectLetter(9)
+  ui.GetBtn.onClick.Call()
+  check()
+  assert(#typed.items==2 and count(21070101)>0 and count(21000201)>0 and #profile().cards==5)
+  typed={}
+  selectLetter(10)
+  ui.GetBtn.onClick.Call()
+  check()
+  assert(not next(typed) and letter(10).fetched and warnings[#warnings]=="衣装已拥有，邮件已领取")
+  selectLetter(11)
+  ui.GetBtn.onClick.Call()
+  check()
+  assert(not typed.clothes and #typed.items==1 and count(21010001)==5020)
+  typed=nil
   selectLetter(5)
   assert(preview[21000001] == 10 and ui.GetBtn.enabled and ui.DeleteBtn.visible)
   discard = nil
@@ -282,7 +386,7 @@ if first then
   rejected(function() MailService.FetchMailAttachmentReq(5) end, "MAIL_ALREADY_FETCHED")
   ui.DeleteBtn.onClick.Call()
   check()
-  assert(not letter(5) and ui.ChoiceList.numItems == 4)
+  assert(not letter(5) and ui.ChoiceList.numItems == 8)
   local paid = read(main)
   Net.Send("FetchMailAttachmentReq", {mailUid=5}, nil, nil, sequence, true)
   check()
@@ -325,7 +429,12 @@ end
 
 MailService.GetAllMailsReq(0)
 check()
-assert(not red and not RedDot_Mail.ShowHome() and #MailData.mails == 4)
+assert(not red and not RedDot_Mail.ShowHome() and #MailData.mails == 8)
+assert(letter(8).fetched and letter(9).fetched and letter(10).fetched and letter(11).fetched)
+CardService.GetAllCardFashionReq()
+check()
+assert(CardData.FashionIsContain(12001313) and CardData.GetCardDataById(10000131))
+assert(#profile().badges==2 and count(21010001)==5020)
 assert(letter(1).read and letter(1).fetched and letter(2).read and letter(2).fetched)
 assert(letter(3).read and not letter(3).fetched and not letter(6).read)
 assert(not letter(4) and not letter(5) and not letter(7))
@@ -349,6 +458,10 @@ check()
 assert(ActorData.GetUin() == 10001)
 if first then
   assert(#MailData.mails == 0 and not RedDot_Mail.ShowHome())
+  local tips = #warnings
+  MailMgr.OpenMailWindow()
+  check()
+  assert(not opened and #warnings==tips+1 and warnings[#warnings]==T(340))
   assert(count(21000001) == 1500)
   submit("starfall")
   reward(4, {101, 21000001, 1500})

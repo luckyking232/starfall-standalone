@@ -48,7 +48,7 @@ local function refresh()
   send("GetAllRecommendImgReq", {onlyOnShelf=true})
   send("GetPurchaseProductsReq", {productTypes={1,2,3,4,6,7,8,11}})
   send("GetBattlePassInfoReq")
-  assert(#ShopData.RecommendInfo==2 and #ShopData.productInfo[11]==74)
+  assert(#ShopData.RecommendInfo==(ShopData.isBought and 3 or 4) and #ShopData.productInfo[11]==74)
   assert(PassportData.infoArr[1].passPortId==70040280)
 end
 refresh()
@@ -73,11 +73,29 @@ if first then
   send("PurchaseBuyReq",{id=25000382})
   send("PurchaseBuyReq",{id=25000384})
   refresh()
+  -- The exchange callback must see both committed balances before it can
+  -- submit the original level purchase, even in the same dispatcher turn.
+  assert(count(21000002)==7 and count(21000001)==3000 and PassportData.infoArr[1].lv==10)
+  require("BagService")
+  local uid = ActorData.GetItemInfoById(21000002).itemUid
+  local upgraded
+  BagService.UseItemReq(uid,3,nil,function(r)
+    local gain = r.items[1].item
+    assert(#r.items==1 and gain.itemId==21000001 and gain.count==360)
+    assert(gain.uid==ActorData.GetItemInfoById(21000001).itemUid)
+    assert(count(21000002)==4 and count(21000001)==3360)
+    PassportService.BattlePassBuyLevelReq(70040280,11,function(level)
+      assert(level.level==21 and count(21000001)==60)
+      upgraded=true
+    end)
+  end)
+  check()
+  assert(upgraded)
+  refresh()
 end
--- Upgrading to black grants six crystals in addition to the levels.
-assert(count(21000002)==7 and ShopData.GetProductInfoById(12001393).owned)
+assert(count(21000002)==4 and count(21000001)==60 and ShopData.GetProductInfoById(12001393).owned)
 assert(ShopData.isBought and ShopData.limitRecord[25000002]==2)
-assert(PassportData.infoArr[1].isUnLock and PassportData.infoArr[1].lv==10)
+assert(PassportData.infoArr[1].isUnLock and PassportData.infoArr[1].lv==21)
 local intact = read(path.."profile.json")
 menu.attach()
 menu.click("manage-saves")

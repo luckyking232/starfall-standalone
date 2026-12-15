@@ -4,7 +4,8 @@ package.path = root .. "/runtime/?.lua;" .. package.path
 -- Runtime config stubs: the real values come from the client's tables, so the
 -- test pins the same numbers the extraction found.
 local NOW = 1797000000
-ProtoEnum = {TUPLE_TYPE = {ITEM=1}}
+ProtoEnum = {TUPLE_TYPE = {ITEM=1}, ITEM_TYPE={RECHARGE_DIAMOND=2}}
+local crystal = {type=2, effect_value="1:21000001:120"}
 
 TableData = {
   GetConfig = function(id, name)
@@ -26,7 +27,8 @@ TableData = {
         [21110001] = {view_item = {"1:21000004:30"}},
         [21110002] = {view_item = {"1:21000004:120"}},
         [21110004] = {view_item = {"1:21000004:60"}},
-        [21000001] = {},
+        [21000001] = {type=1},
+        [21000002] = crystal,
         [21000004] = {},
       }
       return rows[id]
@@ -234,4 +236,45 @@ local _, redeemed = requestAtReset("ExchangeEnergyReq",{items={[2]=1}},row(2,211
 assert(Items.count(redeemed.items,21000004)==160)
 local debit = {items={{tupleType=1,itemId=21000001,count=30}}}
 requestAtReset("ConsumeItemReq",debit,row(2,21000001,30))
+
+-- Use the same item handler as the two exchange windows and the badge boxes.
+local Badges = require("StandaloneBadges")
+local function convert(profile, uid, n, params, expected)
+  local before = json.encode(profile)
+  local result, reason = Badges.useItem(profile,{itemUid=uid,count=n,params=params,itemId=21000001,
+    reward=9999},shared,function() return 44 end,NOW,json)
+  if expected then
+    assert(not result and reason==expected, tostring(reason))
+    equal(json.encode(profile),before,"rejected conversion must preserve all balances")
+  else
+    assert(result,reason)
+    return result.items[1].item
+  end
+end
+local purse = {actor={level=3,uin=10001},items={row(20,21000002,2),row(21,21000002,5)}}
+convert(purse,20,0,nil,"INVALID_ITEM")
+convert(purse,20,-1,nil,"INVALID_ITEM")
+convert(purse,20,1.5,nil,"INVALID_ITEM")
+convert(purse,20,1,"1","INVALID_ITEM")
+convert(purse,20,3,nil,"ITEM_NOT_ENOUGH")
+convert(purse,22,1,nil,"ITEM_NOT_EXIST")
+purse.items[1].expireStamp=NOW
+convert(purse,20,1,nil,"ITEM_NOT_EXIST")
+purse.items[1].expireStamp=NOW+1
+for _,spec in ipairs({"1:21000001:0","1:21000003:120","3:21000001:120","1:21000001:2|1:21000001:3"}) do
+  crystal.effect_value=spec
+  convert(purse,20,1,nil,"INVALID_ITEM")
+end
+crystal.effect_value="1:21000001:120"
+local firstGrant=convert(purse,20,2,"nil")
+assert(firstGrant.itemId==21000001 and firstGrant.count==240 and firstGrant.uid==44)
+assert(not Items.find(purse.items,20) and Items.find(purse.items,21).count==5)
+convert(purse,44,1,nil,"INVALID_ITEM")
+assert(convert(purse,21,1,"").uid==44 and Items.find(purse.items,44).count==360)
+Items.find(purse.items,21).count=math.maxinteger
+convert(purse,21,math.maxinteger,nil,"ITEM_OVERFLOW")
+convert(purse,21,0x7fffffff//120+1,nil,"ITEM_OVERFLOW")
+assert(convert(purse,21,0x7fffffff//120,nil).count==(0x7fffffff//120)*120)
+Items.find(purse.items,44).count=math.maxinteger-119
+convert(purse,21,1,nil,"ITEM_OVERFLOW")
 print("ENERGY_OK")
