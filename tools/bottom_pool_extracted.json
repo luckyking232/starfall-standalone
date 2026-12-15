@@ -1,0 +1,1005 @@
+[
+ {
+  "id": 24002012,
+  "drop_pool": 22500012,
+  "small_ints": [
+   2,
+   10,
+   -1
+  ]
+ },
+ {
+  "id": 24002021,
+  "drop_pool": 22500021,
+  "small_ints": [
+   1,
+   70,
+   3
+  ]
+ },
+ {
+  "id": 24002022,
+  "drop_pool": 22500022,
+  "small_ints": [
+   4
+  ]
+ },
+ {
+  "id": 24002031,
+  "drop_pool": 22500031,
+  "small_ints": [
+   11
+  ]
+ },
+ {
+  "id": 24002032,
+  "drop_pool": 22500032,
+  "small_ints": [
+   12
+  ]
+ },
+ {
+  "id": 24002041,
+  "drop_pool": 22500041,
+  "small_ints": []
+ },
+ {
+  "id": 24002042,
+  "drop_pool": 22500042,
+  "small_ints": []
+ },
+ {
+  "id": 24002051,
+  "drop_pool": 22500051,
+  "small_ints": []
+ },
+ {
+  "id": 24002052,
+  "drop_pool": 22500052,
+  "small_ints": []
+ },
+ {
+  "id": 24002061,
+  "drop_pool": 22500061,
+  "small_ints": []
+ },
+ {
+  "id": 24002062,
+  "drop_pool": 22500062,
+  "small_ints": []
+ },
+ {
+  "id": 24002071,
+  "drop_pool": 22500071,
+  "small_ints": []
+ },
+ {
+  "id": 24002072,
+  "drop_pool": 22500072,
+  "small_ints": []
+ },
+ {
+  "id": 24002081,
+  "drop_pool": 22500081,
+  "small_ints": []
+ },
+ {
+  "id": 24002082,
+  "drop_pool": 22500082,
+  "small_ints": []
+ },
+ {
+  "id": 24002091,
+  "drop_pool": 22500091,
+  "small_ints": []
+ },
+ {
+  "id": 24002092,
+  "drop_pool": 22500092,
+  "small_ints": []
+ },
+ {
+  "id": 24002101,
+  "drop_pool": 22500101,
+  "small_ints": []
+ },
+ {
+  "id": 24002102,
+  "drop_pool": 22500102,
+  "small_ints": []
+ },
+ {
+  "id": 24002111,
+  "drop_pool": 22500111,
+  "small_ints": []
+ },
+ {
+  "id": 24002112,
+  "drop_pool": 22500112,
+  "small_ints": []
+ },
+ {
+  "id": 24002121,
+  "drop_pool": 22500121,
+  "small_ints": []
+ },
+ {
+  "id": 24002122,
+  "drop_pool": 22500122,
+  "small_ints": []
+ },
+ {
+  "id": 24002131,
+  "drop_pool": 22500131,
+  "small_ints": [
+   21
+  ]
+ },
+ {
+  "id": 24002132,
+  "drop_pool": 22500132,
+  "small_ints": [
+   22
+  ]
+ },
+ {
+  "id": 24002141,
+  "drop_pool": 22500141,
+  "small_ints": []
+ },
+ {
+  "id": 24002142,
+  "drop_pool": 22500142,
+  "small_ints": []
+ },
+ {
+  "id": 24002151,
+  "drop_pool": 22500151,
+  "small_ints": []
+ },
+ {
+  "id": 24002152,
+  "drop_pool": 22500152,
+  "small_ints": []
+ },
+ {
+  "id": 24002161,
+  "drop_pool": 22500161,
+  "small_ints": []
+ },
+ {
+  "id": 24002162,
+  "drop_pool": 22500162,
+  "small_ints": []
+ },
+ {
+  "id": 24002171,
+  "drop_pool": 22500171,
+  "small_ints": []
+ },
+ {
+  "id": 24002172,
+  "drop_pool": 22500172,
+  "small_ints": []
+ },
+ {
+  "id": 24002181,
+  "drop_pool": 22500181,
+  "small_ints": []
+ },
+ {
+  "id": 24002182,
+  "drop_pool": 22500182,
+  "small_ints": []
+ },
+ {
+  "id": 24002191,
+  "drop_pool": 22500191,
+  "small_ints": []
+ },
+ {
+  "id": 24002192,
+  "drop_pool": 22500192,
+  "small_ints": []
+ },
+ {
+  "id": 24002201,
+  "drop_pool": 22500201,
+  "small_ints": []
+ },
+ {
+  "id": 24002202,
+  "drop_pool": 22500202,
+  "small_ints": []
+ },
+ {
+  "id": 24002211,
+  "drop_pool": 22500211,
+  "small_ints": []
+ },
+ {
+  "id": 24002212,
+  "drop_pool": 22500212,
+  "small_ints": []
+ },
+ {
+  "id": 24002221,
+  "drop_pool": 22500221,
+  "small_ints": []
+ },
+ {
+  "id": 24002222,
+  "drop_pool": 22500222,
+  "small_ints": []
+ },
+ {
+  "id": 24002231,
+  "drop_pool": 22500231,
+  "small_ints": []
+ },
+ {
+  "id": 24002232,
+  "drop_pool": 22500232,
+  "small_ints": []
+ },
+ {
+  "id": 24002241,
+  "drop_pool": 22500241,
+  "small_ints": []
+ },
+ {
+  "id": 24002242,
+  "drop_pool": 22500242,
+  "small_ints": []
+ },
+ {
+  "id": 24002251,
+  "drop_pool": 22500251,
+  "small_ints": []
+ },
+ {
+  "id": 24002252,
+  "drop_pool": 22500252,
+  "small_ints": []
+ },
+ {
+  "id": 24002261,
+  "drop_pool": 22500261,
+  "small_ints": []
+ },
+ {
+  "id": 24002262,
+  "drop_pool": 22500262,
+  "small_ints": []
+ },
+ {
+  "id": 24002271,
+  "drop_pool": 22500271,
+  "small_ints": []
+ },
+ {
+  "id": 24002272,
+  "drop_pool": 22500272,
+  "small_ints": []
+ },
+ {
+  "id": 24002281,
+  "drop_pool": 22500281,
+  "small_ints": []
+ },
+ {
+  "id": 24002282,
+  "drop_pool": 22500282,
+  "small_ints": []
+ },
+ {
+  "id": 24002291,
+  "drop_pool": 22500291,
+  "small_ints": []
+ },
+ {
+  "id": 24002292,
+  "drop_pool": 22500292,
+  "small_ints": []
+ },
+ {
+  "id": 24002301,
+  "drop_pool": 22500301,
+  "small_ints": []
+ },
+ {
+  "id": 24002302,
+  "drop_pool": 22500302,
+  "small_ints": []
+ },
+ {
+  "id": 24002311,
+  "drop_pool": 22500311,
+  "small_ints": []
+ },
+ {
+  "id": 24002312,
+  "drop_pool": 22500312,
+  "small_ints": []
+ },
+ {
+  "id": 24002321,
+  "drop_pool": 22500321,
+  "small_ints": []
+ },
+ {
+  "id": 24002322,
+  "drop_pool": 22500322,
+  "small_ints": []
+ },
+ {
+  "id": 24002331,
+  "drop_pool": 22500331,
+  "small_ints": []
+ },
+ {
+  "id": 24002332,
+  "drop_pool": 22500332,
+  "small_ints": []
+ },
+ {
+  "id": 24002341,
+  "drop_pool": 22500341,
+  "small_ints": []
+ },
+ {
+  "id": 24002342,
+  "drop_pool": 22500342,
+  "small_ints": []
+ },
+ {
+  "id": 24002351,
+  "drop_pool": 22500351,
+  "small_ints": []
+ },
+ {
+  "id": 24002352,
+  "drop_pool": 22500352,
+  "small_ints": []
+ },
+ {
+  "id": 24002361,
+  "drop_pool": 22500361,
+  "small_ints": []
+ },
+ {
+  "id": 24002362,
+  "drop_pool": 22500362,
+  "small_ints": []
+ },
+ {
+  "id": 24002371,
+  "drop_pool": 22500371,
+  "small_ints": []
+ },
+ {
+  "id": 24002372,
+  "drop_pool": 22500372,
+  "small_ints": []
+ },
+ {
+  "id": 24002381,
+  "drop_pool": 22500381,
+  "small_ints": []
+ },
+ {
+  "id": 24002382,
+  "drop_pool": 22500382,
+  "small_ints": []
+ },
+ {
+  "id": 24002391,
+  "drop_pool": 22500391,
+  "small_ints": []
+ },
+ {
+  "id": 24002392,
+  "drop_pool": 22500392,
+  "small_ints": []
+ },
+ {
+  "id": 24002401,
+  "drop_pool": 22500401,
+  "small_ints": []
+ },
+ {
+  "id": 24002402,
+  "drop_pool": 22500402,
+  "small_ints": []
+ },
+ {
+  "id": 24002411,
+  "drop_pool": 22500411,
+  "small_ints": []
+ },
+ {
+  "id": 24002412,
+  "drop_pool": 22500412,
+  "small_ints": []
+ },
+ {
+  "id": 24002421,
+  "drop_pool": 22500421,
+  "small_ints": []
+ },
+ {
+  "id": 24002422,
+  "drop_pool": 22500422,
+  "small_ints": []
+ },
+ {
+  "id": 24002431,
+  "drop_pool": 22500431,
+  "small_ints": []
+ },
+ {
+  "id": 24002432,
+  "drop_pool": 22500432,
+  "small_ints": []
+ },
+ {
+  "id": 24002441,
+  "drop_pool": 22500441,
+  "small_ints": []
+ },
+ {
+  "id": 24002442,
+  "drop_pool": 22500442,
+  "small_ints": []
+ },
+ {
+  "id": 24002451,
+  "drop_pool": 22500451,
+  "small_ints": []
+ },
+ {
+  "id": 24002452,
+  "drop_pool": 22500452,
+  "small_ints": []
+ },
+ {
+  "id": 24002461,
+  "drop_pool": 22500461,
+  "small_ints": []
+ },
+ {
+  "id": 24002462,
+  "drop_pool": 22500462,
+  "small_ints": []
+ },
+ {
+  "id": 24002471,
+  "drop_pool": 22500471,
+  "small_ints": []
+ },
+ {
+  "id": 24002472,
+  "drop_pool": 22500472,
+  "small_ints": []
+ },
+ {
+  "id": 24002481,
+  "drop_pool": 22500481,
+  "small_ints": []
+ },
+ {
+  "id": 24002482,
+  "drop_pool": 22500482,
+  "small_ints": []
+ },
+ {
+  "id": 24002491,
+  "drop_pool": 22500491,
+  "small_ints": []
+ },
+ {
+  "id": 24002492,
+  "drop_pool": 22500492,
+  "small_ints": []
+ },
+ {
+  "id": 24002501,
+  "drop_pool": 22500501,
+  "small_ints": []
+ },
+ {
+  "id": 24002502,
+  "drop_pool": 22500502,
+  "small_ints": []
+ },
+ {
+  "id": 24002511,
+  "drop_pool": 22500511,
+  "small_ints": []
+ },
+ {
+  "id": 24002512,
+  "drop_pool": 22500512,
+  "small_ints": []
+ },
+ {
+  "id": 24002521,
+  "drop_pool": 22500521,
+  "small_ints": []
+ },
+ {
+  "id": 24002522,
+  "drop_pool": 22500522,
+  "small_ints": []
+ },
+ {
+  "id": 24002531,
+  "drop_pool": 22500531,
+  "small_ints": []
+ },
+ {
+  "id": 24002532,
+  "drop_pool": 22500532,
+  "small_ints": []
+ },
+ {
+  "id": 24002541,
+  "drop_pool": 22500541,
+  "small_ints": []
+ },
+ {
+  "id": 24002542,
+  "drop_pool": 22500542,
+  "small_ints": []
+ },
+ {
+  "id": 24002551,
+  "drop_pool": 22500551,
+  "small_ints": []
+ },
+ {
+  "id": 24002552,
+  "drop_pool": 22500552,
+  "small_ints": []
+ },
+ {
+  "id": 24002561,
+  "drop_pool": 22500561,
+  "small_ints": []
+ },
+ {
+  "id": 24002562,
+  "drop_pool": 22500562,
+  "small_ints": []
+ },
+ {
+  "id": 24002571,
+  "drop_pool": 22500571,
+  "small_ints": []
+ },
+ {
+  "id": 24002572,
+  "drop_pool": 22500572,
+  "small_ints": []
+ },
+ {
+  "id": 24002581,
+  "drop_pool": 22500581,
+  "small_ints": []
+ },
+ {
+  "id": 24002582,
+  "drop_pool": 22500582,
+  "small_ints": []
+ },
+ {
+  "id": 24002591,
+  "drop_pool": 22500591,
+  "small_ints": []
+ },
+ {
+  "id": 24002592,
+  "drop_pool": 22500592,
+  "small_ints": []
+ },
+ {
+  "id": 24002601,
+  "drop_pool": 22500601,
+  "small_ints": []
+ },
+ {
+  "id": 24002602,
+  "drop_pool": 22500602,
+  "small_ints": []
+ },
+ {
+  "id": 24002611,
+  "drop_pool": 22500611,
+  "small_ints": []
+ },
+ {
+  "id": 24002612,
+  "drop_pool": 22500612,
+  "small_ints": []
+ },
+ {
+  "id": 24002621,
+  "drop_pool": 22500621,
+  "small_ints": []
+ },
+ {
+  "id": 24002622,
+  "drop_pool": 22500622,
+  "small_ints": []
+ },
+ {
+  "id": 24002631,
+  "drop_pool": 22500631,
+  "small_ints": []
+ },
+ {
+  "id": 24002632,
+  "drop_pool": 22500632,
+  "small_ints": []
+ },
+ {
+  "id": 24002641,
+  "drop_pool": 22500641,
+  "small_ints": []
+ },
+ {
+  "id": 24002642,
+  "drop_pool": 22500642,
+  "small_ints": []
+ },
+ {
+  "id": 24002651,
+  "drop_pool": 22500651,
+  "small_ints": []
+ },
+ {
+  "id": 24002652,
+  "drop_pool": 22500652,
+  "small_ints": []
+ },
+ {
+  "id": 24002661,
+  "drop_pool": 22500661,
+  "small_ints": []
+ },
+ {
+  "id": 24002662,
+  "drop_pool": 22500662,
+  "small_ints": []
+ },
+ {
+  "id": 24002671,
+  "drop_pool": 22500671,
+  "small_ints": []
+ },
+ {
+  "id": 24002672,
+  "drop_pool": 22500672,
+  "small_ints": []
+ },
+ {
+  "id": 24002681,
+  "drop_pool": 22500681,
+  "small_ints": []
+ },
+ {
+  "id": 24002682,
+  "drop_pool": 22500682,
+  "small_ints": []
+ },
+ {
+  "id": 24002691,
+  "drop_pool": 22500691,
+  "small_ints": []
+ },
+ {
+  "id": 24002692,
+  "drop_pool": 22500692,
+  "small_ints": []
+ },
+ {
+  "id": 24002701,
+  "drop_pool": 22500701,
+  "small_ints": []
+ },
+ {
+  "id": 24002702,
+  "drop_pool": 22500702,
+  "small_ints": []
+ },
+ {
+  "id": 24002711,
+  "drop_pool": 22500711,
+  "small_ints": []
+ },
+ {
+  "id": 24002712,
+  "drop_pool": 22500712,
+  "small_ints": []
+ },
+ {
+  "id": 24002721,
+  "drop_pool": 22500721,
+  "small_ints": []
+ },
+ {
+  "id": 24002722,
+  "drop_pool": 22500722,
+  "small_ints": []
+ },
+ {
+  "id": 24002731,
+  "drop_pool": 22500731,
+  "small_ints": []
+ },
+ {
+  "id": 24002732,
+  "drop_pool": 22500732,
+  "small_ints": []
+ },
+ {
+  "id": 24002741,
+  "drop_pool": 22500741,
+  "small_ints": []
+ },
+ {
+  "id": 24002742,
+  "drop_pool": 22500742,
+  "small_ints": []
+ },
+ {
+  "id": 24002751,
+  "drop_pool": 22500751,
+  "small_ints": []
+ },
+ {
+  "id": 24002752,
+  "drop_pool": 22500752,
+  "small_ints": []
+ },
+ {
+  "id": 24002761,
+  "drop_pool": 22500761,
+  "small_ints": []
+ },
+ {
+  "id": 24002762,
+  "drop_pool": 22500762,
+  "small_ints": []
+ },
+ {
+  "id": 24002771,
+  "drop_pool": 22500771,
+  "small_ints": []
+ },
+ {
+  "id": 24002772,
+  "drop_pool": 22500772,
+  "small_ints": []
+ },
+ {
+  "id": 24002781,
+  "drop_pool": 22500781,
+  "small_ints": []
+ },
+ {
+  "id": 24002782,
+  "drop_pool": 22500782,
+  "small_ints": []
+ },
+ {
+  "id": 24002791,
+  "drop_pool": 22500791,
+  "small_ints": []
+ },
+ {
+  "id": 24002792,
+  "drop_pool": 22500792,
+  "small_ints": []
+ },
+ {
+  "id": 24002801,
+  "drop_pool": 22500801,
+  "small_ints": []
+ },
+ {
+  "id": 24002802,
+  "drop_pool": 22500802,
+  "small_ints": []
+ },
+ {
+  "id": 24002811,
+  "drop_pool": 22500811,
+  "small_ints": []
+ },
+ {
+  "id": 24002812,
+  "drop_pool": 22500812,
+  "small_ints": []
+ },
+ {
+  "id": 24002821,
+  "drop_pool": 22500821,
+  "small_ints": []
+ },
+ {
+  "id": 24002822,
+  "drop_pool": 22500822,
+  "small_ints": []
+ },
+ {
+  "id": 24002831,
+  "drop_pool": 22500831,
+  "small_ints": []
+ },
+ {
+  "id": 24002832,
+  "drop_pool": 22500832,
+  "small_ints": []
+ },
+ {
+  "id": 24002841,
+  "drop_pool": 22500841,
+  "small_ints": []
+ },
+ {
+  "id": 24002842,
+  "drop_pool": 22500842,
+  "small_ints": []
+ },
+ {
+  "id": 24002851,
+  "drop_pool": 22500851,
+  "small_ints": []
+ },
+ {
+  "id": 24002852,
+  "drop_pool": 22500852,
+  "small_ints": []
+ },
+ {
+  "id": 24002861,
+  "drop_pool": 22500861,
+  "small_ints": []
+ },
+ {
+  "id": 24002862,
+  "drop_pool": 22500862,
+  "small_ints": []
+ },
+ {
+  "id": 24002871,
+  "drop_pool": 22500871,
+  "small_ints": []
+ },
+ {
+  "id": 24002872,
+  "drop_pool": 22500872,
+  "small_ints": []
+ },
+ {
+  "id": 24002881,
+  "drop_pool": 22500881,
+  "small_ints": []
+ },
+ {
+  "id": 24002882,
+  "drop_pool": 22500882,
+  "small_ints": []
+ },
+ {
+  "id": 24002891,
+  "drop_pool": 22500891,
+  "small_ints": []
+ },
+ {
+  "id": 24002892,
+  "drop_pool": 22500892,
+  "small_ints": []
+ },
+ {
+  "id": 24002901,
+  "drop_pool": 22500901,
+  "small_ints": []
+ },
+ {
+  "id": 24002902,
+  "drop_pool": 22500902,
+  "small_ints": []
+ },
+ {
+  "id": 24002911,
+  "drop_pool": 22500911,
+  "small_ints": []
+ },
+ {
+  "id": 24002912,
+  "drop_pool": 22500912,
+  "small_ints": []
+ },
+ {
+  "id": 24002921,
+  "drop_pool": 22500921,
+  "small_ints": []
+ },
+ {
+  "id": 24002922,
+  "drop_pool": 22500922,
+  "small_ints": []
+ },
+ {
+  "id": 24002931,
+  "drop_pool": 22500931,
+  "small_ints": []
+ },
+ {
+  "id": 24002932,
+  "drop_pool": 22500932,
+  "small_ints": []
+ },
+ {
+  "id": 24002941,
+  "drop_pool": 22500941,
+  "small_ints": []
+ },
+ {
+  "id": 24002942,
+  "drop_pool": 22500942,
+  "small_ints": []
+ },
+ {
+  "id": 24002951,
+  "drop_pool": 22500951,
+  "small_ints": []
+ },
+ {
+  "id": 24002952,
+  "drop_pool": 22500952,
+  "small_ints": []
+ },
+ {
+  "id": 24002961,
+  "drop_pool": 22500961,
+  "small_ints": []
+ },
+ {
+  "id": 24002962,
+  "drop_pool": 22500962,
+  "small_ints": []
+ },
+ {
+  "id": 24002971,
+  "drop_pool": 22500971,
+  "small_ints": []
+ },
+ {
+  "id": 24002972,
+  "drop_pool": 22500972,
+  "small_ints": []
+ },
+ {
+  "id": 24002981,
+  "drop_pool": 22500981,
+  "small_ints": []
+ },
+ {
+  "id": 24002982,
+  "drop_pool": 22500982,
+  "small_ints": []
+ },
+ {
+  "id": 24002991,
+  "drop_pool": 22500991,
+  "small_ints": []
+ },
+ {
+  "id": 24002992,
+  "drop_pool": 22501012,
+  "small_ints": []
+ }
+]
