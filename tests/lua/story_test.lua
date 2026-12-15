@@ -183,9 +183,9 @@ function Net.Send(name, request, callback)
   if callback then callback(message) end
   if after then after() end
 end
-function Split(text)
+function Split(text, sep)
   local tokens = {}
-  for token in (text or ""):gmatch("[^:]+") do table.insert(tokens, token) end
+  for token in (text or ""):gmatch("[^" .. (sep or ":") .. "]+") do table.insert(tokens, token) end
   return tokens
 end
 function table.contain(list, target)
@@ -349,6 +349,106 @@ elseif scenario == "gallery" then
     assert(not StoryMgr.CheckNewStoryList(first) and not StoryMgr.CheckNewStoryList(cg))
     equal(MusicPlaybackData.GetPlaylist(), {})
     equal(MusicPlaybackData.GetFavorites(), {})
+  end
+elseif scenario == "review" then
+  -- The stock renderer auto-clicks the first book on entry. Model both
+  -- nested lists and the FairyGUI click events, leaving plot logic intact.
+  local function noop() end
+  local function button()
+    return {onClick={Set=function(self, fn) self.handler=fn end, Add=function(self, fn) self.extra=fn end,
+      Call=function(self) self.handler() if self.extra then self.extra() end end}}
+  end
+  local function list()
+    return setmetatable({selectedIndex=-1,ScrollToView=noop,GetChildAt=function(self,i) return self.children[i+1] end}, {
+      __newindex=function(self, key, value)
+        if key ~= "numItems" then rawset(self,key,value) return end
+        self.children,self.numChildren={},value
+        for i=1,value do
+          self.children[i]=button()
+          self.itemRenderer(i-1,self.children[i])
+        end
+      end})
+  end
+  local panel,tabs,played,tip
+  package.loaded.Story_StoryWindowByName=true
+  GetStory_StoryWindowUis=function()
+    tabs=list()
+    panel={Tab1Region={TabBtnList=list()},SegmentRegion={SegmentList=list()},
+      MainPlotPic={WordTxt={},PicLoader={},root=button()},ReturnBtn=button(),c1Ctr={selectedIndex=0}}
+    return {Main={MainPlotReview=panel,TabRegion={TabList=tabs},c1Ctr={selectedIndex=0},
+      BackGround={BackGroundLoader={}}}}
+  end
+  WinResConfig.StoryWindow={name="StoryWindow"}
+  CurrencyReturnWindow={SetCurrencyReturn=noop}
+  UIUtil={SetText=function(owner,text,key) owner[key]=text end, SetBtnText=noop,
+    GetBackgroundUrl=noop,GetResUrl=function(icon) return icon end}
+  RedDotMgr.AddNode,RedDotMgr.RemoveNode=noop,noop
+  FEATURE_ENUM,SOUND_EVENT_ENUM,SoundUtil={},{},{PlayUISfx=noop}
+  ChangeUIController=noop
+  T=tostring
+  LuaUtil={FormatNum=tostring}
+  FloatTipsUtil={ShowWarnTips=function(text) tip=text end}
+  ld=function(name,cb) assert(name=="PlotPlay") cb() end
+  LoginData={SetTimeScale=function(speed) assert(speed==1) end}
+  PlotPlayMgr.PlayFixedPlots=function(ids) played=ids end
+  local window = require("StoryWindow")
+  local function show()
+    ActorService.GetStoryListReq(0)
+    played,tip=nil,nil
+    window.OnInit({argTable={}, SetViewAsync=function(_,_,_,ready) ready({Center=noop}) end})
+  end
+  local function inspect(expected)
+    local revision=slots.session:revision()
+    show()
+    assert(#tabs.children==6 and tabs.selectedIndex==0 and not tip)
+    tabs.children[1].onClick:Call()
+    if expected==0 then assert(tip:find("1-1",1,true)) else assert(not tip) end
+    -- Switching back from another top tab must select and paint the book.
+    tabs.selectedIndex=1
+    tabs.children[1].onClick:Call()
+    assert(tabs.selectedIndex==0 and panel.MainPlotPic.PicLoader.url=="StoryPlotPic:StoryPlotPic_1000")
+    tip=nil
+    local cover=panel.MainPlotPic
+    cover.root.onClick:Call()
+    if expected==0 then
+      assert(#StoryMgr.plotData.mainData==0 and not StoryMgr.CheckNewStoryList(70200101))
+      assert(cover.WordTxt.text=="通关 1-1 后解锁" and tip=="通关主线 1-1 后可回看剧情" and not played)
+      assert(panel.c1Ctr.selectedIndex==0 and not panel.SegmentRegion.SegmentList.children)
+    else
+      assert(not tip and panel.c1Ctr.selectedIndex==1)
+      local segments=panel.SegmentRegion.SegmentList.children
+      assert(#segments==expected and segments[1].NameTxt==TableData.GetConfig(70200101,"BaseStory").name_detail())
+      segments[1].onClick:Call()
+      equal(played,{10120,10101})
+      panel.ReturnBtn.onClick:Call()
+      assert(panel.c1Ctr.selectedIndex==0)
+    end
+    window.OnClose()
+    assert(slots.session:revision()==revision)
+  end
+  if phase=="play" then
+    show()
+    assert(not panel.MainPlotPic.PicLoader.url and #StoryMgr.plotData.mainData==0)
+    window.OnClose()
+  end
+  assert(Story.install() and Story.install())
+  if phase=="play" then
+    inspect(0)
+    PlotPlayService.FinishPlotReq(10101)
+    assert(profile().plotIdLst[1]==10101 and profile().scenes[1].currentStage==50110101)
+    inspect(0)
+    setup(function(draft) draft.scenes[1].currentStage=50110102 end)
+  end
+  inspect(2)
+  if phase=="restart" then
+    setup(function(draft) draft.scenes[1].currentStage=50110107 end)
+    inspect(5)
+    setup(function(draft) draft.scenes[1].currentStage=0 end)
+    inspect(6)
+    slots:close()
+    assert(slots:create())
+    login(2)
+    inspect(0)
   end
 elseif scenario == "plots" then
   local finish, step, part = "FinishPlotReq", 1040603007, 10406

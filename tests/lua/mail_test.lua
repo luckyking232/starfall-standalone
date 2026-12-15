@@ -187,10 +187,15 @@ equal(#legacy.FetchMailAttachmentReq({mailUid=0}).items, 0)
 equal(select(2, legacy.UseExchangeCodeReq({code="UNKNOWN"})), "EXCHANGE_CODE_INVALID")
 assert(not old.mail)
 for _, text in ipairs({"bad", "|", "1:21000001:20|", "|1:21000001:20",
-    "1:21000001:20||1:21000001:20", "1:21000001:0", "1:21000001:2147483648"}) do
+    "1:21000001:20||1:21000001:20", "1:21000001:0", "1:21000001:2147483648",
+    "2:10000131:2", "4:12001313:2", "2:21000001:1", "3:21000001:1", "4:21000001:1",
+    "5:70140001:1", "6:70160001:1", "7:70181001:1", "8:27000301:1",
+    "01:21000001:1", "1:21000001:1|2:99999999:1"}) do
   assert(not Mail.send(old, {attachment=text}, NOW))
   assert(not old.mail)
 end
+assert(not Mail.send(old, {attachment="1:21000001:1",extra="21000001|999|1"},NOW))
+assert(not old.mail)
 assert(Mail.send(old, {attachment="1:21000001:20|1:21000003:40"}, NOW) == 1)
 assert(Mail.send(old, {attachment="1:21000001:60"}, NOW) == 2)
 assert(Mail.valid(old, json))

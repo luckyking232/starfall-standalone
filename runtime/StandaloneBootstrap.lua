@@ -108,6 +108,17 @@ end
 
 local function buildReplies(profile, cards, fashions, dayBoundary)
   local actor = profile.actor
+  local byScene = {}
+  for _, scene in ipairs(profile.scenes) do byScene[scene.sceneType] = scene end
+  -- Match AdventureData.IsStagePassed. Zero is the cleared sentinel for
+  -- the current chapter, not a stage to look up in the player detail UI.
+  local main = byScene[ProtoEnum.SCENE_TYPE.MAIN_LINE] or profile.scenes[1]
+  local function passed(stageId)
+    local stage = TableData.GetConfig(stageId, "BaseStage", true)
+    return stage and main and stage.chapter_type == ProtoEnum.SCENE_TYPE.MAIN_LINE
+      and (stage.chapter_id < main.currentChapter or (stage.chapter_id == main.currentChapter
+        and (main.currentStage == 0 or stageId < main.currentStage)))
+  end
   local replies = {
     EnterGameReq = function(_, context)
       return {actorExist = true, actor = actor, sysStamp = context.now, svrVersion = clientVersion,
@@ -128,9 +139,36 @@ local function buildReplies(profile, cards, fashions, dayBoundary)
       return {sceneInfos = scenes}
     end,
     CheckFeatureOpenReq = function(request)
-      -- The initial local state has no stage completions. The normal client
-      -- still opens features whose requirements depend only on local level.
-      return {featureIds = request.featureIds or {}, openFeatureIds = {}}
+      local open = {}
+      for _, id in ipairs(request.featureIds or {}) do
+        local feature = TableData.GetConfig(id, "BaseFeature", true)
+        if feature and feature.stageId and not feature.quality and actor.level >= (feature.level or 0)
+            and passed(feature.stageId) then open[#open+1] = id end
+      end
+      return {featureIds=request.featureIds or {}, openFeatureIds=open}
+    end,
+    GetChapterStageReq = function(request)
+      local result, seen = {}, {}
+      for _, id in ipairs(request.chapterIds or {}) do
+        local chapter = TableData.GetConfig(id, "BaseChapter", true)
+        local scene = chapter and byScene[chapter.type]
+        if scene and not seen[id] and id <= scene.currentChapter then
+          seen[id] = true
+          local info = scene.curChapterInfo
+          if info and info.chapterId == id then
+            result[#result+1] = info
+          elseif scene == main or (info and scene.currentStage == 0) then
+            local row = {chapterId=id, stages={}, stageOpenProgress=0}
+            for _, sid in ipairs(chapter.stages) do
+              if scene == main and not passed(sid) then break end
+              row.stages[#row.stages+1] = {uin=actor.uin, stageId=sid, sceneType=scene.sceneType, chapterId=id}
+              row.stageOpenProgress = sid
+            end
+            result[#result+1] = row
+          end
+        end
+      end
+      return {sceneChapters=result}
     end,
     HeartBeatReq = function(_, context)
       return {maxResId = 0, sysStamp = context.now, resVersion = 415, debug = false,
@@ -138,7 +176,12 @@ local function buildReplies(profile, cards, fashions, dayBoundary)
     end,
     GetAllCardFashionReq = function() return {ownFashions = fashions} end,
     GetSelfDetailInfoReq = function()
-      return {currentStage = profile.scenes[1].currentStage, winCount = 0, killMobCount = 0,
+      local stage = main.currentStage
+      if stage == 0 then
+        local chapter = TableData.GetConfig(main.currentChapter, "BaseChapter", true)
+        if chapter and chapter.stages then stage = chapter.stages[#chapter.stages] end
+      end
+      return {currentStage = stage, winCount = 0, killMobCount = 0,
         hideResource = false, totalCardCount = #cards, displayCards = {cards[1].cardId},
         inGuild = false, guildName = "", city = ""}
     end,
@@ -161,13 +204,9 @@ local function buildReplies(profile, cards, fashions, dayBoundary)
     GetCarnivalInfoReq = {stageList = {}, rewardTragets = {}, closedStamp = 0, refreshStamp = 0},
     GetPlantInfoReq = {plantList = {}, refreshStamp = 0},
     GetGachaInfoReq = {openList = {}, poolList = {}, dailyGachaCount = {}, totalGachaCount = {}, dailyFreeCount = {}},
-    GetGiftInfoReq = {gifts = {}, canRewards = {}},
-    GetAgreementInfoReq = {curDay = 0, datas = {}},
     GetOperateRecordReq = {records = {}},
     GetFriendsReq = {relations = {}, targetInfos = {}},
     GetChannelNewestMessageReq = {msgList = {}, senderInfos = {}, mutedChannels = {}, unReadTargetUinLst = {}, unionUnRead = false},
-    GetBattlePassInfoReq = {info = {}},
-    PurchaseGetReq = {limitRecord = {}, monthCardDay = {}, monthCardReward = {}, isBought = false},
     GetTaskRefreshStampReq = {refreshStamp = {}},
   }
   for name, response in pairs(emptyReads) do
@@ -185,6 +224,7 @@ local function settle(draft, allocate, shared, now)
     if not events then return nil, reason end
   end
   if shared.guild then shared.guild.settle(draft, now) end
+  if shared.growth and shared.growth.prepareHome then shared.growth.prepareHome(draft, shared, now) end
   return shared.energy.settle(draft, shared, allocate, now)
 end
 
@@ -342,8 +382,12 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     end
     -- The small mail/code toast clips the actionable part after a long
     -- protocol name. Retain the full context in the local diagnostic log.
-    local short = name == "UseExchangeCodeReq" or name == "DeleteMailReq"
+    local short = name == "UseItemReq" or name == "UseExchangeCodeReq" or name == "DeleteMailReq"
         or name == "FetchMailAttachmentReq" or name == "MarkMailReadReq"
+        or name == "FashionBuyReq" or name == "PurchaseBuyReq" or name == "MonthCardDailyRewardReq"
+        or name == "BuyShopGoodsReq" or name == "BuySealShopGoodsReq" or name == "BuyGiftReq"
+        or name == "GetGiftRewardReq" or name == "FetchWeekPayRewardReq" or name == "RewardAgreementReq"
+        or (type(name) == "string" and name:find("BattlePass", 1, true))
     warn(tostring(name) .. " (" .. reason .. ")", short and reason)
     if onError then onError(code) end
   end
@@ -427,8 +471,12 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     local saved, reason = session:transact(nil, {kind="recovery", deadline=due}, prepareAt(now))
     if not saved then return nil, reason end
     publish(saved)
-    if session:isCurrent() and oldDay ~= purchaseDay and shared.guild then
-      shared.guild.refresh(saved.profile, now, push)
+    if session:isCurrent() and oldDay ~= purchaseDay then
+      if shared.growth and shared.growth.refreshHome then shared.growth.refreshHome(saved.profile) end
+      if shared.guild then shared.guild.refresh(saved.profile, now, push) end
+      if shared.shop then shared.shop.refresh(replies, now, push) end
+      if shared.purchase then shared.purchase.refresh(saved.profile, shared, now) end
+      if shared.passport then shared.passport.refresh(replies, now, push) end
     end
     if session:isCurrent() and EnergyData and EnergyData.info and WinResConfig.EnergyWindow
         and UIMgr:IsWindowOpen(WinResConfig.EnergyWindow.name) then
@@ -496,6 +544,18 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     MEMBER_CAP = "已达当前阶段上限",
     INVALID_SKILL = "技能未解锁或已达上限",
     INVALID_FASHION = "衣装尚未获得或不属于该成员",
+    FASHION_OWNED = "已拥有该衣装",
+    SHOP_CLOSED = "商品未开放或已下架",
+    SHOP_LIMIT = "本期剩余购买次数不足",
+    SHOP_REPLAY = "该笔兑换已处理",
+    INVALID_SHOP = "请检查商品和数量",
+    PASSPORT_EXPIRED = "本期凭证已结束，请重新进入",
+    PASSPORT_LIMIT = "已达到本期等级或本周名望上限",
+    PASSPORT_LOCKED = "当前凭证尚未解锁或已购买",
+    PASSPORT_EMPTY = "暂无可领取的奖励",
+    PURCHASE_LOCKED = "未满足购买或领取条件",
+    PURCHASE_LIMIT = "已达购买上限",
+    PURCHASE_CLAIMED = "当前没有可领取的奖励",
     INVALID_SETTINGS = "本次偏好设置未保存",
     INVALID_BADGE = "请检查徽章及其穿戴状态",
     BADGE_LEVEL_MAX = "徽章已达等级上限",
@@ -596,7 +656,11 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
         trace("request-rejected " .. name .. " " .. tostring(rejection))
         local message = storageMessages[rejection] or "操作未完成，请重试"
         if starting then abortStartup(message)
-        else refuse(name, responseId, sequence, codes.RC_INTERNAL_DATA_ERROR, message, onError) end
+        else
+          local rc = rejection == "PASSPORT_EXPIRED" and codes.RC_BATTLEPASS_OUT_TIME
+              or rejection == "PASSPORT_LIMIT" and codes.RC_BATTLEPASS_EXP_MAX
+          refuse(name, responseId, sequence, rc or codes.RC_INTERNAL_DATA_ERROR, message, onError)
+        end
         return
       end
       if not ok then
@@ -689,6 +753,8 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     project(snapshot, cards, fashions)
     if shared and shared.growth then shared.growth.start(shared, snapshot, cards, fashions) end
     if shared and SettingUtil then SettingUtil.savedSetting = {} end
+    -- The stock gift cache merges each reply, so drop the previous slot first.
+    if shared and shared.shop and ShopData and ShopData.ClearData then ShopData.ClearData() end
     starting = true
     net.reconnectEnable = true
     trace("local-session " .. tostring(snapshot.session) .. (menu and (" slot=" .. menu.slots.active) or ""))
@@ -818,6 +884,8 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
   end
   if shared and shared.mail then shared.mail.install(trace) end
   if shared and shared.notices then shared.notices.install(trace) end
+  if shared and shared.passport then shared.passport.install(trace, shared) end
+  if shared and shared.story and shared.story.install then shared.story.install(trace) end
   trace("installed")
 end
 

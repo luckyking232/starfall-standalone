@@ -50,6 +50,16 @@ return {rewards=rewards}
 
 库存的 `ItemInfo.count` 为有符号 64 位，弹窗的 `ItemTuple.count` 为有符号 32 位。需要回包时，若单行合计超过 2,147,483,647，汇总返回 `nil, "ITEM_OVERFLOW"`。调用者在同一事务内返回该错误，整笔扣发和领奖标记一并回滚。仅写库存的操作沿用原有范围。
 
+## 源晶兑换欧泊
+
+固定 D415 的 `BaseItem[21000002].effect_value` 为 `1:21000001:120`，每颗源晶换 120 欧泊。主页货币入口、理性购买时的欧泊不足提示都打开 `MainOpalExchangeWindow`，可手动选数量。凭证买等级时若缺欧泊，`OpalExchangeWindow` 会把差额除以 120 并向上取整，显示需要兑换的源晶数量。取消不扣款，源晶不够时原界面转到补充源晶窗口。
+
+两个窗口都走 `BagService.UseItemReq`。本地按当前档的 `itemUid` 查找实际物品，只有源晶能走这条兑换路径。兑换数量必须为正整数，指定堆叠要足够且未过期。扣源晶、加欧泊和兑换回执同时提交。背包余额或回包数量溢出时整笔拒绝，同一消息重送只返回原结果。
+
+凭证续购沿用原版的两次请求。先同步两种货币并返回 `UseItemRsp.items`，兑换弹窗关闭后，买等级窗口再次显示时发送 `BattlePassBuyLevelReq`。第二步会重新检查当期、等级和欧泊余额。两步之间若退出，已换得的欧泊仍在原档。
+
+宿主回归从 12 级、392 源晶和 5,700 欧泊开始。升到 50 级需要 11,400 欧泊，兑换 48 源晶得到 5,760 欧泊。兑换后为 344 源晶和 11,460 欧泊，购完等级剩 344 源晶和 60 欧泊。
+
 ## 计时与扣费
 
 | 入口 | 配置与结果 |
@@ -78,7 +88,8 @@ return {rewards=rewards}
 python -m tools.prepare_resources
 python -m pytest -q tests/test_packed_runtime.py tests/test_packed_store.py
 python -m pytest -q tests/test_packed_store.py -k wallet_batch
-python -m pytest -q tests/test_runtime.py -k "energy_and_wallet or calendar"
+python -m pytest -q tests/test_runtime.py -k "energy_and_wallet or calendar or packed_market"
+python -m pytest -q tests/test_passport.py tests/test_badges.py
 ```
 
 宿主用原版 EnergyService、ActorService、MsgWaiter、协议和配置表，检查余额不足、重复需求、同序号重送、整笔扣除、零余额删除、全量同步、改名、切档、重启、跨日和反拨。物品 UID 超过旧账本、卡牌计数损坏、过期、溢出、耗尽和八档价格另有独立断言。

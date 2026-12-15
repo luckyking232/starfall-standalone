@@ -28,6 +28,7 @@ local function decimalMap(value, json)
 end
 
 function Growth.valid(profile, json)
+  if profile.homeDay ~= nil and math.type(profile.homeDay) ~= "integer" then return false end
   local seen = {}
   for _, row in ipairs(profile.cards or {}) do
     if seen[row.cardId] or (row.fashionId ~= nil and not positive(row.fashionId))
@@ -36,6 +37,34 @@ function Growth.valid(profile, json)
     seen[row.cardId] = true
   end
   return true
+end
+
+-- WatchWindow uses a zero-based selection, HomeWindow loads the illustration
+-- from faceId, and the player portrait lives separately in actorHead. Legacy
+-- slots stored a one-based selection but left faceId at the default.
+function Growth.prepareHome(profile, shared, now)
+  local actor = profile.actor
+  local ids = actor and actor.showFashionIds
+  if type(ids) ~= "table" or #ids == 0 then return end
+  local day = profile.clock and profile.clock.day or shared.clock:day(now)
+  local previous = profile.homeDay
+  local index = actor.showFashionIndex or 0
+  if math.type(index) ~= "integer" then index = 0 end
+  if previous == nil and index > 0 then index = index - 1 end
+  if not ids[index+1] then index = 0 end
+  if previous and day > previous then index = (index + day - previous) % #ids end
+  actor.showFashionIndex, actor.faceId = index, ids[index+1]
+  profile.homeDay = #ids > 1 and math.max(previous or day, day) or nil
+end
+
+function Growth.refreshHome(profile)
+  local live = ActorData and ActorData.GetActorInfo and ActorData.GetActorInfo()
+  local actor = profile.actor
+  if live and ActorData.SaveFaceId and live.uin == actor.uin and actor.faceId and live.faceId ~= actor.faceId then
+    live.showFashionIndex = actor.showFashionIndex
+    -- The original actor-change broadcast also invalidates the home model.
+    ActorData.SaveFaceId(actor.faceId)
+  end
 end
 
 local function skills(row, base)
@@ -118,6 +147,7 @@ end
 
 function Growth.project(profile, shared)
   local cards, all = {}, {}
+  for id, stamp in pairs(profile.unboundFashions or {}) do all[tonumber(id)] = stamp end
   local params = combatParams(profile, shared)
   for i, row in ipairs(profile.cards) do
     local card = projectOne(profile, row, shared, params)
@@ -149,6 +179,35 @@ local function same(a,b)
   return true
 end
 
+-- D415's member list and detail carousel retain the same CardInfo objects.
+-- UpdateCard normally replaces them, while Back just redraws the old rows.
+-- Reuse the live object for a matching full update, before the original
+-- service broadcasts the change. Never expose our saved comparison snapshot
+-- to the client (the response handlers mutate CardMgr.cardInfoData).
+local function publishCards(push, delta)
+  local actor = ActorData
+  local update = actor and actor.UpdateCard
+  if not update or #delta.addCardList == 0 then return push("CardUpdateNotify",delta) end
+  actor.UpdateCard = function(message)
+    local current = indexBy(actor.GetCardList(),"cardUid")
+    for i, card in ipairs(message.addCardList or {}) do
+      local row = current[card.cardUid]
+      if row and row.cardId == card.cardId and row.uin == card.uin then
+        for k in pairs(row) do if card[k] == nil then row[k] = nil end end
+        for k,v in pairs(card) do row[k] = v end
+        message.addCardList[i] = row
+        if CardMgr and CardMgr.cardInfoData and CardMgr.cardInfoData.cardUid == row.cardUid then
+          CardMgr.cardInfoData = row
+        end
+      end
+    end
+    return update(message)
+  end
+  local ok, err = pcall(push,"CardUpdateNotify",delta)
+  actor.UpdateCard = update
+  if not ok then error(err,0) end
+end
+
 function Growth.sync(saved, cards, fashions, shared, push)
   local updated, deleted, list = {}, {}, indexBy(cards, "cardUid")
   -- Seal bonuses live outside CardInfo. A changed job must refresh every
@@ -177,12 +236,7 @@ function Growth.sync(saved, cards, fashions, shared, push)
   end
   if changedFashions then push("GetAllCardFashionRsp", {ownFashions=fashions}) end
   if #updated > 0 or #deleted > 0 then
-    for _, card in ipairs(updated) do
-      if CardMgr and CardMgr.cardInfoData and CardMgr.cardInfoData.cardUid == card.cardUid then
-        CardMgr.cardInfoData = card
-      end
-    end
-    push("CardUpdateNotify", {addCardList=updated, delCardUidList=deleted, syncKey=saved.revision})
+    publishCards(push, {addCardList=updated, delCardUidList=deleted, syncKey=saved.revision})
   end
 end
 
@@ -388,7 +442,7 @@ function Growth.bind(replies, profile, write, json, shared)
     table.sort(ids)
     return {fashionIds=ids}
   end
-  write("SetCardFashionShowReq",function(draft,req)
+  write("SetCardFashionShowReq",function(draft,req,_,_,now)
     local list = req.showFashionIds
     if type(list) ~= "table" or #list < 1 or #list > 5 then return nil,"INVALID_FASHION" end
     local seen, validated = {}, json.array()
@@ -399,8 +453,21 @@ function Growth.bind(replies, profile, write, json, shared)
       if not row or not outfits(row,draft,cfg("BaseCard",row.cardId))[id] then return nil,"INVALID_FASHION" end
       seen[id], validated[index] = true, id
     end
-    draft.actor.showFashionIds = validated
-    draft.actor.showFashionIndex = math.min(draft.actor.showFashionIndex or 1,#list)
+    if #validated ~= #list then return nil,"INVALID_FASHION" end
+    local actor = draft.actor
+    local old = actor.showFashionIds or {}
+    local index = math.min(actor.showFashionIndex or 0,#list-1)
+    if #old == #list then
+      for i,id in ipairs(validated) do
+        if old[i] ~= id then index=i-1 break end
+      end
+    elseif #old > #list then
+      for i,id in ipairs(validated) do
+        if id == actor.faceId then index=i-1 break end
+      end
+    end
+    actor.showFashionIds, actor.showFashionIndex, actor.faceId = validated, index, validated[index+1]
+    draft.homeDay = shared.clock:day(math.max(now,draft.clock and draft.clock.seen or 0))
     return {changed=true}
   end,nil,function(_,p) return {actor=p.actor} end)
 end
