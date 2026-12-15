@@ -66,6 +66,7 @@ return {remaining = saved.profile.example.stock, level = saved.profile.example.l
 | 外层 `schema / revision / session` | 格式版本为 1。修订号每次成功提交递增，会话号仅在 `beginSession` 递增。两者都是非负有符号 64 位整数 |
 | `profile.schema / actor / settings` | 业务版本为 1。账号身份、等级、经验、创建时间和设置由登录及资料模块维护。已有身份不得用新档覆盖 |
 | `cards / items / badges / teams / storyList / scenes` | 有序数组。成员、背包、徽章、编队、收藏与关卡分别维护各自领域。成员实例 UID 唯一，配置 ID 不能代替实例 UID |
+| `profile.seals` | 以职介编号为键的可选对象，记录已装配的刻印与主刻印成长。穿脱、合成与打磨的背包变化及业务回执一起提交。见[职介刻印](seals.md) |
 | `profile._store` | 存档层保留字段，调用者拿到的业务档和回调草稿均不含它。版本为 1，含 `lastUid / lastAction / receipts`。每条回执含 `key / revision / params / result` |
 
 使用 `json.array()` 创建空数组，`{}` 表示空对象。列表从 1 开始且连续。映射键用字符串，数字 ID 做键时先明确十进制表示。不要把整数转为浮点数。非法对象、非有限值、越界整数和稀疏的已标记数组不能提交。当前存储只检查已定义的公共字段，具体材料上限、次数或解锁条件仍由各业务回调验证。

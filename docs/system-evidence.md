@@ -13,7 +13,7 @@
 | APK、资源与离线启动 | 目录化固定输入、准备／组合／重打包流程已接入；历史验收包含隔离 MuMu 断网首启与冷启 | 不能据此认定任何新玩法已接通；完整包构建不等于玩法可用 |
 | 本地账号与导航 | UID10001、Lv3 跳教程起点；原主页、初始成员／详情、返回／主页／快捷菜单有设备证据 | 改名／资料编辑／完整设置、新手全流程与渐进解锁未完成 |
 | 存档 | 各档独立的主档与备份、版本保护、迁移、事务及回执，见 [T01 接入说明](profile-transactions.md)和[多档管理](save-manager.md) | 后续玩法的界面同步及导入导出仍需各自接入 |
-| 成员与属性 | [养成、换装和编队](member-systems.md)、[徽章](badges.md)和[事迹图鉴](story.md)随档保存 | 正常招募、刻印、商店、材料来源及主线实战仍待联验 |
+| 成员与属性 | [养成、换装和编队](member-systems.md)、[徽章](badges.md)、[刻印](seals.md)和[事迹图鉴](story.md)随档保存 | 正常招募、商店、材料来源及主线实战仍待联验 |
 | 钱包与理性 | 已接入[扣发与增量、恢复、兑换和欧泊购买](wallet-energy.md) | 复杂礼包、战斗扣返、时段补给与商店仍待接入 |
 | 原协议接线 | 已接入成员关注、已读、编队保存和改名、主线备战读写，见[对应消费者及验收](members-teams.md) | 部分请求仍返回初始空数据，任务、招募和邮件等尚未完成 |
 | 战斗与各场景 | 隔离档可进入主线备战。[探险队](guild.md)提供单机 NPC 与独立演练和会战适配 | 主线开战、结算、奖励和推进仍待接入。各模式设备范围单列 |
@@ -58,9 +58,9 @@
 
 成员和编队通过 `GetCardClickedStoryEventsReq` 和 `GetStagePrepareInfoReq` 读取已读事件和主线站位。`SetCardFocusReq`、`ClickCardStoryEventReportReq`、`SetCardTeamReq`、`ChangeCardTeamNameReq`、`SaveStagePrepareInfoReq` 经当前会话提交。`ExitStagePrepareReq` 只清除本次备战上下文。
 
-事迹从当前档读取 `GetAllFinishedPlotsReq` 和 `GetStoryMonsterListReq`。图鉴成长、领奖、音乐收藏、剧情回看，及与成员和徽章的联动，见[四项开发与验收记录](member-systems.md)。以下 17 项仍为可路由的初始空读。
+事迹从当前档读取 `GetAllFinishedPlotsReq` 和 `GetStoryMonsterListReq`。图鉴成长、领奖、音乐收藏、剧情回看，及与成员和徽章的联动，见[四项开发与验收记录](member-systems.md)。职介刻印的 `GetSealWearInfoReq` 返回四个职介的完整数据。以下 16 项仍为可路由的初始空读。
 
-`GetGuideProgressReq`、`GetCommonTaskInfoReq`、`GetSupplyInfoReq`、`GetActivityAllReq`、`GetSealWearInfoReq`、`GetCarnivalInfoReq`、`GetPlantInfoReq`、`GetGachaInfoReq`、`GetGiftInfoReq`、`GetAgreementInfoReq`、`GetOperateRecordReq`、`GetFriendsReq`、`GetChannelNewestMessageReq`、`GetBattlePassInfoReq`、`PurchaseGetReq`、`GetTaskRefreshStampReq`、`GetAllMailsReq`。
+`GetGuideProgressReq`、`GetCommonTaskInfoReq`、`GetSupplyInfoReq`、`GetActivityAllReq`、`GetCarnivalInfoReq`、`GetPlantInfoReq`、`GetGachaInfoReq`、`GetGiftInfoReq`、`GetAgreementInfoReq`、`GetOperateRecordReq`、`GetFriendsReq`、`GetChannelNewestMessageReq`、`GetBattlePassInfoReq`、`PurchaseGetReq`、`GetTaskRefreshStampReq`、`GetAllMailsReq`。
 
 另声明的 `GetAllNoticesReq` 在固定 Proto 中无对应请求／响应映射，实际进拒绝分支。原公告走 HTTP 读取，应按 T19 处理。`PrepareBattleReq` 和 `ChallengeStageReq` 已接入探险队演练与会战。`DoGachaReq`、主线开战和未知请求仍明确返回失败。
 

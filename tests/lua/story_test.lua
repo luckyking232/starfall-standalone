@@ -3,11 +3,16 @@ if ... == "packed" then
   require("RedDot_Story")
   MusicPlaybackMgr = require("MusicPlaybackMgr")
   SoundUtil = require("SoundUtil")
-  local rewarded = false
-  GetItemTips = {Show=function(list)
-    assert(#list == 4 and ActorData.GetItemCount(21000001) == 1580)
-    rewarded = true
-  end}
+  local windows, open = 0, OpenWindow
+  GetItemTips = require("GetItemTips")
+  WinResConfig.GetItemTipsWindow = {name="GetItemTipsWindow"}
+  function OpenWindow(name, layer, list, ...)
+    if name ~= WinResConfig.GetItemTipsWindow.name then return open(name, layer, list, ...) end
+    windows = windows + 1
+    assert(#list == 1 and list[1].tupleType == ProtoEnum.TUPLE_TYPE.ITEM)
+    assert(list[1].itemId == 21000001 and list[1].uid == 101 and list[1].count == 80)
+    assert(ActorData.GetItemCount(21000001) == 1580)
+  end
   loginWindow.OnShowAnimationEnd()
   menu.choose()
   drain()
@@ -16,13 +21,18 @@ if ... == "packed" then
     local cards = ActorData.GetCardList()
     assert(RedDotStory.CanCradBookReward() and RedDotStory.CanCradStarUp())
     assert(RedDotStory.MonsterOneLock(70181001) and RedDotStory.MusicOneShowByChapterId(70160001))
+    local claimSequence = Net.msgSequence
     CardService.FetchHandBookRewardReq(function()
       -- Match StoryWindow's callback, including its missing sync key.
       for _, card in ipairs(cards) do card.handBookReward = true end
       ActorData.UpdateCard({addCardList=cards})
     end)
     drain()
-    assert(rewarded and ActorData.GetCardSyncKey(), read(path .. "diagnostics/lua.log"))
+    assert(windows == 1 and ActorData.GetCardSyncKey(), read(path .. "diagnostics/lua.log"))
+    local paid = read(path .. "profile.json")
+    Net.Send("FetchHandBookRewardReq", {}, nil, nil, claimSequence, true)
+    drain()
+    assert(windows == 1 and read(path .. "profile.json") == paid and ActorData.GetItemCount(21000001) == 1580)
     CardService.ActivateHandBookGrowReq(24040101)
     StoryMgr.SaveEventNewReq({70160001, 70160003, 70181001})
     MusicPlaybackMgr.AddToOrRemoveFromFavorites(70160001, true)
@@ -32,6 +42,7 @@ if ... == "packed" then
     drain()
   end
   local log = read(path .. "diagnostics/lua.log")
+  assert(windows == (case == "packed-story" and 1 or 0))
   assert(not log:find("dispatch-error") and not log:find("refresh-error") and not log:find("encode-error"), log)
   assert(#waiter.waitMsgTable == 0 and ActorData.GetItemCount(21000001) == 1580)
   assert(ActorData.GetActorInfo().activeHandBookGrowId == 24040101, log)
@@ -160,7 +171,12 @@ function table.contain(list, target)
 end
 ActorMgr = {ShowUin=function() end}
 RedDotMgr, RED_DOT_DATA_TYPE = {UpdateNode=function() end}, {STORY=1}
-GetItemTips = {Show=function(list) rewardShown = list end}
+GetItemTips = require("GetItemTips")
+WinResConfig = {GetItemTipsWindow={name="GetItemTipsWindow"}}
+function OpenWindow(name, _, list)
+  assert(name == WinResConfig.GetItemTipsWindow.name)
+  rewardShown = list
+end
 AdventureData = {GetSceneData=function() return profile().scenes[1] end}
 PlotPlayMgr = {PlayPlotEnd=function(skip) assert(skip) skipped = skipped + 1 end}
 for _, name in ipairs({"ActorData", "ActorService", "CardService", "StoryMgr", "StoryService",
@@ -189,10 +205,20 @@ if scenario == "handbook" then
     reject(claim, {}, "ITEM_OVERFLOW")
     assert(count(21000001) == 1500 and not profile().cards[1].handBookReward)
     shared.limits[21000001] = nil
+    -- Synthetic payout in the private host table fits inventory int64 but
+    -- cannot be represented by the merged ItemTuple.count (signed int32).
+    local handbook = TableData.GetConfig(10000101, "BaseCardHandBook")
+    local original = handbook.first_reward
+    handbook.first_reward = {"1:21000001:2147483647"}
+    reject(claim, {}, "ITEM_OVERFLOW")
+    handbook.first_reward = original
+    assert(count(21000001) == 1500 and not profile().cards[1].handBookReward)
     CardService.FetchHandBookRewardReq()
-    assert(#rewardShown == 4 and rewardShown[1].uid == 101 and rewardShown[1].count == 20)
+    assert(#rewardShown == 1 and rewardShown[1].uid == 101 and rewardShown[1].count == 80)
     local revision = slots.session:revision()
-    assert(#assert(call(claim, {}, sequence)).rewards == 4 and slots.session:revision() == revision)
+    local replay = assert(call(claim, {}, sequence)).rewards
+    assert(#replay == 1 and replay[1].count == 80 and replay[1].uid == 101)
+    assert(slots.session:revision() == revision and count(21000001) == 1580)
     setup(function(draft) draft.cards[1].grade, draft.cards[2].grade = 3, 3 end)
     reject(grow, {handBookGrowId=second}, "INVALID_HANDBOOK")
     CardService.ActivateHandBookGrowReq(first)
@@ -224,7 +250,7 @@ if scenario == "handbook" then
     assert(ActorData.GetActorInfo().activeHandBookGrowId == 24050005)
     reject(grow, {handBookGrowId=0}, "INVALID_HANDBOOK")
     CardService.FetchHandBookRewardReq()
-    assert(#profile().cards == 109 and #rewardShown == 107 - 4)
+    assert(#profile().cards == 109 and #rewardShown == 1 and rewardShown[1].count == (107 - 4) * 20)
     assert(count(21000001) == 1500 + 107 * 20)
     for _, card in ipairs(profile().cards) do
       local hidden = card.cardId == 10000199 or card.cardId == 10000200
@@ -318,7 +344,15 @@ elseif scenario == "plots" then
     reject(finish, {stepIds={step, step}}, "INVALID_PLOT")
     reject(finish, {stepIds={step, 1060201033}}, "INVALID_PLOT")
     reject(finish, {plotId=part, stepIds={step}}, "INVALID_PLOT")
+    local config = TableData.GetConfig(step, "BasePlotReward")
+    local original = config.reward
+    config.reward = {original[1], "1:21000003:3", "1:21000001:2", "1:21000003:7"}
     PlotPlayService.FinishPlotReq(nil, {step}, true)
+    config.reward = original
+    local replay = assert(call(finish, {stepIds={step}, skip=true}, sequence)).rewards
+    assert(#replay == 3 and replay[1].itemId == 21150001 and replay[1].count == 1)
+    assert(replay[2].itemId == 21000003 and replay[2].count == 10 and replay[2].uid == 102)
+    assert(replay[3].itemId == 21000001 and replay[3].count == 2)
     assert(skipped == 1 and count(21150001) == 1 and not PlotPlayData.IsPlotFinished(part))
     assert(#assert(call(finish, {stepIds={step}})).rewards == 0)
     StoryService.ClickStoryEventReportReq({21150001})
@@ -335,6 +369,7 @@ elseif scenario == "plots" then
     assert(slots.session:revision() == revision)
   end
   assert(count(21150001) == 1 and profile().scenes[1].currentStage == 50110412)
+  assert(count(21000001) == 1502 and count(21000003) == 5010)
   assert(profile().clickedStoryEventId[1] == 21150001)
 end
 print("STORY_OK " .. scenario .. " " .. phase)

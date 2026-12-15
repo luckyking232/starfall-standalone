@@ -99,8 +99,7 @@ end
 local function pay(draft, grants, shared, allocate, now)
   local batch, reason = shared.wallet.apply(draft, {}, grants, shared, allocate, now)
   if not batch then return nil, reason end
-  for i, grant in ipairs(grants) do grant.uid = batch.granted[i].uid end
-  return grants
+  return shared.wallet.rewardTuples(batch)
 end
 
 -- Two rows in the frozen handbook have rewards but no show_type. They
@@ -295,12 +294,13 @@ local function finish(draft, request, shared, allocate, now)
     if not index(draft.plotRewardSteps, step) and not index(draft.plotIdLst, key)
         and not addRewards(grants, row.reward) then return nil, "INVALID_PLOT" end
   end
+  local rewards, reason = {}
   if #grants > 0 then
-    local rewards, reason = pay(draft, grants, shared, allocate, now)
+    rewards, reason = pay(draft, grants, shared, allocate, now)
     if not rewards then return nil, reason end
     for _, step in ipairs(steps) do append(draft, "plotRewardSteps", step) end
   end
-  return {stepIds=steps, skip=skip == true, rewards=grants}
+  return {stepIds=steps, skip=skip == true, rewards=rewards}
 end
 
 local function restoreCardSync(_, _, saved)

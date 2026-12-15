@@ -149,7 +149,14 @@ WinResConfig = {BadgeWindow={name="badges"}, BadgeDecomposeWindow={name="recycle
 WindowMsgEnum = {BadgeWindow={},Common={E_MSG_BADGE_UPDATE=85}}
 RedDotMgr = {UpdateNode=function() end}
 RED_DOT_DATA_TYPE = {}
-GetItemTips = {Show=function(items, _, done) assert(#items > 0) done() end}
+local popup
+GetItemTips = require("GetItemTips")
+WinResConfig.GetItemTipsWindow = {name="GetItemTipsWindow"}
+function OpenWindow(name, _, list, notSort, done)
+  assert(name==WinResConfig.GetItemTipsWindow.name and #list>0)
+  popup = list
+  if done then done() end
+end
 table.getLen = function(t) local n=0 for _ in pairs(t) do n=n+1 end return n end
 table.contain = function(t, id) for i,v in ipairs(t) do if v == id then return true,i end end end
 function MergeTable(target, source)
@@ -298,6 +305,8 @@ elseif case == "boxes" then
   local one, another = chosen.items[1].item, chosen.items[2].item
   assert(#chosen.items==2 and one.itemId==21080043 and one.uid~=another.uid and one.count==1)
   assert(one.tupleType==3 and info(one.uid).isNew and amount(21090007)==1)
+  GetItemTips.Show(chosen.items)
+  assert(#popup==2 and popup[1].uid~=popup[2].uid and popup[1].count==1 and popup[2].count==1)
   local replay = open(201,2,3,nil,51)
   assert(replay.items[1].item.uid==one.uid and #snap.profile.badges==7 and broadcasts==1)
   local fixed = open(202,1,nil)
@@ -386,6 +395,14 @@ elseif case == "recycle" then
   local params = {all=true,badgeUidLst={d}}
   local gain = send("DecomposeBadge",params,nil,71)
   assert(#gain.delBadgeUidLst==1 and not ActorData.GetBadgeInfoByUid(d))
+  assert(#popup==#gain.gainItems)
+  local seen = {}
+  for _, item in ipairs(gain.gainItems) do
+    assert(item.tupleType==1 and not seen[item.uid])
+    assert(Items.find(snap.profile.items, item.uid).itemId==item.itemId)
+    seen[item.uid] = true
+  end
+  assert(next(seen))
   assert(amount(21000003)==399400 and #snap.profile.badges==4)
   assert(amount(21010104)==299 and amount(21010101)==301)
   send("DecomposeBadge",params,nil,71)

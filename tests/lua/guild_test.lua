@@ -14,7 +14,7 @@ local seedfile = assert(io.open("config/local-seed.json", "rb"))
 local seed = json.decode(seedfile:read("a"))
 seedfile:close()
 seed.actor.level, seed.actor.createStamp = 12, first-86400*20
-local pb, handlers = nil, {}
+local pb, handlers, popup = nil, {}, nil
 if reference ~= "" then
   package.path = reference .. "/?.lua;" .. package.path
   local parser = require("Protoc")
@@ -31,7 +31,12 @@ if reference ~= "" then
   RedDotMgr = {UpdateNode=function() end}
   RED_DOT_DATA_TYPE = {GUILD=1, GUILD_WAR=2}
   UIMgr = {SendBroadcastMessage=function() end, SendWindowMessage=function() end}
-  GetItemTips = {Show=function() end}
+  GetItemTips = require("GetItemTips")
+  WinResConfig.GetItemTipsWindow = {name="GetItemTipsWindow"}
+  function OpenWindow(name, _, list)
+    assert(name==WinResConfig.GetItemTipsWindow.name)
+    popup = list
+  end
   require("GuildData")
   require("GuildService")
   GuildWarData = require("GuildWarData")
@@ -54,13 +59,28 @@ if reference ~= "" then
     return out
   end
   GetAddAttrList = dofile("tests/lua/host_attributes.lua")
-  function MergeTable(t,src) for k,v in pairs(src) do t[k]=v end end
+  -- The original helper adds common keys. Level and quality both contribute
+  -- to the same main-seal attributes, including at quality zero.
+  function MergeTable(t,src)
+    for k,v in pairs(src) do
+      if t[k] then
+        t[k].value = t[k].value + v.value
+        t[k].valuePer = t[k].valuePer + v.valuePer
+      else t[k]=v end
+    end
+  end
   BattleMgr={isBattleServer=true, InitBattle=function(msg)
     BattleData.InitBattleData=msg
     BattleData.InitData()
   end}
   local growth = require("StandaloneGrowth")
   shared.badges = require("StandaloneBadges")
+  shared.seals = require("StandaloneSeals")
+  seed.actor.level, seed.actor.activeHandBookGrowId = 40, 24040103
+  seed.seals = {
+    ["2"]={sealIds={21172301}, bigSealLevel=10, bigSealQuality=0, bigSealAddUpLevel=0},
+    ["5"]={sealIds={21174301}, bigSealLevel=1, bigSealQuality=0, bigSealAddUpLevel=0},
+  }
   shared.card = function(profile,id) return growth.card(profile,id,shared) end
 else
   ProtoEnum = {TUPLE_TYPE={ITEM=1}, SCENE_TYPE={MAIN_LINE=1, PREPARE_STORE_COMMON=1000}}
@@ -81,7 +101,8 @@ else
     BaseStage={[practice]={chapter_id=99,chapter_type=51,map_id=10611},
       [51501011]={chapter_type=32,map_id=10611,boss_score_ratio=10000}},
     BaseSkillLevelUp={[41060001002]={cost={"1:21000021:10"}}},
-    BaseTask={[70470101]={task_condition=263,task_parameter={1600000},reward={"1:21000003:10000"}}},
+    BaseTask={[70470101]={task_condition=263,task_parameter={1600000},
+      reward={"1:21000003:2000","1:21010001:50","1:21000003:8000"}}},
     BaseCard={[10000101]={fashion_id=12001011,type=1}},
     BaseMap={[10611]={role_site={101},role_site_type={1}}},
     BasePlayerLevelUp={[12]={arrange_num=4}}
@@ -146,6 +167,18 @@ local function call(name, req, failure, retry)
 end
 
 local function balance(id) return shared.items.stack(snapshot.profile.items, id).count end
+local function verifySeals(actor)
+  local hp=ATTR_ENUM.max_hp
+  local bonus=CardData.GetAllSealAttrList(actor.allSealIds,2,actor.sealBigAttrs)
+  assert(bonus[hp]==320+165+110 and actor.handBookGrowId==24040103)
+  for _,unit in ipairs(actor.unitList) do
+    local base=CardData.CalculatorCardAttr(unit,{})[hp]
+    -- D415's left-team branch uses the unit's own modifiers on an NPC loan.
+    local params=unit.uin==actor.uin and actor or unit
+    assert(unit.maxHp==CardData.CalculatorCardAttr(unit,params)[hp] and unit.hp==unit.maxHp)
+    assert(unit.maxHp==base+(unit.uin==actor.uin and (595+8) or 0))
+  end
+end
 if step == "reopen" then
   now = battle+20
   assert(call("GetMyGuildInfoReq").info.name == "新队")
@@ -157,6 +190,7 @@ if step == "reopen" then
     local replay = call("GetBattleRecordReq", {battleUid=call("GetGuildWarBattleRecordReq").records[1].battleUid})
     local decoded = pb.decode("BattleCompleteData",replay.record.data)
     assert(decoded.totalFrame==4200 and #decoded.initData.randomSeeds==4096)
+    verifySeals(decoded.initData.actorLeft)
     local recommendations = call("GetGuildWarRecommendFormationReq",{stageId=51501011})
     assert(recommendations.formations[1].cardInfos[1].cardId==10000101)
   end
@@ -187,6 +221,7 @@ if step == "reopen" then
       leaderCardId=10000101,guildWarData={round=1}}
     local init=call("PrepareBattleReq",req).initData
     assert(#init.actorLeft.unitList==2 and #init.guildWarData.assistCardInfos==1)
+    verifySeals(BattleData.savedInitData.actorLeft)
     assert(init.guildWarData.assistCardInfos[1].cardUid==loan.cardUid)
     for _, unit in ipairs(init.actorLeft.unitList) do
       assert(unit.uid>=10000 and (unit.uin==10001 or unit.uid==loan.cardUid))
@@ -346,6 +381,7 @@ if pb then
     burstOrderSetting={{job=TableData.GetConfig(10000101,"BaseCard").type,cardList={1}}}}
   local init = call("PrepareBattleReq", req).initData
   assert(BattleData.stageType==51 and BattleData.totalFixedFrames==2700 and #init.randomSeeds==4096)
+  verifySeals(BattleData.savedInitData.actorLeft)
   local team = BattleData.GetAllUnitData()
   assert(#team==2 and team[1].id==10000101 and team[2].id==38000101)
   -- D415 BattleScene.GetUnitByUid resolves small UIDs as grid cells. A
@@ -424,6 +460,7 @@ if pb then
   event.battleUid = init.seqId
   local team = BattleData.GetAllUnitData()
   assert(#team==2 and team[2].id==52010101 and BattleData.totalFixedFrames==4200)
+  verifySeals(BattleData.savedInitData.actorLeft)
   local state={uid=10001,id=team[2].id,position=team[2].pos,hp=400000,maxHp=2000000}
   local outcome = {initData=BattleData.savedInitData,totalFrame=4200,teamState2={cardStates={state}},
     unitDamage={{uid=team[1].uid, camp=1, damage=1600000}}}
@@ -450,8 +487,19 @@ assert(points.progress.score==1600000 and points.progress.allBoss[1].leftHpPerce
 assert(points.tasks[1].state==1 and points.actorGuildWar.fightCount==1)
 assert(call("GetGuildWarRankReq").mineGuild.score==1600000)
 assert(call("GetGuildWarBattleRecordReq").records[1].battleUid==event.battleUid)
-local coins = balance(21000003)
-assert(call("RewardGuildWarTaskReq",claim).task.state==2)
+local coins, stones = balance(21000003), balance(21010001)
+local reward = call("RewardGuildWarTaskReq",claim)
+assert(reward.task.state==2 and #reward.goods==(pb and 1 or 2))
+local coin = reward.goods[1].item
+assert(coin.itemId==21000003 and coin.count==10000 and coin.uid==102)
+if pb then
+  assert(#popup==1 and popup[1].uid==coin.uid and popup[1].count==10000)
+else
+  assert(reward.goods[2].item.itemId==21010001 and reward.goods[2].item.count==50)
+end
+local replay = call("RewardGuildWarTaskReq",claim,nil,sequence)
+assert(#replay.goods==#reward.goods and replay.goods[1].item.count==10000)
+assert(balance(21010001)==stones+(pb and 0 or 50))
 assert(balance(21000003)==coins+10000)
 call("RewardGuildWarTaskReq",claim,"GUILD_TASK_UNAVAILABLE")
 assert(balance(21000003)==coins+10000)

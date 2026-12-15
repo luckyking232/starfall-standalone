@@ -440,12 +440,14 @@ local function decompose(draft, request, shared, allocate, now, json)
   local grants = asTuples(rewards)
   local result, reason = shared.wallet.apply(draft, {}, grants, shared, allocate, now)
   if not result then return nil, reason end
+  local gain, failure = shared.wallet.rewardTuples(result)
+  if not gain then return nil, failure end
   local kept = json.array()
   for _, b in ipairs(draft.badges) do
     if not deleted[b.badgeUid] then table.insert(kept, b) end
   end
   draft.badges = kept
-  return {delBadgeUidLst=request.badgeUidLst, gainItems=grants}
+  return {delBadgeUidLst=request.badgeUidLst, gainItems=gain}
 end
 
 local function materials(draft, requested, shared)

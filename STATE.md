@@ -1,5 +1,13 @@
 # 星落单 APK 施工状态
 
+## 2026-12-15 · T12 职介刻印与同批领奖合并
+
+[#48](https://github.com/luckyking232/starfall-standalone/issues/48) 与 [#40](https://github.com/luckyking232/starfall-standalone/issues/40) 追加到 [PR #46](https://github.com/luckyking232/starfall-standalone/pull/46)。固定资源、正式 3 级新档未改变。见[刻印与实测记录](docs/seals.md)和[同批奖励](docs/wallet-energy.md#同批奖励的显示)。
+
+- 断网实测四名成员的图鉴奖励下发一行欧泊 ×80，余额 1500 → 1580，四条领取标记都保留。未改原弹窗。独立实例和限时物品仍分别下发。
+- 专用 40 级档在成员页验证同职介共享、换装和卸下、主刻印 14 → 15 → 打磨 → 16、批量普通与幸运合成、三孔冷启保留。两名异刃角色的攻击同时提升 60，坚甲未变。重启后 90 秒演练成绩 41009。此前 23 档的 46 个主备文件散列未变。
+- Windows 全量通过 520 项、55 个子测试，两个符号链接用例在 WSL 通过。开发 APK 大小 4195011740 字节，SHA-256 为 `b35dbdf657d2ae9969b9c369aedac0e5b60113e5da3f6c51a6b1c4be020eb465`。v1/v2/v3 验签、16 KiB 对齐、设备运行代码与本地组合输出一致性均通过。普通产出、商店和增幅的边界见 T32、T18、T44。
+
 ## 2026-12-15 · 成员养成、徽章、探险队与事迹
 
 本批跟踪 [#37](https://github.com/luckyking232/starfall-standalone/issues/37)、[#38](https://github.com/luckyking232/starfall-standalone/issues/38)、[#39](https://github.com/luckyking232/starfall-standalone/issues/39) 和 [#40](https://github.com/luckyking232/starfall-standalone/issues/40)。从 `test 888fc62` 开始，已同步至 `c70ff68`。固定资源版本仍为 `ef06c70`。入口与证据见[四项开发与验收记录](docs/member-systems.md)。

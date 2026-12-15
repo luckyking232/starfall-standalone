@@ -86,6 +86,7 @@ local function exchange(p, shared, allocate, now, rows, grant)
   end
   local paid, reason = shared.wallet.apply(p, grant and {} or list, grant and list or {}, shared, allocate, now)
   if not paid then return nil, reason end
+  if grant then return shared.wallet.rewardTuples(paid) end
   return list
 end
 

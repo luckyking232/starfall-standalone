@@ -339,6 +339,9 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
       if already then return end
       onError = registered or fallback
     end
+    if shared and shared.seals and not pcall(shared.seals.rejected, name, menu and menu.slots.session) then
+      trace("seal-refresh-error " .. tostring(name))
+    end
     warn(tostring(name) .. " (" .. reason .. ")")
     if onError then onError(code) end
   end
@@ -391,7 +394,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
 
   -- The original purchase and exchange handlers read ActorData immediately.
   -- Send the committed item changes before delivering either success response.
-  local function publish(saved)
+  local function publish(saved, name)
     local cards, fashions = project(saved)
     local change = shared.items.delta(ActorData.GetItems(), saved.profile.items)
     if change then
@@ -401,6 +404,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
       change.syncKey = shared.syncKey
       push("SyncItemsRsp", change)
     end
+    if shared.seals then shared.seals.publish(saved.profile, name, change) end
     if shared.growth then shared.growth.sync(saved, cards, fashions, shared, push) end
   end
 
@@ -449,6 +453,12 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     INVALID_TEAM = "请检查编队名称和成员",
     INVALID_FORMATION = "请检查当前关卡的站位、队长和总攻顺序",
     INVALID_ITEM = "物品不可用",
+    INVALID_SEAL = "请检查刻印的职介、槽位和数量",
+    SEAL_LOCKED = "刻印需账号30级",
+    MAIN_SEAL_LOCKED = "主刻印需账号40级",
+    SEAL_NOT_READY = "主刻印达到当前等级上限后才能打磨",
+    SEAL_LEVEL_MAX = "已达当前刻印等级上限",
+    SEAL_AMPLIFY_LOCKED = "当前版本未开放刻印增幅",
     ITEM_NOT_EXIST = "物品不存在",
     ITEM_NOT_ENOUGH = "物品数量不足",
     ENERGY_EXCHANGE_UNAVAILABLE = "该物品不能兑换理性",
@@ -497,6 +507,15 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
   }
 
   local function localSend(name, request, onResponse, onError, sequence, resend)
+    -- SealMgr reuses the live socket list. Freeze this intent before
+    -- deferring delivery so a second tap cannot mutate the first request.
+    if name == "WearSealReq" and type(request) == "table" and type(request.sealIds) == "table" then
+      local captured = {}
+      for k,v in pairs(request) do captured[k] = v end
+      captured.sealIds = {}
+      for k,v in pairs(request.sealIds) do captured.sealIds[k] = v end
+      request = captured
+    end
     local current = generation
     local session = menu and menu.slots.session
     local function active()
@@ -566,7 +585,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
         end
         return
       end
-      if shared and committed and not pcall(publish, committed) then
+      if shared and committed and not pcall(publish, committed, name) then
         trace("refresh-error " .. name)
         refuse(name, responseId, sequence, codes.RC_INTERNAL_DATA_ERROR, "存档已提交，请重新进入刷新", onError)
         return

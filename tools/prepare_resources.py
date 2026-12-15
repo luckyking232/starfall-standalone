@@ -20,6 +20,7 @@ MusicPlaybackData MusicPlaybackService Net TeamData TeamService FormationData Fo
 PlotPlayData PlotPlayService Proto Protoc SealService SignData SignService StoryMgr StoryService TableData
 BadgeService BadgeData BagService GuildData GuildService GuildWarData GuildWarService
 BattleData BattleScene
+SealData SealMgr SealWindow RedDot_Seal SealSynthesisWindow SealSynthesisItemTipsWindow GetItemTips
 RedDot_Story MusicPlaybackMgr SoundUtil
 """.split()
 LUA_CONFIG_BUNDLE = "Bundles/904ee34c766c4bfeb496b9ebe55a1571.bundle"
@@ -30,6 +31,7 @@ BaseFashion BaseFeature BaseSkillLevelUp BaseFixed BaseMap BasePlayerLevelUp Bas
 BaseSkill BaseCardSound BaseCardHandBook BaseCardHandBookGrow BaseStory BaseStoryChapter BaseStoryCg
 BaseStoryMonster BaseSound BaseSoundChapter BaseSoundPath BasePlotPart BasePlotSection BasePlotReward
 BaseBadge BaseBadgeAttribute BaseBadgeLevelUp BaseBadgeSuit BaseBadgeSuitGroup
+BaseSeal BaseSealBigLevelUp BaseSealBigQualityUp BaseSealBigAddUp BaseSealJob
 BaseGuildLevelUp BaseGuildHeadIcon BaseGuildPolicy BaseActivitySignIn BaseGuildWar BaseChapter BaseTask
 BaseMonsterGroup BaseBuilding BaseMonster BaseMonsterPart4000 BaseMonsterPart11005
 """.split()

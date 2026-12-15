@@ -64,12 +64,8 @@ local function units(p, rows, positions, shared, json)
       local owner = row.uin and row.uin ~= p.actor.uin and shared.guild.loanProfile(row) or p
       local card, stats = shared.card(owner, row.cardId)
       if not card or row.cardUid ~= card.cardUid then return end
-      -- The left side shares the local player's handbook and item effects,
-      -- including on a loan that had no such effects in its own roster.
-      if owner ~= p then
-        stats = CardData.CalculatorCardAttr(card, {attrItemIds=p.actor.attrItemIds,
-          handBookGrowId=p.actor.activeHandBookGrowId or 0})
-      end
+      -- BattleUnit reads actorLeft bonuses for the player's own UIN only.
+      -- A borrowed NPC has its own level-one profile and no equipment.
       local hp = stats[ProtoEnum.ATTR_ID.MAX_HP]
       if not positive(hp) then return end
       local skills = json.array()
@@ -160,6 +156,9 @@ local function start(p, req, session, allocate, now, shared, json, view)
       attrItemIds=p.actor.attrItemIds, handBookGrowId=p.actor.activeHandBookGrowId or 0,
       burstOrderSetting=saved.burstOrderSetting},
     actorRight={uin=0, monsterGroupId=stage.monster_group_list[1], unitList=json.array()}}
+  if shared.seals then
+    init.actorLeft.allSealIds, init.actorLeft.sealBigAttrs = shared.seals.combat(p)
+  end
   if war and not prepareWar(init, req, data, view({}, {now=now}), json) then return nil, INVALID end
   if war then p.guild.formation=saved else p.commonFormation=saved end
   -- Simulated runs finish entirely in BattleMgr. Starting a new run retires

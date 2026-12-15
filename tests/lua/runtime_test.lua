@@ -375,7 +375,14 @@ OprRecordUtil = {Clear = function() end}
 FriendData = {InitFriendData = function() end}
 AbyssExploreData = {SetManorInfo = function() end}
 DailyTaskData = {InitTaskData = function() end}
-SealData = {UpdateSealInfo = function() end}
+function table.clear(t) for k in pairs(t) do t[k]=nil end end
+function table.keyof(t, value, field)
+  for k, v in pairs(t) do
+    if (field and v[field] or v) == value then return k end
+  end
+end
+SealData = originalRequire("SealData")
+SealMgr = originalRequire("SealMgr")
 function ld(_, callback) if callback then callback() end end
 for _, name in ipairs({"LoadSensitiveWord", "Land_LandByName", "Land_LandTestByName"}) do
   package.loaded[name] = true
@@ -836,6 +843,8 @@ elseif case == "packed-calendar-cutover" or case == "packed-calendar-legacy" the
     drain()
     assert(coins() == 1300 and doc().profile.actor.energy.curBuyTimes == 1)
   end
+elseif case:match("^packed%-seals") then
+  assert(loadfile(root .. "/tests/lua/seals_test.lua"))(case, loginWindow, menu, drain, bridgePath, read, waiter, windows)
 elseif case:match("^packed%-growth") then
   assert(loadfile(root .. "/tests/lua/growth_test.lua"))(case, loginWindow, menu, drain, bridgePath, read, waiter, windows)
 elseif case == "packed-story" or case == "packed-story-restart" then

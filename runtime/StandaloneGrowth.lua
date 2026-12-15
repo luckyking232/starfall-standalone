@@ -73,7 +73,17 @@ local function outfits(row, profile, base)
   return owned
 end
 
-local function projectOne(profile, row, shared)
+local function combatParams(profile, shared)
+  local params = {handBookGrowId=profile.actor.activeHandBookGrowId or 0,
+    attrItemIds=profile.actor.attrItemIds}
+  -- NPC loan projections have no account level or personal seal slots.
+  if shared.seals and profile.actor.level then
+    params.allSealIds, params.sealBigAttrs = shared.seals.combat(profile)
+  end
+  return params
+end
+
+local function projectOne(profile, row, shared, params)
   local base = assert(cfg("BaseCard", row.cardId))
   assert(row.grade <= base.grade_max and row.quality <= base.quality_max)
   local owned = outfits(row, profile, base)
@@ -87,14 +97,13 @@ local function projectOne(profile, row, shared)
   }
   if shared.story and shared.story.rewardFlag then card.handBookReward = shared.story.rewardFlag(row) end
   card.skill2Level, card.gradeUpSkills = skills(row, base)
-  -- D415 windows add handbook, item and badge modifiers to this base.
+  -- D415 windows add seal, handbook, item and badge modifiers to this base.
   -- Compute the complete result separately for power and the battle scene.
-  local params = {handBookGrowId=profile.actor.activeHandBookGrowId or 0,
-    attrItemIds=profile.actor.attrItemIds}
   card.attributes = CardData.CalculatorCardAttr(card, {})
   assert(card.attributes[ProtoEnum.ATTR_ID.MAX_HP] > 0)
   shared.badges.project(profile, card)
   local modified = #card.badgeAttributes > 0 or params.handBookGrowId > 0 or next(params.attrItemIds or {})
+    or next(params.allSealIds or {}) or next(params.sealBigAttrs or {})
   local stats = modified and CardData.CalculatorCardAttr(card, params) or card.attributes
   local weights, total = TableData.GetTable("BaseAttribute"), 0
   for id, value in pairs(stats) do total = total + value * weights[id].power end
@@ -104,13 +113,14 @@ end
 
 function Growth.card(profile, id, shared)
   local row = find(profile, id)
-  if row then return projectOne(profile, row, shared) end
+  if row then return projectOne(profile, row, shared, combatParams(profile, shared)) end
 end
 
 function Growth.project(profile, shared)
   local cards, all = {}, {}
+  local params = combatParams(profile, shared)
   for i, row in ipairs(profile.cards) do
-    local card = projectOne(profile, row, shared)
+    local card = projectOne(profile, row, shared, params)
     cards[i] = card
     for id, stamp in pairs(card.ownFashionIds) do all[id] = stamp end
   end
@@ -126,6 +136,7 @@ end
 function Growth.start(shared, saved, cards, fashions)
   shared.lastCards = indexBy(cards, "cardUid")
   shared.lastBadges = indexBy(saved.profile.badges, "badgeUid")
+  shared.lastSeals = saved.profile.seals
   shared.lastFashions = fashions
   shared.badgeSyncKey = saved.revision
 end
@@ -140,11 +151,19 @@ end
 
 function Growth.sync(saved, cards, fashions, shared, push)
   local updated, deleted, list = {}, {}, indexBy(cards, "cardUid")
+  -- Seal bonuses live outside CardInfo. A changed job must refresh every
+  -- member of that job even if integer power rounds to the same value.
+  local previous, seals = shared.lastSeals or {}, saved.profile.seals or {}
+  local changedJobs = {}
+  for job, row in pairs(previous) do if not same(row, seals[job]) then changedJobs[job] = true end end
+  for job in pairs(seals) do if not previous[job] then changedJobs[job] = true end end
   for _, card in ipairs(cards) do
     local old = shared.lastCards[card.cardUid]
     -- The stock focus button toggles its own card reference on success.
     if old then old.focus = card.focus end
-    if not same(card, old) then updated[#updated+1] = card end
+    if not same(card, old) or (next(changedJobs) and changedJobs[tostring(cfg("BaseCard", card.cardId).type)]) then
+      updated[#updated+1] = card
+    end
   end
   for uid in pairs(shared.lastCards) do if not list[uid] then deleted[#deleted+1] = uid end end
   local additions = {}
@@ -350,7 +369,7 @@ function Growth.bind(replies, profile, write, json, shared)
       local ok,err = change(draft,req,row,base,shared,allocate,now)
       if not ok then return nil,err end
       -- Check the projection before the transaction is made durable.
-      projectOne(draft,row,shared)
+      projectOne(draft,row,shared,combatParams(draft,shared))
       return {cardId=row.cardId}
     end,nil,update)
   end
