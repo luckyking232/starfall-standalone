@@ -179,6 +179,35 @@ local function same(a,b)
   return true
 end
 
+-- D415's member list and detail carousel retain the same CardInfo objects.
+-- UpdateCard normally replaces them, while Back just redraws the old rows.
+-- Reuse the live object for a matching full update, before the original
+-- service broadcasts the change. Never expose our saved comparison snapshot
+-- to the client (the response handlers mutate CardMgr.cardInfoData).
+local function publishCards(push, delta)
+  local actor = ActorData
+  local update = actor and actor.UpdateCard
+  if not update or #delta.addCardList == 0 then return push("CardUpdateNotify",delta) end
+  actor.UpdateCard = function(message)
+    local current = indexBy(actor.GetCardList(),"cardUid")
+    for i, card in ipairs(message.addCardList or {}) do
+      local row = current[card.cardUid]
+      if row and row.cardId == card.cardId and row.uin == card.uin then
+        for k in pairs(row) do if card[k] == nil then row[k] = nil end end
+        for k,v in pairs(card) do row[k] = v end
+        message.addCardList[i] = row
+        if CardMgr and CardMgr.cardInfoData and CardMgr.cardInfoData.cardUid == row.cardUid then
+          CardMgr.cardInfoData = row
+        end
+      end
+    end
+    return update(message)
+  end
+  local ok, err = pcall(push,"CardUpdateNotify",delta)
+  actor.UpdateCard = update
+  if not ok then error(err,0) end
+end
+
 function Growth.sync(saved, cards, fashions, shared, push)
   local updated, deleted, list = {}, {}, indexBy(cards, "cardUid")
   -- Seal bonuses live outside CardInfo. A changed job must refresh every
@@ -207,12 +236,7 @@ function Growth.sync(saved, cards, fashions, shared, push)
   end
   if changedFashions then push("GetAllCardFashionRsp", {ownFashions=fashions}) end
   if #updated > 0 or #deleted > 0 then
-    for _, card in ipairs(updated) do
-      if CardMgr and CardMgr.cardInfoData and CardMgr.cardInfoData.cardUid == card.cardUid then
-        CardMgr.cardInfoData = card
-      end
-    end
-    push("CardUpdateNotify", {addCardList=updated, delCardUidList=deleted, syncKey=saved.revision})
+    publishCards(push, {addCardList=updated, delCardUidList=deleted, syncKey=saved.revision})
   end
 end
 

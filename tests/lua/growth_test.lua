@@ -172,6 +172,24 @@ flush()
 assert(ActorMgr.necessaryInfoSuccess,logs())
 CardMgr.InitData(id)
 assert(card().skill2Level[41011101] and card().skill2Level[41013101]==1)
+-- D415 keeps the sorted list alive while the detail window is open.
+-- Its carousel also captures the rows, and Back only refreshes rendering.
+local list = CardData.GetSortCardList()
+CardData.SaveDetailsSortData(list)
+local function find(rows)
+  for _, row in ipairs(rows) do if row.cardId == id then return row end end
+end
+local displayed = assert(find(list))
+local carousel = assert(find(CardData.GetDetailsSortData()))
+local function visible()
+  local live = assert(card())
+  assert(displayed.fashionId == live.fashionId, "member list kept the previous outfit")
+  assert(carousel.fashionId == live.fashionId, "detail carousel kept the previous outfit")
+  assert(displayed.level == live.level and displayed.grade == live.grade, "member list kept old growth")
+  assert(CardMgr.cardInfoData == live and carousel == live and find(list) == live,
+    "only the actor cache got the new card")
+end
+visible()
 if mode=="tap" then
   if not restart then
     ActorService.SaveSettingsReq(preference)
@@ -179,12 +197,50 @@ if mode=="tap" then
     reject("SaveSettingsReq",{settings='{"card_hint":{"other":0}}'})
     local attack = card().attributes[ProtoEnum.ATTR_ID.ATK]
     gain(100)
+    visible()
     assert(card().level == 2 and card().attributes[ProtoEnum.ATTR_ID.ATK] >= attack)
     gain(230)
   else assert(parsed == preference) end
   assert(card().level==4 and count(21010001)==4670 and count(21000003)==4670)
 elseif mode=="hold" or mode=="locked" then
   hold()
+elseif mode=="outfit" then
+  -- Switch the selected member after building the carousel. Keep the other
+  -- rows, the sorted order, and the separate home display unchanged.
+  local selected = 10000223
+  local target = assert(CardData.GetCardDataById(selected))
+  local original = ActorData.UpdateCard
+  local homeFace = ActorData.GetActorInfo().faceId
+  local position
+  for i, row in ipairs(list) do if row.cardId==selected then position=i end end
+  assert(position and target==list[position])
+  CardMgr.InitData(selected)
+  if not restart then
+    assert(target.fashionId==12002231)
+    local broadcast, seen = UIMgr.SendBroadcastMessage, 0
+    WindowMsgEnum.Common.E_MSG_CARD_CHANGE = "card-change"
+    local expected
+    UIMgr.SendBroadcastMessage=function(self, msg, ...)
+      if msg==WindowMsgEnum.Common.E_MSG_CARD_CHANGE and expected then
+        assert(target.fashionId==expected and CardMgr.cardInfoData==target)
+        seen=seen+1
+      end
+      return broadcast(self,msg,...)
+    end
+    for _, face in ipairs({12002233,12002231,12002233}) do
+      expected=face
+      local before=seen
+      CardService.ChangeCardFashionReq(selected,face)
+      flush()
+      assert(seen>before and original==ActorData.UpdateCard)
+      assert(CardData.GetDetailsSortData()[position]==target and target.fashionId==face)
+      assert(CardData.GetCardDataById(selected)==target and displayed.fashionId==12001011)
+    end
+    UIMgr.SendBroadcastMessage=broadcast
+  end
+  assert(target.fashionId==12002233 and ActorData.GetActorInfo().faceId==homeFace)
+  CardMgr.InitData(id)
+  visible()
 elseif mode=="watch" or mode=="legacy" or mode=="playlist" then
   watch()
 elseif mode=="breach" then
@@ -220,8 +276,14 @@ elseif mode=="fashion" then
     CardService.QualityUpCardReq(id)
     flush()
     assert(CardData.FashionIsContain(12001012))
-    CardService.ChangeCardFashionReq(id,12001012)
-    flush()
+    for _, face in ipairs({12001012,12001011,12001012}) do
+      CardService.ChangeCardFashionReq(id,face)
+      flush()
+      assert(card().fashionId==face)
+      visible()
+    end
+    reject("ChangeCardFashionReq",{cardId=id,fashionId=12001041})
+    visible()
     ActorService.SetCardFashionShowReq({12001012})
     flush()
     reject("SetCardFashionShowReq",{showFashionIds={12001012,12001012}})
@@ -240,5 +302,6 @@ elseif mode=="reject" then
   end
   assert(card().level==1 and card().grade==0 and count(21000003)==5000 and count(21010001)==5000)
 end
+if mode=="tap" or mode=="fashion" or mode=="breach" then visible() end
 assert(card().cardUid==1 and CardMgr.cardInfoData.cardUid==1)
 clean()

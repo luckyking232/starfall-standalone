@@ -11,7 +11,7 @@ from tools.toolchain import lua_command
 
 
 @pytest.mark.parametrize("mode", [
-    "tap", "locked", "hold", "watch", "legacy", "playlist", "breach", "fashion", "reject",
+    "tap", "locked", "hold", "watch", "legacy", "playlist", "breach", "fashion", "outfit", "reject",
 ])
 def test_growth_across_original_services(tmp_path, mode):
     directory = tmp_path / "StarfallStandalone"
@@ -19,6 +19,10 @@ def test_growth_across_original_services(tmp_path, mode):
     seed = ROOT / "config/local-seed.json"
     (tmp_path / "o").write_bytes(compose(ROOT / "runtime", seed))
     profile = json.loads(seed.read_text(encoding="utf-8"))
+    if mode == "outfit":
+        profile["actor"]["level"] = 15
+        profile["cards"].append(dict(cardUid=5, cardId=10000223, level=1, grade=0, quality=0,
+                                     exp=0, ownFashionIds={"12002233": 1797195500}))
     if mode in ("hold", "locked"):
         cleared = 6 if mode == "hold" else 5
         profile["scenes"][0].update(currentStage=50110101+cleared, totalPassed=cleared)

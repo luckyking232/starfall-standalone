@@ -1,5 +1,11 @@
 # 星落单 APK 施工状态
 
+## 2026-12-15 · 成员列表和详情刷新
+
+- [Issue #60](https://github.com/luckyking232/starfall-standalone/issues/60) 与 [PR #56](https://github.com/luckyking232/starfall-standalone/pull/56) 的后续复测只改成员同步。返回列表会重绘原有成员对象，详情轮播也持有这些对象。[复测说明](docs/member-systems.md#换装升级后返回列表)记录了顶部提醒数对复现的影响。
+- 断网 MuMu 同一份独立档保留两个可觉醒提示。旧版把罗蕾娜换回初始衣装，已保存新衣装编号，但列表和重新打开的详情仍显示「长夜序曲」。更新后双向换装和升至 2 级都立即显示。其余 33 个槽位的 66 份原文件哈希未变。
+- Windows 通过 568 项和 55 个子测试，两个符号链接测试在 WSL 通过。组合脚本 358742 字节，偏移 128。16 KiB 对齐与 v1、v2、v3 验签通过。开发包及设备 SHA-256 均为 `db6b3739b6144405b743c2578c21964fa322e96a05cf97092a18c03b9a69824f`。
+
 ## 2026-12-15 · 设备反馈、进度档与邮件
 
 [Issue #60](https://github.com/luckyking232/starfall-standalone/issues/60) 与 [PR #56](https://github.com/luckyking232/starfall-standalone/pull/56) 的复验使用独立单机档。正式初始化、主线解锁条件和资源版本保持不变。
