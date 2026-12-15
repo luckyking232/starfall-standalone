@@ -1,65 +1,57 @@
-# 228 主线推进：主线配置表字段事实与对接
+# D415 主线推进配置与字段对照
 
-- 供数方：协议/数据组（Lenfoled）
-- 对口：上游任务表 228（主线推进）——配置数据 + 字段语义文档，reference-only
-- 数据来源：固定版 Lua 5.4 变体字节码（BaseStage/BaseChapter/BaseMonsterGroup/BaseMap），由第六位合作者的 `tools/lua54vm.py` 执行导出（878 张表管线），我方按 228 需求取四表
-- 附件：`tools/BaseStage.json`（4515 关）、`tools/BaseChapter.json`（589 章）、`tools/BaseMonsterGroup.json`（2721 组）、`tools/BaseMap.json`
+Lenfoled 为 [#61](https://github.com/luckyking232/starfall-standalone/issues/61) 提供四表和字段说明，供[主线 T09](development-tasks.md) 与战斗 T08 对接。固定版本为 `A162.D415.O170.V6`，资源号 `134405862109014364`。这些快照只用于查表和测试，未接入 APK、关卡解锁、扣发或存档。
 
-## 一、数据核对（与私服实测口径一致）
+## 复核和重新导出
 
-| 核对项 | 数值 | 说明 |
-| --- | --- | --- |
-| BaseStage 总关数 | 4515 | 含剧情关/宝箱关（无怪物组） |
-| 有怪物组的战斗关 | **3987** | 与私服 README「3987 关可动态生成」一致 |
-| 可扫荡关（sweep_type≠0） | 683 | 扫荡收益与结算同一套 |
-| BaseChapter 章数 | 589 | 含主线/活动/肉鸽等章节类型 |
-| BaseMonsterGroup 组数 | 2721 | 1901 的 actorRight.monsterGroupId 来源 |
-| next 链完整性 | 0 缺失 | 全部 next 指向存在的关 |
-| 教程首关 50110101 | monster_group_list=null、type=3、cost=1:21000004:5 | 剧情引导关，无战斗；50110102 起有怪物组 50210101 |
+按[构建手册](build.md)准备 Python 依赖、Lua 5.4 和仓库锁定的 `resources/game`。也可用 `STARFALL_RESOURCE_ROOT` 指向同版资源目录。在仓库根目录运行下列命令。
 
-## 二、BaseStage 字段语义（game.actor_stage）
+```sh
+python -m tools.extract_mainline_config --check
+python -m pytest -q tests/test_mainline_config.py
+```
 
-| 字段 | 类型 | 语义 | 消费方 |
-| --- | --- | --- | --- |
-| id | int | 关卡 id（5011xxxx 主线段） | 全部 |
-| name / name_detail / name_english / des | text-ref | `{"__fn__": ["T", <BaseWord_cn 文本id>, ...]}` —— **文本引用模式**，按 BaseWord_cn 查文案；`T` 为取文本函数 | 客户端渲染 |
-| next | map | `{"1": <下一关id>}` —— 关卡推进链（结算后推进） | 1503 结算/章节推进 |
-| chapter_id | int | 所属章节（50000101 起） | 1502 章节关卡 |
-| chapter_type / type | int | 章节/关卡类型（1=主线） | 类型分发 |
-| sweep_type | int | 0=不可扫荡，非 0=可扫荡（683 关） | 1509 扫荡 |
-| cost | map | `{"1": "1:21000004:5"}` —— **体力消耗格式 `类型:道具id:数量`**（类型 1=体力） | 开战扣体力/扫荡收益 |
-| monster_group_list | map | `{"1": 50210101}` —— **怪物组 id（1901 的 actorRight.monsterGroupId 直接来源）**；剧情/宝箱关为 null | 1901 战斗准备 |
-| win_condition | string | 胜利条件（"1"） | 客户端判定 |
-| first_reward | map | 首通奖励 `{"1": "1:21000001:200", ...}`（格式同 cost） | 1503 首通 |
-| reward_show | map | 奖励展示（扫荡/关底） | UI |
-| story_id | int | 关联剧情（10101） | 剧情触发 |
-| type_show / settlement_no_show / no_battle_check | int/bool | UI 显示与结算控制 | 客户端 |
+[导出器](../tools/extract_mainline_config.py) 校验两份固定 bundle 的 SHA-256，在临时目录使用原版 `TableData.GetTable` 和 `GetConfig` 枚举、读取每行，再执行文本访问函数。第一条命令重提并逐字节比较四个文件，差异会使命令失败。需要重新生成时运行 `python -m tools.extract_mainline_config --write`。第二条命令只需已提交的快照，核对数量、关联、缺省值和文本参数。
 
-## 三、BaseChapter 字段语义（game.actor_chapter）
+顶层键为十进制 ID 字符串，每行保留数值字段 `id`。Lua 列表保留从 1 开始的字符串键，例如 `{"1":50110101,"2":50110102}`。读取时按数字顺序取值，不能依赖 JSON 对象的遍历顺序。Lua 缺省字段在 JSON 中省略，显式的 0 保留。
 
-| 字段 | 语义 |
+## 全表与主线范围
+
+| 固定配置 | 行数 | 核对结果 |
+| --- | ---: | --- |
+| [BaseStage](../tools/BaseStage.json) | 4,515 | 3,987 条战斗配置、528 条剧情配置，覆盖多种玩法 |
+| [BaseChapter](../tools/BaseChapter.json) | 589 | `stages` 共列出 4,422 个不同关卡，均能反查对应章节和类型 |
+| [BaseMonsterGroup](../tools/BaseMonsterGroup.json) | 2,721 | 2,707 组有 `monster_list` 和 `monster_site`，另 14 组使用建筑列表和位置 |
+| [BaseMap](../tools/BaseMap.json) | 183 | `role_site` 和 `role_site_type` 按相同索引配对，备战需要校验阵位 |
+
+**主线按 `BaseStage.chapter_type = 1` 筛选**，共有 297 条，其中 165 条战斗、132 条剧情。按 `BaseChapter.type = 1` 的 25 个章节读取 `stages`，实际列出 287 条，其中 160 条战斗、127 条剧情。
+
+差额来自 `50112601` 至 `50112610`。它们的 `chapter_id` 均为 `50000126`，固定章节表中缺少该行，`50000125.next` 为 0。保留这十条配置，无法据此认定第 26 章可进入。另有 83 条非主线关卡未设 `chapter_id`。
+
+## 关卡和章节字段
+
+| 字段 | 取值与使用边界 |
 | --- | --- |
-| id | 章节 id（50000101 起） |
-| stages | `{"1": 50110101, ...}` —— **章节内关卡有序列表**（1502 按此下发） |
-| pre / next | 章节链（0=首章） |
-| open_condition | 解锁条件（"70020100:1"） |
-| chapter_reward / chapter_reward_stage | 章节奖励与发放关卡 |
+| `BaseStage.type` | 1 为战斗，均有单项 `monster_group_list` 和 `map_id`，两项可查到对应配置。3 为剧情，均有 `story_id`，省略怪物组和地图。 |
+| `pre`、`next` | 关卡的 `pre` 是可选整数。`next` 有 3,704 行单目标、4 行三目标、807 行缺省。共 3,716 个目标均可查到，例如 `50130503` 指向 `50130504`、`50130505` 和 `50130506`。不能统一只取第一项。 |
+| `sweep_type` | 全表 683 条为 1，全部在主线以外。主线均为 0。标记本身不说明开放条件、次数或实际收益。 |
+| `cost`、`first_reward` | 可选列表，按“类型、物品 ID、数量”拆分冒号串。`1:21000004:5` 表示 5 点理性，由物品编号识别。剧情关也可配置消耗。扣除时点和失败返还另行验证。 |
+| `reward_show`、`drop_reward` | 前者为展示配置，例如 `1:1:21000001:1` 有四段。后者可含掉落编号。两者均不能直接当作首通奖励发放。 |
+| `win_condition`、`type_show` | 前者为字符串，有 `"1"`、`"2::56"` 等值。后者是可选的两项列表。`settlement_no_show`、`no_battle_check` 是可选数值标记。 |
+| `BaseChapter.stages`、`pre`、`next` | 章节内关卡按列表索引排序。章级前后关系使用整数，0 表示该方向没有指定章节。另保留 `open_condition` 等开放条件。 |
+| `chapter_reward`、`chapter_reward_stage` | 章节奖励与关联关卡，例如 `50000101` 指向 `50110109`。领取记录与关卡首通需要分别处理。 |
 
-## 四、消费链路（上游接入点）
+`name`、`name_detail`、`name_english`、`des` 等文本字段用 `__fn__` 记录原函数 `T` 的词条号和参数。章节 `50000101` 的名称为 `{"__fn__":["T",80200000,1]}`，关卡 `50110101` 的名称参数为字符串 `"01"`。参数还可能嵌套另一层 `T`，见 `50130101.name_subtitle`。快照保留引用，不能保证每个编号都能在 `BaseWord_cn` 查到文案，例如章节 `50010104` 的 `80206004`。
 
-```
-1502 GetChapterStageRsp      -> BaseChapter[chapterId].stages 按通关记录过滤 -> openStageIds
-1901 PrepareBattleReq       -> BaseStage[stageId].monster_group_list[1] -> actorRight.monsterGroupId
-                               （客户端按 BaseMonsterGroup 自建敌方单位——与 #42 文档一致）
-1503 ChallengeStageReq(win)  -> BaseStage[stageId].first_reward 首通（firstPass 判定）
-                               -> next[1] 推进 currentStage
-1509 GetSweepStageReq       -> sweep_type≠0 且已通关 -> cost 体力换收益（与结算同套）
-```
+## 首章示例与协议对照
 
-## 五、数据边界声明
+首章 `50000101` 的第一关 `50110101` 为剧情，`story_id = 10101`，配置消耗 5 点理性。`next["1"]` 指向战斗关 `50110102`，后者使用怪物组 `50210101` 和地图 `10402`。
 
-1. 四表为固定版导出（lua54vm 管线），与私服实测口径一致（3987 战斗关/0 next 缺失）；上游如需增量更新可复用同一管线
-2. `__fn__` 文本引用模式：`["T", 文本id, ...]` 第三参为序号（如 "01"），客户端按 BaseWord_cn 查文案——**离线实现无需解析文本**，直接透传引用即可
-3. cost/first_reward 的 `类型:道具id:数量` 格式与抽卡 drop_pool 的 `道具id:权重` 不同，勿混用
-4. BaseMap（271KB）为地图配置，228 主线战斗不直接消费，附带供扩展
-5. 剧情关（monster_group_list=null）不进入战斗链路，next 链照常推进
+以下名称和字段取自 D415 的 `Proto.Schema`。协议声明只说明消息结构，无法单独确定进度算法或掉落规则。
+
+| 请求 → 应答 | 字段与接入点 |
+| --- | --- |
+| 1502 → 101502 | `GetChapterStageReq.chapterIds` 对应 `GetChapterStageRsp.sceneChapters`。每项 `SceneChapter` 有 `chapterId`、`stages` 和 `stageOpenProgress`。 |
+| 1901 → 101901 | [战斗宿主示例](battle-apk-integration.md) 按 `PrepareBattleReq.stageId` 查表，填入 `PrepareBattleRsp.initData.mapId` 和 `initData.actorRight.monsterGroupId`。 |
+| 1503 → 101503 | `ChallengeStageReq` 含战斗编号、关卡、胜负和中止标记。`ChallengeStageRsp` 包含 `info`、`currentChapter`、`firstPass`、`FirstItemDrops`、`itemDrops` 等字段。宿主示例未写入首通或发放物品。 |
+| 1509 → 101509 | `SweepStageReq.stageId` 对应 `SweepStageRsp` 的关卡、`rewards`、`activityDrops`、等级和经验等字段。四表无法证明扫荡与普通结算采用相同收益。 |
