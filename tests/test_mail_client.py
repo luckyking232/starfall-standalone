@@ -13,7 +13,7 @@ from tools.toolchain import lua_command
 
 def test_mail_and_exchange_code_original_client(tmp_path):
     modules = ("MailData", "MailService", "MailMgr", "RedDot_Mail", "MailWindow", "CodeWindow",
-               "PlayerWindow", "GlobalConst", "Util")
+               "PlayerWindow", "GlobalConst", "Util", "UIUtil", "GetItemTipsWindow")
     if any(not (REFERENCE_ROOT / f"{name}.lua").is_file() for name in modules):
         pytest.skip("Run python -m tools.prepare_resources to prepare the locked D415 consumers")
     directory = tmp_path / "StarfallStandalone"

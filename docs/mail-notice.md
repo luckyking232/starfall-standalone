@@ -4,7 +4,7 @@ T19 对应 [Issue #45](https://github.com/luckyking232/starfall-standalone/issue
 
 ## 玩家入口
 
-- **邮件**　点主页右上方的信封。打开一封信会标为已读，有附件时可以单领或点「领取全部邮件」。主页红点表示仍有可领取的附件。无附件的普通信可以直接删除。单机版保留未领取的附件，即使点了删除确认也要先领取。标记为不可删除的信没有删除按钮。
+- **邮件**　点主页右上方的信封。邮箱为空时，原版只提示「暂无邮件」，不会打开空窗口。打开一封信会标为已读，有附件时可以单领或点「领取全部邮件」。主页红点表示仍有可领取的附件。无附件的普通信可以直接删除。单机版保留未领取的附件，即使点了删除确认也要先领取。标记为不可删除的信没有删除按钮。
 - **公告**　登录页右下角菜单的「游戏公告」显示本机说明。主页点公告图标可查看「星落单机版」和「存档与邮件」。沿用原版的公告已读偏好，同一 UIN 的存档共用该偏好。它不影响邮件、物品或兑换次数。
 - **兑换码**　点主页左上角个人资料，再点左下角票券图标。以下三个码只供单机版使用，忽略大小写，每份存档每码可用一次。有效兑换直接进入钱包，失败不会消耗次数。
 
@@ -16,7 +16,16 @@ T19 对应 [Issue #45](https://github.com/luckyking232/starfall-standalone/issue
 
 ## 发信与保存
 
-在已有的写事务内使用 [Mail.send](../runtime/StandaloneMail.lua)，传入事务草稿、信件、统一时钟的当前秒数以及组合运行时提供的 JSON 编解码器。附件只支持普通物品，格式为 `1:物品编号:数量`，多项用 `|` 分隔。发送方负责在同一事务记录自己的发奖资格，失败须把错误返回给事务。示例不会在新建存档时自动执行。
+在已有的写事务内使用 [Mail.send](../runtime/StandaloneMail.lua)，传入事务草稿、信件、统一时钟的当前秒数以及组合运行时提供的 JSON 编解码器。附件格式为 `类型:编号:数量`，多项用 `|` 分隔。发送方负责在同一事务记录自己的发奖资格，失败须把错误返回给事务。示例不会在新建存档时自动执行。
+
+| 类型 | 示例 | 领取规则 |
+| --- | --- | --- |
+| 1 普通物品 | `1:21000003:120` | 按实际库存入账。可查[D415 邮件普通物品清单](mail-catalog.md)。经验和凭证类物品入库不会自动提升账号等级或解锁凭证。 |
+| 2 成员 | `2:10000131:1` | 单条限 1 名。新成员加入当前档，已拥有的成员按配置转为碎片等物品。 |
+| 3 徽章 | `3:21080011:2` | 每枚使用独立编号和属性。超出背包容量时保留未领取状态。 |
+| 4 衣装 | `4:12001313:1` | 单条限 1 件。可先收衣装再获得对应成员。发送时拒绝默认衣装、已经拥有或仍在有效邮件中待领的同款衣装。发信后从其他途径获得时，领取会跳过该件，其他奖励照常发放。 |
+
+成员和衣装须在 D415 有可用的展示与成长配置。缺少模型的衣装、隐藏成员和类型编号错配会被拒绝。原版邮件对 CG 和怪物图鉴没有完整的预览与领取展示，部分音乐缺少图标，礼包类型 8 也没有对应的直接发放路径，因此不收 5 至 8 类附件。普通物品表中有具体编号的礼包仍按类型 1 入库。请留空 `extra`，原版会把三段式附加字段作为预览数量覆盖值，发信接口已拒绝该格式。
 
 ```lua
 local uid, reason = shared.mail.send(draft, {
@@ -32,18 +41,41 @@ if not uid then return nil, reason end
 - 可选的 `profile.mail` 含 `schema=1`、`mailSeq`、`nextUid`、`mails` 和 `usedCodes`。首次发信或有效兑换初始化邮箱。删除后不会复用 UID。通过统一收发提交的发信事务会刷新当前档的邮件缓存。
 - `expireStamp=0` 表示永久。正数为绝对到期秒，和统一时钟已结算的最大时间比较。达到该秒就从可见列表移除并拒绝读取、领取和删除。原始记录留在存档中，设备回拨不能恢复已经结算的过期权益。到期时更新原窗口列表并退出已失效的详情。
 - `GetAllMailsReq` 返回当前未过期的完整列表。原版 `MailService` 会替换缓存。`MarkMailReadReq` 标记一封已读，`DeleteMailReq` 逐封校验，`FetchMailAttachmentReq` 仅接受整数 UID，0 为全领。领取同时写入 `read` 和 `fetched`。
-- 附件和 `UseExchangeCodeReq` 统一调用 [Wallet.apply 和 Wallet.rewardTuples](../runtime/StandaloneWallet.lua)。按同一库存栈合并永久物品，转换为原协议的 `DropTuple`，超出协议数量上限时整单回滚。全领只提交一次，先推送钱包变更，再显示奖励。兑换成功后重绘个人资料页的物资栏。
+- 普通物品和 `UseExchangeCodeReq` 沿用 [Wallet.apply 和 Wallet.rewardTuples](../runtime/StandaloneWallet.lua)。含成员、徽章或衣装的混合附件调用[公共发货模块](../runtime/StandaloneRewards.lua)。按同一库存栈合并永久物品，转换为原协议的 `DropTuple`，超出协议数量上限时整单回滚。全领只提交一次，先推送库存和成员等变更，再显示奖励。兑换成功后重绘个人资料页的物资栏。
 - 登录公告和主页公告是两个入口。[本地适配](../runtime/StandaloneNotices.lua)分别调用原版登录窗口消息和 `NoticeService.GetAllMailsRsp`，正文使用原版字符串编码。没有新增公告协议，也不调用 HTTP。主页静默请求在下一帧交付，确保原功能队列可以结束。
+
+## 向独立测试档发信
+
+[发信工具](../tools/send_slot_mail.py)使用项目的 `PackedStore` 与 `Mail.send`。输入是已退出游戏的测试档副本，输出到新文件。整个过程只处理本机文件，不向任何在线账号投递。投入使用前核对原档版本和会话号，保留主备副本，避免在游戏运行期间替换正在使用的存档。
+
+将以下示例保存为 UTF-8 的 `letters.json`。省略附件就会收到普通通知。
+
+```json
+[
+  {"title":"探索补给","content":"请在本档领取。","attachment":"1:21000001:300|1:21000003:10000"},
+  {"title":"成员与徽章","content":"重复成员会转换。","attachment":"2:10000131:1|3:21080041:2"}
+]
+```
+
+```sh
+python -m tools.send_slot_mail --input .local/qa/profile.json --letters letters.json --key qa-supplies-01 --output .local/qa-post/profile.json
+```
+
+工具预检本批新信能否一起领取，再一次提交信件，余额和已领状态保持不变。一个批次任何一封无效都会拒绝整批。同一键和内容再次投递到已有此回执的档案时不会增加邮件。修改内容后复用原键会被拒绝。不同批次使用不同键。
 
 ## 复测
 
 按[构建手册](build.md)运行 `python -m tools.prepare_resources`，在仓库根目录执行以下命令。
 
 ```sh
-python -m pytest -q -rs tests/test_packed_runtime.py tests/test_mail_client.py tests/test_notices.py
+python -m pytest -q -rs tests/test_packed_runtime.py tests/test_mail_client.py tests/test_mail_catalog.py tests/test_mail_assets.py tests/test_send_slot_mail.py tests/test_notices.py
 ```
 
 [独立回归](../tests/lua/mail_test.lua)覆盖旧档、无效 UID、附件解析、过期边界和合并数量溢出。[原版窗口回归](../tests/lua/mail_client_test.lua)使用 D415 消息定义、原服务、钱包、邮件与兑换窗口，替代界面控件、动画和文件系统故障。模拟全领写入中断时，领取标志和余额都不变。重试、连续点击和请求重送均不重复发奖。覆盖选中邮件过期、最后一封到期、时钟回拨、换档和进程重开。[公告测试](../tests/lua/notices_test.lua)覆盖登录、主页、红点、关闭与静默队列，出现 HTTP 调用即失败。缺少原版参考文件的环境会跳过相应客户端用例。
+
+混合附件回归使用原版 `MailWindow.InitAttachment`、`UIUtil.ShowItemFrame`、`MailService.FetchMailAttachmentRsp` 和 `GetItemTipsWindow.InitList`。同一封信含辉夜、两枚徽章、一件衣装和升级材料。测试核对四种预览的点击参数、领取后的缓存、徽章编号、成员与衣装展示窗口的入参，以及再次启动后的记录。另测重复成员转化、已拥有衣装单独领取与混合领取、空邮箱只提示「暂无邮件」。
+
+宿主测试遍历固定 D415 表，为每个编号建立独立草稿，分别执行发信、领取、JSON 回读并核对预览图标参数和领奖窗口入口。727 种普通物品、107 名成员、144 种徽章和 201 件非默认衣装可入档。普通物品中的 `21000006`、`21000009`、`21000013`、`21000016`、`21120101–21120104` 和 `21140001–21140008` 没有可用的预览图标。这份统计不代表每份存档都能再次领取已有衣装，也不覆盖每件资源在设备上的实际渲染。
 
 ## 2026-12-15 断网设备验收
 
