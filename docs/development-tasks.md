@@ -71,7 +71,7 @@
 
 ### T03 钱包、背包、统一获得与消耗
 
-依赖：T01、T02。[#27](https://github.com/luckyking232/starfall-standalone/issues/27) 首批已接入[物品实例、扣发和增量同步](wallet-energy.md)。复杂资产及各玩法仍按下列范围联验。
+依赖：T01、T02。[#27](https://github.com/luckyking232/starfall-standalone/issues/27) 首批已接入[物品实例、扣发和增量同步](wallet-energy.md)。[#74](https://github.com/luckyking232/starfall-standalone/issues/74) 接入[邀请函、信物、自选物资与职业礼包](packages.md)。复杂资产及各玩法仍按下列范围联验。
 
 - [ ] 货币、堆叠物、碎片、礼包、自选／随机物、带 UID 资产分别按原类型处理；新角色／重复转化、徽章、刻印、衣装由对应领域接收。
 - [ ] 提供所有来源共用的校验与扣发；售卖、使用、碎片合成／兑换、来源跳转、容量／过期规则分别核实。

@@ -352,10 +352,6 @@ function Badges.useItem(draft, request, shared, allocate, now, json)
   if not positive(request.itemUid) or not positive(request.count) then return nil, "INVALID_ITEM" end
   local row = shared.items.find(draft.items, request.itemUid)
   if not row then return nil, "ITEM_NOT_EXIST" end
-  -- The two original opal windows share the bag's UseItemReq with boxes.
-  if row.itemId == 21000002 then
-    return shared.wallet.exchangeCrystal(draft, request, shared, allocate, now, json)
-  end
   local base = config(row.itemId, "BaseItem")
   local types = ProtoEnum.ITEM_TYPE
   if not base or (base.type ~= types.CHOSEN_PACKAGE and base.type ~= types.REGULAR_PACKAGE)
@@ -590,9 +586,6 @@ end
 
 function Badges.bind(replies, profile, write, json, shared)
   local rules = shared.badgeRules or Badges.localRules
-  write("UseItemReq", function(draft, request, session, allocate, now)
-    return Badges.useItem(draft, request, shared, allocate, now, json)
-  end)
   replies.GetAllBadgesReq = function()
     return {badges=Badges.list(profile), syncKey=shared.badgeSyncKey or 1}
   end

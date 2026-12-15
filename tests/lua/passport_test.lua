@@ -69,7 +69,8 @@ local function change(apply, failure)
 end
 local function send(name, request, failure, retry)
   local replies = {}
-  Bootstrap.bind(replies, snapshot, json, {Passport, Purchase, shared.wallet, shared.badges}, shared)
+  Bootstrap.bind(replies, snapshot, json, {Passport, Purchase, shared.wallet, shared.badges,
+    (require("StandalonePackages"))}, shared)
   sequence = sequence + 1
   local revision = snapshot.revision
   local result, reason, after, saved = assert(replies[name], name)(request or {},

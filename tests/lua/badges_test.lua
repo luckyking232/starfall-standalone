@@ -191,7 +191,7 @@ function session:transact(key, params, apply)
 end
 local function bind()
   local replies = {}
-  Bootstrap.bind(replies, snap, Json, {Badges}, shared)
+  Bootstrap.bind(replies, snap, Json, {Badges, (require("StandalonePackages"))}, shared)
   return replies
 end
 ActorData.SaveBadgeData(roundtrip("GetAllBadgesRsp", bind().GetAllBadgesReq()))
@@ -296,7 +296,10 @@ elseif case == "boxes" then
   end
   open(201,1,4,"INVALID_ITEM")
   open(201,1,"01","INVALID_ITEM")
-  open(203,1,1,"INVALID_ITEM")
+  -- 203 is an invitation. Keep the badge-only handler strict and exercise
+  -- a bad selection through the production router.
+  assert(not Badges.useItem(snap.profile,{itemUid=203,count=1,params="1"},shared,nil,12345,Json))
+  open(203,1,8,"INVALID_ITEM")
   open(204,1,nil,"ITEM_NOT_EXIST")
   open(202,1,1,"INVALID_ITEM")
   open(202,4,nil,"ITEM_NOT_ENOUGH")

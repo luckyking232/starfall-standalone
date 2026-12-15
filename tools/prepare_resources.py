@@ -21,6 +21,7 @@ EnterClampUtil ErrorCode GlobalConst Handler LoginData LoginMgr LoginService Log
 MusicPlaybackData MusicPlaybackService Net TeamData TeamService FormationData FormationService BattleService
 PlotPlayData PlotPlayService Proto Protoc SealService SignData SignService StoryMgr StoryService TableData
 BadgeService BadgeData BagService GuildData GuildService GuildWarData GuildWarService
+BagData BagWindow ItemTipsWindow
 BattleData BattleScene
 SealData SealMgr SealWindow RedDot_Seal SealSynthesisWindow SealSynthesisItemTipsWindow GetItemTips
 RedDot_Story MusicPlaybackMgr SoundUtil

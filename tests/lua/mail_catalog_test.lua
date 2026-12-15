@@ -156,12 +156,13 @@ assert(replies.GetEnergyRecoverInfoReq().info.curEnergy==81)
 -- Exercise the actual post-claim handlers on a detached copy. An ordinary
 -- package is one item until the relevant gameplay action consumes it.
 local usable=json.decode(json.encode(p))
-local Badges=require("StandaloneBadges")
+local Packages=require("StandalonePackages")
+shared.badges=require("StandaloneBadges")
 local counter=2000
 local function allocate() counter=counter+1; return counter end
 local function use(id, choice)
   local row=assert(Items.stack(usable.items,id))
-  return assert(Badges.useItem(usable,{itemUid=row.itemUid,count=1,params=choice},
+  return assert(Packages.useItem(usable,{itemUid=row.itemUid,count=1,params=choice},
     shared,allocate,now,json))
 end
 assert(#use(21090007,"1").items==1 and #usable.badges==1)

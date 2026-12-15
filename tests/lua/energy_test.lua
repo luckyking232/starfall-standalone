@@ -238,10 +238,10 @@ local debit = {items={{tupleType=1,itemId=21000001,count=30}}}
 requestAtReset("ConsumeItemReq",debit,row(2,21000001,30))
 
 -- Use the same item handler as the two exchange windows and the badge boxes.
-local Badges = require("StandaloneBadges")
+local Packages = require("StandalonePackages")
 local function convert(profile, uid, n, params, expected)
   local before = json.encode(profile)
-  local result, reason = Badges.useItem(profile,{itemUid=uid,count=n,params=params,itemId=21000001,
+  local result, reason = Packages.useItem(profile,{itemUid=uid,count=n,params=params,itemId=21000001,
     reward=9999},shared,function() return 44 end,NOW,json)
   if expected then
     assert(not result and reason==expected, tostring(reason))

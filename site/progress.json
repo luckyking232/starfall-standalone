@@ -9,6 +9,20 @@
   },
   "evidence": [
     {
+      "id": "packages-host", "kind": "host", "result": "verified",
+      "title": "自选礼包与邀请函", "date": "2026-12-16",
+      "summary": "逐一验证 21 种礼包的 287 个选择，另有 27 种缺少掉落表的箱子不扣除。",
+      "details": ["打包运行原背包服务，检查邀请转化、信物溢出、职业分组、逐层开箱、重送和重启。"],
+      "links": [{"label": "背包使用规则", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/packages.md"}]
+    },
+    {
+      "id": "packages-device", "kind": "device", "result": "verified",
+      "title": "MuMu · 背包自选礼包", "date": "2026-12-16",
+      "summary": "断网测试档使用两封邀请函、信物凭证、徽章自选礼盒、两盒刻印及突破补给包。",
+      "details": ["炎狼首次入队，再次邀请获得 1 个信物和 12 璀璨星辉。强停后重进核对成员、金币和背包。"],
+      "links": [{"label": "断网验收", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/packages.md"}]
+    },
+    {
       "id": "player-host", "kind": "host", "result": "verified",
       "title": "个人资料与改名扣费", "date": "2026-12-16",
       "summary": "原服务核对昵称、头像、头像框、生日、成员展示及物资展示标记。",
@@ -1042,11 +1056,20 @@
       "device": {"outcome":"verified","summary":"实测改名、取消、生日、展示成员、成员头像。","records":["player-device"]}
     },
     {
+      "id": "GAME-13", "area": "profile", "implementation": "available",
+      "title": "背包自选礼包与邀请函",
+      "summary": "使用邀请函招募成员，按需选择信物、物资或整组职业材料。内层箱子需单独打开。",
+      "keywords": ["T03", "背包", "自选礼包", "邀请函", "信物", "职业礼包", "刻印"],
+      "boundary": "超出觉醒缺口的自选信物按单机规则转化。缺少掉落表的随机箱和定量掉落箱暂不消耗。",
+      "host": {"outcome":"verified","summary":"核对 287 个选择、重送、拒绝与重启。","records":["packages-host"]},
+      "device": {"outcome":"verified","summary":"实测邀请、转化、嵌套开箱、批量使用及冷启。","records":["packages-device"]}
+    },
+    {
       "id": "GAME-04",
       "area": "other",
       "implementation": "planned",
-      "title": "背包、任务与活动",
-      "summary": "待补齐背包消费、通用任务、活动专属商店和活动等业务。",
+      "title": "其他背包功能、任务与活动",
+      "summary": "待补齐随机礼包、物品出售、通用任务、活动专属商店和活动等业务。",
       "keywords": [
         "背包",
         "任务",

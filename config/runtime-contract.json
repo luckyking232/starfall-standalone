@@ -28,7 +28,7 @@
     "runtimeAsset": "assets/standalone.lua",
     "runtimeAssetOffset": 128,
     "alignment": "Android ZIP alignment extra 0xd935 with 128-byte alignment, verified after zipalign and APK signing.",
-    "runtimeComposition": ["StandaloneJson", "PackedStore", "StandaloneItems", "StandaloneWallet", "StandaloneEnergy", "StandaloneClock", "StandaloneBootstrap", "StandaloneSlots", "StandaloneSaveMenu", "StandaloneSaveView", "StandaloneMembers", "StandaloneTeams", "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild", "StandaloneGuildBattle", "StandaloneSeals", "StandaloneSealSynthesis", "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop", "StandalonePassport", "StandalonePurchase", "StandaloneMarketView", "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign", "StandalonePlayer", "config/local-seed.json"],
+    "runtimeComposition": ["StandaloneJson", "PackedStore", "StandaloneItems", "StandaloneWallet", "StandaloneEnergy", "StandaloneClock", "StandaloneBootstrap", "StandaloneSlots", "StandaloneSaveMenu", "StandaloneSaveView", "StandaloneMembers", "StandaloneTeams", "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild", "StandaloneGuildBattle", "StandaloneSeals", "StandaloneSealSynthesis", "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop", "StandalonePassport", "StandalonePurchase", "StandaloneMarketView", "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign", "StandalonePlayer", "StandalonePackages", "config/local-seed.json"],
     "sourceApkPath": "Unity Application.dataPath",
     "loader": "Read only 128 plus the exact runtime size from the APK, discard the prefix and execute the Lua chunk."
   },
@@ -62,6 +62,7 @@
   "navigationStart": "Direct home entry uses the maximum original level requirement of JUMP_HOME, JUMP_DETAIL and JUMP_BACK. Existing lower-level local profiles are upgraded through compare-and-save while preserving identity, creation time, experience, cards, items and stage progress. This does not grant tutorial rewards or mark stages complete.",
   "wallet": {
     "clock": "Read the shared clock once at request delivery. Pass context.now to reads and the fifth callback argument now to wallet writes. On migration, the recorded purchase day is a lower bound for the calendar.",
+    "packages": "UseItemReq selects by live item UID. Derive drops from BaseItem, use one-based original indices and one invitation at a time. Unknown drop groups cannot consume items.",
     "batch": "Wallet.apply runs within the active slot transaction. Reserve existing costs, validate grants and limits, then publish the whole item batch with the business result. Never accept client-supplied rewards.",
     "rewards": "Wallet.rewardTuples groups this transaction by permanent inventory UID in first-seen order. Timed grants and independent asset instances stay distinct. Validate the int32 sum before commit.",
     "seed": "New slots only. BaseFixed[70010001] supplies 20 item stacks and four members. Existing slots never receive these grants again.",

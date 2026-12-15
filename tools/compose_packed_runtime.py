@@ -52,7 +52,7 @@ def compose(runtime: Path, seed: Path) -> bytes:
                 "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop",
                 "StandalonePassport", "StandalonePurchase", "StandaloneMarketView",
                 "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign",
-                "StandalonePlayer")}
+                "StandalonePlayer", "StandalonePackages")}
     def module(name: str) -> str:
         return "(function()\n" + sources[name] + "\nend)()"
     source = '''local root = CS.UnityEngine.Application.persistentDataPath
@@ -82,6 +82,7 @@ local ok, failure = xpcall(function()
     source += "  local Supply = " + module("StandaloneDailySupply") + "\n"
     source += "  local InitialSign = " + module("StandaloneInitialSign") + "\n"
     source += "  local Player = " + module("StandalonePlayer") + "\n"
+    source += "  local Packages = " + module("StandalonePackages") + "\n"
     source += "  local Clock = " + module("StandaloneClock") + "\n"
     source += "  local Bootstrap = " + module("StandaloneBootstrap") + "\n"
     source += "  local Slots = " + module("StandaloneSlots") + "\n"
@@ -134,7 +135,7 @@ local ok, failure = xpcall(function()
   shared.card = function(profile, id) return Growth.card(profile, id, shared) end
   Bootstrap.install(factory(1), trace, Menu.new(slots, View, trace), json,
     {Members, Teams, Wallet, Energy, Growth, Badges, Story, Guild, GuildBattle, Seals, Mail,
-      Rewards, Shop, Passport, Purchase, Gacha, Supply, InitialSign, Player}, shared)
+      Rewards, Shop, Passport, Purchase, Gacha, Supply, InitialSign, Player, Packages}, shared)
 end, debug.traceback)
 if not ok then
   trace("entry-error " .. tostring(failure))

@@ -536,6 +536,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     INVALID_TEAM = "请检查编队名称和成员",
     INVALID_FORMATION = "请检查当前关卡的站位、队长和总攻顺序",
     INVALID_ITEM = "物品不可用",
+    PACKAGE_DROP_UNKNOWN = "该礼包的随机掉落暂未开放",
     INVALID_SEAL = "请检查刻印的职介、槽位和数量",
     SEAL_LOCKED = "刻印需账号30级",
     MAIN_SEAL_LOCKED = "主刻印需账号40级",
