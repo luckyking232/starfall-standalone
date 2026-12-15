@@ -36,7 +36,7 @@ end
 `battle_replies.lua` 的约定与他们的 localSend 完全一致：
 - 键 = 请求消息名（`"PrepareBattleReq"` / `"ChallengeStageReq"`）
 - 值 = `function(request)` 返回**响应体 table**（调用方 pb.encode 封装，head 由他们的框架填）
-- 1503 的应答器返回 `true`（校验通过），结算由 101503 应答器在战斗成功后构造
+- 1503 的应答器**直接返回 101503 响应表**（分发器只调用一次并编码返回值）；结算结果由请求显式携带 `win` 字段，失败/退出不默认胜利、不附带示例奖励
 
 ## 三、三个应答器的字段算法（07 设计对齐）
 
@@ -47,9 +47,9 @@ initData = {
   seqId       = state.battle.seqId + 1（持久化单调递增）
   sceneType   = request.sceneType
   stageId     = request.stageId
-  randomSeeds = 50 个 int32（state.rng 生成，记 lastSeeds 可复现；实机样本 96B packed=50，07 文档「4 个」以实机为准）
+  randomSeeds = state.rng 生成（实机样本见下；**代码参考实现用 12 个样本值，2.0.5 样本为 50 个——两者分开标注，勿混用**）
   actorLeft   = { uin, burstId, leaderCardId, handBookGrowId,
-                 unitList = cards 按 cardUid2Pos 投影 }
+                 unitList = 只取 request.cardUid2Pos 的上阵成员（uid/cardId/pos/maxHp…） }
   actorRight  = { monsterGroupId = BaseStage.monster_group_list[1] }
   -- initMd5 不写（2.0.5 实机不存在；07 设计允许 "local-<seqId>" 占位）
 }
@@ -94,7 +94,7 @@ initData = {
 
 - 教程首战：`stageId=50110102`、`monsterGroupId=50210101`、`mapId=10402`、`next=[50110103]`、
   first_reward=`1:21000001:200|1:21000005:5|1:21010001:500|1:21000003:1000`（07 实测）
-- 2.0.5 样本：sceneType=11、stageId=50130105、50 种子、8 单位、leader=10000210、burstId=1001
+- 2.0.5 样本：sceneType=11、stageId=50130105、50 种子、8 单位、leader=10000210、burstId=1001（样本值，非实现值）
 - 失败分支：新协作者抓包有 2 次 win=false 的 1503（结算失败不发奖）
 
 ## 六、验收对照（他们的测试体系）
