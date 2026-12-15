@@ -6,7 +6,9 @@
 
 D415 的 `BaseBattlePassport` 中有 28 期常规凭证。对应的 `BaseActivity` 条目均为 `type=10111`，没有固定起止日期，两个相对时间也均为 0。原窗口从应答的 `endStamp` 读取结束时间。
 
-单机版将这 28 期按 ID 从大到小循环复刻，每期 42 天。北京时间 2026 年 12 月 1 日 05:00 至 2027 年 1 月 12 日 05:00 前对应 `70040280`。开发时可在 [StandalonePassport.lua](../runtime/StandalonePassport.lua) 调整 `replayFrom` 和 `periodDays`。副本活动的凭证另有开放条件，未纳入主页复刻。
+单机版将这 28 期按 ID 从大到小循环复刻，每期 42 天。单机复刻的第一轮从北京时间 2026 年 12 月 1 日 05:00 到 2027 年 1 月 12 日 05:00 前，对应 `70040280`「巡夜之约」。[官方活动公告](https://www.taptap.cn/moment/865244793263883734)中这期的实际开放时间为 11 月 1 日 05:00 至 12 月 1 日 04:59。单机复刻日期不能用来推断 12 月有线上新一期凭证。
+
+开发时可在 [StandalonePassport.lua](../runtime/StandalonePassport.lua) 调整 `replayFrom` 和 `periodDays`。副本活动的凭证另有开放条件，未纳入主页复刻。
 
 | 原界面 | 本地购买结果 |
 |---|---|

@@ -426,7 +426,7 @@ local function recommendations(v)
       if product.type == 4 and available(v, product) then
         local pass = config("BaseBattlePassport", product.passport_id)
         local _, finish = v.shared.passport.period(v.p, v.now)
-        add(pass.id, "凭证", "Passport", pass.fashion_pic, "6:"..product.id, finish)
+        add(pass.id, "深渊凭证", "Passport", pass.fashion_pic, "6:"..product.id, finish)
         break
       end
     end

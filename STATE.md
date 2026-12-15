@@ -1,5 +1,11 @@
 # 星落单 APK 施工状态
 
+## 2026-12-16 · 集市推荐页签与凭证核对
+
+- [Issue #60](https://github.com/luckyking232/starfall-standalone/issues/60) 与 [PR #56](https://github.com/luckyking232/starfall-standalone/pull/56) 追加[推荐页核对](docs/market.md#推荐模板与关闭充值前后的差异)。集市左侧改为「深渊凭证」。主页保留「凭证」，推荐图和本地排期不变。11 月「巡夜之约」在单机版于 12 月复刻。
+- 断网 MuMu 实测新标签完整显示，点击图片进入凭证，服饰预览与返回集市正常。换包时 34 个槽位的 68 份文件哈希不变。测试只使用 34 号档，操作后其余 33 个槽位未变。
+- Windows 通过 568 项和 55 个子测试，另两项符号链接测试在 WSL 通过。运行脚本 358748 字节，偏移 128。开发包通过 16 KiB 对齐和 v1、v2、v3 验签，设备与本机 SHA-256 均为 `214002d3b4845cece54f54789ed22e82ca1b23e7e7445e838d166fe6fd0c8fcf`。
+
 ## 2026-12-15 · 成员列表和详情刷新
 
 - [Issue #60](https://github.com/luckyking232/starfall-standalone/issues/60) 与 [PR #56](https://github.com/luckyking232/starfall-standalone/pull/56) 的后续复测只改成员同步。返回列表会重绘原有成员对象，详情轮播也持有这些对象。[复测说明](docs/member-systems.md#换装升级后返回列表)记录了顶部提醒数对复现的影响。

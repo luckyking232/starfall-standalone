@@ -115,6 +115,7 @@ assert(offers.infos[3].jumpTargets[1]=="8:25000401" and offers.infos[3].images[1
 if step=="first" then
   assert(offers.infos[4].jumpTargets[1]=="7:27000100" and offers.infos[4].boughtHide)
 end
+assert(offers.infos[2].cnName=="深渊凭证", "incorrect shop recommendation tab")
 assert(offers.infos[2].images[1]=="PassportPic:PassportBanner_1028")
 assert(offers.infos[2].jumpTargets[1]=="6:25000382" and offers.infos[2].endStamp>now)
 local listing = call("GetPurchaseProductsReq", {productTypes={1,2,3,4,6,7,8,11,12}})

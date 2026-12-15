@@ -49,6 +49,7 @@ local function refresh()
   send("GetPurchaseProductsReq", {productTypes={1,2,3,4,6,7,8,11}})
   send("GetBattlePassInfoReq")
   assert(#ShopData.RecommendInfo==(ShopData.isBought and 3 or 4) and #ShopData.productInfo[11]==74)
+  assert(ShopData.RecommendInfo[2].cnName=="深渊凭证")
   assert(PassportData.infoArr[1].passPortId==70040280)
 end
 refresh()
