@@ -1,156 +1,157 @@
---[[
-  battle_replies.lua — 战斗闭环应答参考实现（reference-only）
+-- Host reference only. One instance owns one immutable account snapshot and
+-- one request sequence namespace. This module is not in the APK runtime.
+local Battle = {}
+local json = require("StandaloneJson")
+local teams = require("StandaloneTeams")
+local growth = require("StandaloneGrowth")
+local shared = {badges=require("StandaloneBadges"), seals=require("StandaloneSeals")}
 
-  按 starfall-standalone 的 Bootstrap 风格编写：被 require 后向调用方
-  提供按「请求消息名」索引的应答构造器，返回响应体 table（由调用方
-  pb.encode("Msg", {head=..., body=...}) 封装）。
-
-  覆盖三件套：
-    PrepareBattleReq  -> 101901 PrepareBattleRsp { initData }
-    ChallengeStageReq -> 1503  校验 seqId/stageId 后直接返回 101503 响应表
-    （结算结果由请求携带，不默认胜利、不附带示例奖励）
-
-  依据：docs/reference/battle-protocol.md + battle-sample-parse.md
-  （2.0.5 实机：initMd5 不存在；敌方只靠 monsterGroupId，客户端按
-   BaseMonsterGroup 配置自建单位）
-
-  评审修订（上游 #42，2026-12-15）：
-    1. 我方单位只取 request.cardUid2Pos 的上阵成员，放入
-       initData.actorLeft.unitList（原协议无 actorLeftUnits 字段）；
-       单位用 uid/id/pos/maxHp 等原字段
-    2. ChallengeStageReq 处理函数直接返回响应表（分发器只调用一次并
-       编码返回值）；序号/关卡不匹配明确拒绝；失败/退出不默认胜利
-    3. 种子为实机样本 12 个（设计文档 50 为上限口径，两者分开标注）
-
-  用法（接入他们 Bootstrap 的示例）：
-    local battle = require("battle_replies")
-    local replies = battle.buildReplies(store.profile, store.cards)
-    -- replies["PrepareBattleReq"](request) -> response table
---]]
-local battle_replies = {}
-
-local M = {}
-M.__index = M
-
--- 实机样本种子（2026-12-07 货币试炼 V，12 个；07 设计文档的 50 为
--- 上限口径，非实机值——两者分开标注，勿混用）
-local SAMPLE_SEEDS = {
-    3892, 7787, 921, 6659, 59, 1079, 4340, 8962, 8302, 7644,
-    3340, 4444,
-}
-
---[[
-  构造 BattleInitData（101901 的 body.initData）
-  profile: StandaloneStore 的 profile（actor/cards/settings）
-  cards:   makeCards(profile) 的产物（cardUid/cardId/level/quality/...）
-  request: PrepareBattleReq（stageId/sceneType/seqId/cardUid2Pos）
-  返回: { seqId, sceneType, stageId, randomSeeds, actorLeft, actorRight }
---]]
-function M.buildInitData(profile, cards, request)
-    request = request or {}
-    local stageId = request.stageId or 50110102
-    local sceneType = request.sceneType or 10000
-    local seqId = request.seqId or 520561049892595257
-
-    local cardById = {}
-    for _, card in ipairs(cards or (profile and profile.cards) or {}) do
-        cardById[card.cardUid] = card
-    end
-
-    -- 我方单位：只取本次上阵成员（request.cardUid2Pos：cardUid -> pos）
-    -- 原协议字段：uid/cardId/pos/maxHp（+level/quality/hp）
-    local unitList = {}
-    local firstUid = nil
-    if request.cardUid2Pos then
-        for cardUid, pos in pairs(request.cardUid2Pos) do
-            local card = cardById[cardUid]
-            if card then
-                firstUid = firstUid or cardUid
-                unitList[#unitList + 1] = {
-                    uid = cardUid,
-                    cardId = card.cardId,
-                    pos = pos,
-                    level = card.level or 1,
-                    quality = card.quality or 0,
-                    maxHp = card.hpMax or card.hp or 10000,
-                    hp = card.hp or card.hpMax or 10000,
-                }
-            end
-        end
-    end
-
-    -- 头部：账号 uin 取 profile.actor.uin；队长取本次选择（首个上阵成员）
-    local actor = profile and profile.actor or {}
-    local leaderCardId = nil
-    if firstUid then
-        leaderCardId = (cardById[firstUid] or {}).cardId
-    end
-    local actorLeftHead = {
-        uin = actor.uid,
-        burstId = actor.burstId or 1001,
-        leaderCardId = leaderCardId or actor.leaderCardId,
-        handBookGrowId = actor.handBookGrowId or 24046901,
-    }
-
-    -- 敌方：只给 monsterGroupId，客户端按 BaseMonsterGroup 配置自建
-    -- 单机实现应查 TableData.GetTable("BaseStage")[stageId].monsterGroupId；
-    -- 缺省用首战样本值 50210101，由调用方按关卡覆盖
-    local monsterGroupId = 50210101
-
-    -- 头部 + 我方单位同挂 actorLeft（原协议结构：actorLeft.unitList，
-    -- 无 actorLeftUnits 字段——上游 #42 评审修订）
-    local actorLeft = {}
-    for k, v in pairs(actorLeftHead) do actorLeft[k] = v end
-    actorLeft.unitList = unitList
-
-    return {
-        seqId = seqId,
-        sceneType = sceneType,
-        stageId = stageId,
-        randomSeeds = SAMPLE_SEEDS,
-        actorLeft = actorLeft,
-        actorRight = { monsterGroupId = monsterGroupId },
-    }
+local function positive(n)
+  return math.type(n) == "integer" and n > 0
 end
 
---[[
-  应答构造器集合（键 = 请求消息名，值 = 返回响应体 table 的函数）
-  调用方：Bootstrap 拦截 Net.send 后按 name 查表，pb.encode 封装
---]]
-function M.buildReplies(profile, cards)
-    local replies = {}
-
-    -- 1901 PrepareBattleReq -> 101901 PrepareBattleRsp
-    replies["PrepareBattleReq"] = function(request)
-        local initData = M.buildInitData(profile, cards, request)
-        -- PrepareBattleRsp { 1: initData }；字段 2 initMd5 不写（2.0.5 实测不存在）
-        return { initData = initData }
-    end
-
-    -- 1503 ChallengeStageReq -> 直接返回 101503 响应表
-    -- 分发器只调用一次本函数并编码返回值；序号/关卡不匹配明确拒绝
-    replies["ChallengeStageReq"] = function(request)
-        if not request or not request.seqId or not request.stageId then
-            return nil, "invalid ChallengeStageReq payload"
-        end
-        -- 结算结果由请求显式携带（win 字段）；失败/退出不默认胜利
-        local win = request.win == true
-        local drops = win and request.itemDrops or nil
-        return {
-            stageId = request.stageId,
-            sceneType = request.sceneType or 10000,
-            win = win,
-            info = {
-                uin = (profile and profile.actor and profile.actor.uid),
-                stageId = request.stageId,
-                sceneType = request.sceneType or 10000,
-            },
-            itemDrops = drops or {},
-            level = (profile and profile.actor and profile.actor.level) or nil,
-        }
-    end
-
-    return replies
+-- Keep the input, saved profile and receipt separate from caller-owned tables.
+local function copy(value)
+  if type(value) ~= "table" then return value end
+  local out = {}
+  for k, v in pairs(value) do out[k] = copy(v) end
+  return out
 end
 
-return M
+local function same(a, b)
+  if a == b then return true end
+  if type(a) ~= "table" or type(b) ~= "table" then return false end
+  for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+  for k in pairs(b) do if a[k] == nil then return false end end
+  return true
+end
+
+local function actorData(profile, formation)
+  local actor, units, uids, orders = profile.actor, {}, {}, {}
+  for key, pos in pairs(formation.cardUid2Pos) do
+    units[#units+1] = {uid=tonumber(key), pos=pos}
+  end
+  table.sort(units, function(a,b) return a.pos < b.pos end)
+  local byUid = {}
+  for _, row in ipairs(profile.cards) do byUid[row.cardUid] = row.cardId end
+  for i, unit in ipairs(units) do
+    local card, stats = growth.card(profile, byUid[unit.uid], shared)
+    local hp = stats and stats[ProtoEnum.ATTR_ID.MAX_HP]
+    if not card or card.cardUid ~= unit.uid or not positive(hp) then return end
+    local skills = {}
+    for id, level in pairs(card.skill2Level) do
+      skills[#skills+1] = {skillId=tonumber(id), level=level}
+    end
+    table.sort(skills, function(a,b) return a.skillId < b.skillId end)
+    -- As in StandaloneGuildBattle, low IDs are reserved for grids and mobs.
+    local uid = 1000000 + i
+    uids[unit.uid] = uid
+    units[i] = {uid=uid, uin=actor.uin, id=card.cardId, pos=unit.pos, level=card.level,
+      quality=card.quality, grade=card.grade, fashionId=card.fashionId, skillLevels=skills,
+      hp=hp, maxHp=hp, badgeSuitIds=card.badgeSuitIds, badgeAttributes=card.badgeAttributes}
+  end
+  for i, group in ipairs(formation.burstOrderSetting) do
+    local list = {}
+    for j, uid in ipairs(group.cardList) do list[j] = uids[uid] end
+    orders[i] = {job=group.job, cardList=list}
+  end
+  local seals, attrs = shared.seals.combat(profile)
+  return {uin=actor.uin, unitList=units, leaderCardId=formation.leaderCardId,
+    burstOrderSetting=orders, handBookGrowId=actor.activeHandBookGrowId or 0,
+    attrItemIds=actor.attrItemIds, allSealIds=seals, sealBigAttrs=attrs}
+end
+
+local function prepare(profile, req, seq)
+  local stage = positive(req.stageId) and TableData.GetConfig(req.stageId, "BaseStage", true)
+  local groups = stage and stage.monster_group_list
+  if not stage or req.sceneType ~= stage.chapter_type or not positive(stage.map_id)
+      or not groups or #groups ~= 1 or not positive(groups[1])
+      or req.quickBattle or req.simulate or req.guildWarData
+      or (req.specialArray and (type(req.specialArray) ~= "table" or next(req.specialArray))) then
+    return nil, "INVALID_STAGE"
+  end
+  -- D415 default decoding supplies an empty repeated specialArray. Only pass
+  -- ordinary formation fields to Teams.formation, which writes its first arg.
+  local common = ProtoEnum.SCENE_TYPE.PREPARE_STORE_COMMON
+  local store = req.prepareStoreSceneType
+  local input = {cardUid2Pos=req.cardUid2Pos, buildUid2Pos=req.buildUid2Pos,
+    leaderCardId=req.leaderCardId, burstOrderSetting=req.burstOrderSetting,
+    prepareStoreSceneType=(not store or store == 0) and common or store}
+  local draft = {cards=profile.cards, actor=profile.actor}
+  local valid, reason = teams.formation(draft, input, {prepareMap=stage.map_id}, json)
+  if not valid then return nil, reason end
+  local actor = actorData(profile, draft.commonFormation)
+  if not actor then return nil, "INVALID_UNIT" end
+  return {initData={seqId=seq, sceneType=req.sceneType, stageId=req.stageId,
+    mapId=stage.map_id, limitFrame=stage.limit_frame or 0, actorLeft=actor,
+    actorRight={uin=0, monsterGroupId=groups[1], unitList={}}}, initMd5=""}
+end
+
+-- Expand after receipt lookup so each retry gets a fresh, identical random
+-- tape. Its length and generator follow the local guild implementation.
+local function response(result)
+  local out = copy(result)
+  if out.initData then
+    local state, seeds = out.initData.seqId & 0x7fffffff, {}
+    for i = 1, 4096 do
+      state = (1664525 * state + 1013904223) & 0xffffffff
+      seeds[i] = 1 + ((state >> 8) % 10000)
+    end
+    out.initData.randomSeeds = seeds
+  end
+  return out
+end
+
+function Battle.bind(replies, profile)
+  local last, active = 0, nil
+  local function route(name, apply)
+    local previous, receipts = replies[name], {}
+    replies[name] = function(req, context)
+      if type(req) ~= "table" or not positive(req.sceneType) then return nil, "INVALID_REQUEST" end
+      local scene = ProtoEnum.SCENE_TYPE
+      if req.sceneType ~= scene.MAIN_LINE and req.sceneType ~= scene.DAILY_COIN then
+        if previous then return previous(req, context) end
+        return nil, "BATTLE_UNAVAILABLE"
+      end
+      local key = context and context.sequence
+      if key ~= nil and (math.type(key) ~= "integer" or key < 0) then return nil, "INVALID_SEQUENCE" end
+      local old = receipts[key]
+      if old then
+        if not same(old.request, req) then return nil, "REQUEST_CONFLICT" end
+        return response(old.result)
+      end
+      if context and context.resend then return nil, "UNKNOWN_REQUEST" end
+      local result, reason = apply(req)
+      if not result then return nil, reason end
+      if key ~= nil then receipts[key] = {request=copy(req), result=result} end
+      return response(result)
+    end
+  end
+
+  route("PrepareBattleReq", function(req)
+    local result, reason = prepare(profile, req, last + 1)
+    if not result then return nil, reason end
+    last, active = last + 1, result.initData
+    return result
+  end)
+  route("ChallengeStageReq", function(req)
+    if not active or req.seqId ~= active.seqId or req.stageId ~= active.stageId
+        or req.sceneType ~= active.sceneType or (req.win ~= nil and type(req.win) ~= "boolean")
+        or (req.abort ~= nil and type(req.abort) ~= "boolean") then return nil, "INVALID_BATTLE" end
+    active = nil
+    return {stageId=req.stageId, sceneType=req.sceneType, win=not req.abort and req.win == true,
+      info={uin=profile.actor.uin, stageId=req.stageId, sceneType=req.sceneType},
+      level=profile.actor.level, exp=profile.actor.exp, firstPass=false,
+      FirstItemDrops={}, itemDrops={}, activityDrops={}}
+  end)
+end
+
+-- Always project from the account, even for callers of the old
+-- buildReplies(profile, cards) example. CardInfo alone omits combat bonuses.
+function Battle.buildReplies(profile)
+  local replies = {}
+  Battle.bind(replies, profile)
+  return replies
+end
+
+return Battle

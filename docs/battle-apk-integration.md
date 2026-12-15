@@ -1,105 +1,54 @@
-# 220 战斗接入 · APK 侧对接说明（给 luckyking starfall-standalone）
+# D415 战斗应答的宿主示例
 
-> 交付：PR-B `battle_replies.lua` 的接入说明——怎么把它挂进 `StandaloneBootstrap`
-> 依据：PR-B 实现 + 第三团队《07 战斗域设计》（1901 算法）+ 新协作者抓包（1503 ×14 含失败分支）
-> 日期：2026-12-14
+[示例](../tools/battle_replies.lua)在宿主上演示普通主线和金币试炼的开局、结算与重送。它不在 [packed 运行清单](../config/runtime-contract.json) 中，不改 APK、存档、进度或钱包。这里只检查应答数据和局内身份，无法据此判断玩家已解锁关卡或真实通关。
 
----
+## 复跑
 
-## 一、他们 Bootstrap 的现状（接入点）
+在仓库根目录运行以下命令，环境准备见[开发者手册](developer-guide.md)。
 
-`StandaloneBootstrap.install(store, trace)` 拦截 `Net` 模块，`localSend` 按
-`Proto.MsgIdByName[name]` 查应答命令号、`pb.encode("Msg", {head={cmd=+100000, sequence, retCode=RC_OK}, body})` 封装。
-现有 `buildReplies(profile, cards)` 只覆盖 `EnterGameReq` 等登录链——**战斗三件套（1901/1503/101503）未覆盖**。
+```sh
+python -m pytest -q -rs tests/test_battle_replies.py
+```
 
-接入只需两处改动（不动 PackedStore 内核）：
+- `isolated` 用小型配置和属性替身，缺少固定资源时仍可运行。
+- `original` 需要先用 `python -m tools.prepare_resources` 准备 `.local/reference`。缺少原协议时 pytest 明确跳过此项。[Lua 用例](../tests/lua/battle_replies_test.lua)加载 D415 的 `Protoc`、`Proto.Schema`、`TableData` 和 `CardData`，通过仓库的[宿主二进制编解码器](../tests/lua/music_host_pb.lua)分别往返两组请求与应答。这里未运行设备原生 pb 模块或 Unity 战斗。
 
-1. `StandaloneBootstrap.lua`：require battle_replies，`buildReplies` 合并战斗应答器
-2. `tools/compose_packed_runtime.py`：把 `battle_replies.lua` 打进 packed runtime 卷
+## 开局和结算
 
-## 二、接入代码（最小 diff）
+按用例初始化原表、枚举、属性工具和 `config/local-seed.json` 后，每个宿主会话建立一次应答表。
 
 ```lua
--- StandaloneBootstrap.lua，install 函数内：
-local battle = require("battle_replies")
-...
-function Bootstrap.buildReplies(profile, cards)
-    local replies = {}   -- 现有 EnterGameReq 等
-    ...
-    -- 战斗应答（与现有合并）
-    local br = battle.buildReplies(profile, cards)
-    for name, fn in pairs(br) do replies[name] = fn end
-    return replies
-end
+local battle = require("tools.battle_replies")
+local replies = battle.buildReplies(profile)
+local card = profile.cards[1]
+local start = assert(replies.PrepareBattleReq({
+  stageId=50110102, sceneType=1, prepareStoreSceneType=10000,
+  cardUid2Pos={[card.cardUid]=303}, leaderCardId=card.cardId,
+}, {sequence=1}))
+local init = start.initData
+local finish = assert(replies.ChallengeStageReq({
+  seqId=init.seqId, stageId=init.stageId, sceneType=init.sceneType, win=false,
+}, {sequence=2}))
 ```
 
-`battle_replies.lua` 的约定与他们的 localSend 完全一致：
-- 键 = 请求消息名（`"PrepareBattleReq"` / `"ChallengeStageReq"`）
-- 值 = `function(request)` 返回**响应体 table**（调用方 pb.encode 封装，head 由他们的框架填）
-- 1503 的应答器**直接返回 101503 响应表**（分发器只调用一次并编码返回值）；结算结果由请求显式携带 `win` 字段，失败/退出不默认胜利、不附带示例奖励
+**1901 → 101901**　`PrepareBattleReq` 没有 `seqId`。示例在成功开局时分配会话内递增的战斗编号。按 `BaseStage.chapter_type` 核对场景，读取 `map_id`、单一 `monster_group_list` 和可选的 `limit_frame`。下表的阵位按 `BaseMap.role_site` 和 `role_site_type` 核对。
 
-## 三、三个应答器的字段算法（07 设计对齐）
+| 场景 | 关卡 | 地图 | 怪物组 | 回归使用的初始成员与格子 |
+|---|---|---|---|---|
+| 主线 1 | 50110102 | 10402 | 50210101 | 10000101 在 303 |
+| 金币试炼 11 | 50130105 | 10807 | 50230405 | 10000104 在 101，10000101 在 603，后者为队长 |
 
-### 1901 PrepareBattleReq → 101901
+- `prepareStoreSceneType` 缺省或为零时按普通阵容 10000 处理。在临时表上调用 [StandaloneTeams.formation](../runtime/StandaloneTeams.lua)，校验成员归属、人数、格子、队长和总攻顺序。地图 10402 没有 603 格，不能沿用试炼阵位。
+- `actorLeft.uin` 和单位 `uin` 来自 `profile.actor.uin`。只为上阵成员生成 `actorLeft.unitList`，配置编号写入 `BattleUnitInit.id`。[StandaloneGrowth.card](../runtime/StandaloneGrowth.lua) 按存档与原表还原等级、突破、觉醒、衣装、技能和徽章，实际生命取战斗属性的 `MAX_HP`。图鉴、藏品和刻印随账号投影传入。
+- 按格子升序给单位分配从 1000001 起的临时 `uid`，同步转换 `burstOrderSetting[].cardList`。请求和存档仍用原 `cardUid`。队长沿用请求的 `leaderCardId`，与排序无关。
+- D415 将 `randomSeeds` 声明为可重复整数，未在协议中指定长度。旧示例列出的 12 个值和资料提及的 50 个值均不能证明固定长度或上限。这里沿用 [StandaloneGuildBattle](../runtime/StandaloneGuildBattle.lua) 的本地算法，按战斗编号生成 4096 个值。协议存在 `PrepareBattleRsp.initMd5`，示例留空。
 
-```
-initData = {
-  seqId       = state.battle.seqId + 1（持久化单调递增）
-  sceneType   = request.sceneType
-  stageId     = request.stageId
-  randomSeeds = state.rng 生成（实机样本见下；**代码参考实现用 12 个样本值，2.0.5 样本为 50 个——两者分开标注，勿混用**）
-  actorLeft   = { uin, burstId, leaderCardId, handBookGrowId,
-                 unitList = 只取 request.cardUid2Pos 的上阵成员（uid/cardId/pos/maxHp…） }
-  actorRight  = { monsterGroupId = BaseStage.monster_group_list[1] }
-  -- initMd5 不写（2.0.5 实机不存在；07 设计允许 "local-<seqId>" 占位）
-}
-```
+**1503 → 101503**　仅当前一局的 `seqId`、`stageId`、`sceneType` 全部匹配才能结算。未开局、已被新开局替代、错号或已结算均返回 `nil, reason`。成功时一次调用直接返回 `ChallengeStageRsp` 表并关闭该局。示例采信上报的胜负，`abort=true` 优先按失败处理。三个掉落列表都为空，不采信传入奖励，不写首通、不推送物品。
 
-要点：actorLeft.unitList 每单位 `{uid, pos, level, quality, hp, maxHp, skillLevels, badgeSuitIds, badgeAttributes}`——
-**skillLevels = [normal_skill, special_skill, burst_skill] 各 1 级**（101901 样本确认）。
-敌方**只给 monsterGroupId**，客户端按 BaseMonsterGroup.monster_list 自建（不要手填怪物）。
+`context.sequence` 是请求编号。相同消息名、编号和载荷重送会返回原成功应答，不重新开局或结算。相同编号换载荷会被拒绝。另用请求编号重复结算也会被拒绝。省略编号时每次视为新请求。回执和当前局只保存在实例内，换档、重建实例或重启后失效。
 
-### 1503 ChallengeStageReq（只校验）
+## 与现有分发的关系
 
-- 校验 `state.battle.active.seqId == request.seqId` 且 stageId 一致
-- `abort=true` → 清理 active，返回失败
-- `win=false` → 记失败，**不发奖**
-- battleData 不校验（离线采信客户端上报）
+[StandaloneBootstrap](../runtime/StandaloneBootstrap.lua) 的 `project` 按快照重建读取应答，再由 `Bootstrap.bind` 绑定模块。`localSend` 调用一次处理器，先编码应答体，再封装 `Msg`。现有 [StandaloneGuildBattle](../runtime/StandaloneGuildBattle.lua) 已处理会战 32 和演练 51–54。宿主已有应答表时，可调用 `battle.bind(replies, profile)`，非目标场景会原样转交原处理器，包含上下文和全部返回值。
 
-### 101503 ChallengeStageRsp（win=true 时构造）
-
-```
-{ stageId, sceneType, win=true,
-  info = { uin, stageId, sceneType, challengeCount },
-  currentChapter, firstPass = (state.stage.cleared[stageId] == nil),
-  FirstItemDrops = 首通掉落, itemDrops = 常规掉落,
-  level, exp }
-```
-
-**奖励不在 101503 里**（新协作者抓包确认）：掉落走 `101106 eventType=3` 物品推送
-（与 101302 同构）——结算页看到的掉落是推送来的。落库后推送，客户端自行刷新。
-
-## 四、状态字段（他们 T01 事务的接入合同）
-
-| 字段 | 写入时机 | 读取 |
-|---|---|---|
-| `state.battle.seqId` | 1901 应答后 +1 并 touch | 1503 校验 |
-| `state.battle.active` | 1901 写入 {seqId, stageId, initMd5, at} | 1503 校验/清理 |
-| `state.stage.cleared[stageId]` | 101503 win=true 时 | firstPass 判定 |
-| `state.items` | 掉落落库（transact） | 推送 101106 |
-
-全部走他们 T01 的 `store:transact`（业务改动统一事务提交），失败原子回滚。
-
-## 五、实测种子（测试用）
-
-- 教程首战：`stageId=50110102`、`monsterGroupId=50210101`、`mapId=10402`、`next=[50110103]`、
-  first_reward=`1:21000001:200|1:21000005:5|1:21010001:500|1:21000003:1000`（07 实测）
-- 2.0.5 样本：sceneType=11、stageId=50130105、50 种子、8 单位、leader=10000210、burstId=1001（样本值，非实现值）
-- 失败分支：新协作者抓包有 2 次 win=false 的 1503（结算失败不发奖）
-
-## 六、验收对照（他们的测试体系）
-
-- 同一存档/阵容/种子，两次战斗结果一致（确定性）
-- 通关后 StageInfo/掉落/经验/等级与抓包同结构，重启不丢
-- 未解锁关卡/非法卡牌/错误 seqId 被拒绝且无副作用
-- 教程期（sceneType 区分）任何失败视为致命——首战种子 50110102 可作教程回归
+正式接入还需用当前档位的 [会话事务与持久回执](profile-transactions.md) 管理战斗编号和未结算状态，核对解锁、消耗与实际战斗结果，并联验进度、奖励、重启恢复和设备流程。把此示例直接放入 `project` 会在版本变化时丢失局内状态。
