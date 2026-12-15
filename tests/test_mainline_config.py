@@ -73,6 +73,26 @@ def test_stage_types_and_maps(tables):
     assert stages[50110102]["map_id"] == 10402
 
 
+def test_sweep_markers_and_explicit_stamina_costs(tables):
+    stages = [row for row in tables["BaseStage"].values() if row["sweep_type"] == 1]
+    assert len(stages) == 683 and len({s["chapter_id"] for s in stages}) == 105
+    assert all(s["type"] == 1 and s["monster_group_list"] for s in stages)
+    assert Counter((s["challenge_num"], "cost" in s) for s in stages) == {
+        (-1, True): 95, (-1, False): 178, (1, False): 410,
+    }
+    assert {s["chapter_type"] for s in stages if s["challenge_num"] == 1} == {23}
+    assert {s["chapter_type"] for s in stages if s["challenge_num"] == -1 and "cost" not in s} == {
+        8, 22, 61, 62, 63,
+    }
+    priced = [s for s in stages if "cost" in s]
+    assert {s["chapter_type"] for s in priced} == {11, 12, 13, 14, 15, 41, 42, 43, 72}
+    assert all(set(s["cost"]) == {"1"} for s in priced)
+    distribution = {5: 1, 10: 18, 15: 19, 20: 27, 25: 6, 30: 20, 40: 4}
+    assert Counter(s["cost"]["1"] for s in priced) == {
+        f"1:21000004:{price}": count for price, count in distribution.items()
+    }
+
+
 def test_accessors_do_not_swallow_neighboring_fields(tables):
     chapters, stages = tables["BaseChapter"], tables["BaseStage"]
     assert chapters[50000101]["name"] == {"__fn__": ["T", 80200000, 1]}

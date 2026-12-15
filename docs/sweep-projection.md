@@ -1,67 +1,37 @@
-# 231 物资补给/扫荡：协议字段事实与对接
+# 物资补给与扫荡的协议和配置
 
-- 供数方：协议/数据组（Lenfoled）
-- 对口：上游任务表 231（物资补给/扫荡）——协议字段 + 扫荡数据事实文档，reference-only
-- 数据引用：#62 已交付的 `tools/BaseStage.json`（4515 关，含扫荡字段），本文档不重复打包
-- 依据：PR-1 协议 schema（1509 定义）+ 私服实测口径（「只有通关过的关卡可扫，收益与结算同一套」）
+Lenfoled 在 [#66](https://github.com/luckyking232/starfall-standalone/issues/66) 提供表项和统计，供 [T13 物资补给](development-tasks.md) 对接。复核沿用 [#62 的固定版关卡数据](mainline-config-projection.md)，本次仅提交资料和回归，未开放扫荡或发放奖励。
 
-## 一、协议面
+## 单关扫荡
 
-| 消息号 | 名称 | 请求 | 响应 |
-| --- | --- | --- | --- |
-| 1509 / 101509 | SweepStageReq / Rsp | `stageId(1)` | 见下 |
+D415 的 `SweepStageReq`（1509）只有 `stageId` 一个 int32 字段，编号 1。原客户端的 `AdventureData.StageCanSweep` 同时检查 `sweep_type == 1` 与 `IsStagePassed(stageId)`。这两个条件成立后，具体玩法还可能检查开放状态、剩余次数和消耗。一次请求没有传入次数或自选的奖励。
 
-```
-SweepStageRsp {
-    stageId         = 1;   // 关卡 id（回显）
-    rewards         = 2;   // repeated ItemTuple——扫荡奖励
-    level           = 3;   // 团队等级
-    exp             = 4;   // 团队经验
-    activityDrops   = 5;   // repeated ItemTuple——活动掉落
-}
-ItemTuple {
-    tupleType = 1;   // enum TUPLE_TYPE（1=物品）
-    itemId    = 2;
-    count     = 3;
-    uid       = 4;   // 实例 uid（道具类可空）
-}
-```
+| 应答 SweepStageRsp（101509） | 类型 | 用途 |
+| --- | --- | --- |
+| 1 · stageId | int32 | 对应关卡 |
+| 2 · rewards | repeated ItemTuple | 本次普通奖励 |
+| 3 · level | int32 | 团队等级 |
+| 4 · exp | int32 | 团队经验 |
+| 5 · activityDrops | repeated ItemTuple | 活动追加掉落 |
 
-注意：**1509 的 rewards 是「扫荡收益」不是「首通奖励」**——首通走 1503 的 first_reward，扫荡收益按结算同一套掉落表生成（私服口径：掉落表 + 经验=体力消耗）。activityDrops 为活动期附加掉落，常规期为空表。
+`ItemTuple` 的 1–3 号字段依次为 int32 的 `tupleType`、`itemId` 和 `count`，4 号 `uid` 为 int64。扫荡应答与 1503 首通应答分开处理。原 `SweepService` 将结果投给扫荡窗口，部分场景会另行更新副本进度。肉鸽使用独立的 2224 `SweepRogueReq`。
 
-## 二、扫荡数据事实（BaseStage）
+## D415 数据核对
 
-| 项 | 数值 |
-| --- | --- |
-| 可扫荡关（sweep_type=1） | **683**（全部为战斗关，有怪物组） |
-| sweep_type 值 | 仅 1（其余关为 0=不可扫） |
-| 覆盖章节 | 105 章 |
-| challenge_num | -1 × 273（不限次）、1 × 410（每日限次） |
-| 体力消耗（cost `1:21000004:{n}`） | 5×1、10×18、15×19、20×27、25×6、30×20、40×4 |
+[BaseStage.json](../tools/BaseStage.json) 的 4,515 行中有 683 条带扫荡标记，覆盖 105 章，均为战斗关且有怪物组。其余 3,832 条标记为 0。683 条跨多种场景，不可全部计作物资补给关。
 
-- cost 格式与 1503 结算一致：`类型:道具id:数量`（类型 1=体力，道具 21000004）
-- **588/683 关 cost 为空**——未显式配置的关按私服口径处理（默认消耗或按邻近关外推，需运行时确认）
+| 配置范围 | 行数 | challenge_num | cost |
+| --- | ---: | ---: | --- |
+| 章节类型 11–15、41–43、72 | 95 | -1 | 明确列出理性消耗 |
+| 章节类型 8、22、61–63 | 178 | -1 | 未提供 |
+| 章节类型 23 | 410 | 1 | 未提供 |
 
-## 三、消费链路（离线投影建议）
+消耗串 `1:21000004:10` 表示 10 点理性。首段 1 是物品类型，第二段才指定理性。95 条的消耗分布如下。
 
-```
-1509 SweepStageReq(stageId):
-  1. 校验 stageId 存在且 sweep_type=1 且已通关（state.stage.cleared[stageId]）
-  2. 扣体力：BaseStage[stageId].cost（类型 1:21000004:{n}）
-  3. 收益 = 结算同一套掉落表（首通关走 first_reward，扫荡关按掉落组）
-  4. exp = 体力消耗数（私服口径：经验=体力消耗）
-  5. SweepStageRsp{stageId, rewards=[ItemTuple...], level, exp, activityDrops}
-```
+| 每关理性 | 5 | 10 | 15 | 20 | 25 | 30 | 40 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 关数 | 1 | 18 | 19 | 27 | 6 | 20 | 4 |
 
-要点：
-1. **扫荡前置 = 已通关**（与 1509 私服 handler 一致）；未通关拒绝
-2. rewards 与 activityDrops 都走 ItemTuple（tupleType/itemId/count/uid）
-3. level/exp 是团队等级与经验（与 101503 结算的 level/exp 同字段语义）
-4. challenge_num=-1 的关不限扫荡次数，=1 的按每日重置计数
+另 588 条缺少 `cost`，需根据所属玩法查验其他资格和消耗来源。缺项无法证明免费，亦无依据套用邻关价格。`challenge_num` 分别为 -1 或 1，表中没有给出各场景的重置日界。贡献者在另一实现中使用了“经验等于理性消耗”和共用结算掉落的规则，固定协议与这张表均不足以证实。正式接入时须单独核实经验、奖励和活动追加条件。
 
-## 四、数据边界声明
-
-1. 588 关空 cost 的处理口径未在配置表显式定义——建议运行时按默认（私服当前实现）或向配置侧确认
-2. activityDrops 的触发条件（活动窗口）不在 BaseStage，属活动配置域（BaseActivity*）
-3. 肉鸽扫荡（2224 SweepRogueReq/SweepRogueRsp）是独立域，不在本文档范围
-4. 扫荡收益掉落组标定表（私服 drop_table.json 为抓包反推）——上游如需掉落标定数据可向私服侧索取
+在仓库根目录运行 `python -m pytest -q tests/test_mainline_config.py` 可复核统计。按[构建手册](build.md)准备固定资源后运行 `python -m tools.extract_mainline_config --check` 可再核对源表。
