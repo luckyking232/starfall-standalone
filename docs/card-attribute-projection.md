@@ -1,92 +1,95 @@
-# 210 成员属性投影 · 字段事实文档（给 luckyking / LocalServer）
+# T05 成员属性投影与等级字段核对
 
-> 交付：101401 CardInfo 全字段投影 + level 语义存疑分析 + 成员属性派生规则
-> 依据：PR-1 schema（1,086 消息）+ 新协作者抓包（1401 ×1，1017B）+ PACKET_SPEC（19529B/58 卡）+ 第三团队 04 协议基准
-> 日期：2026-12-14
+本文沿用 [#41](https://github.com/luckyking232/starfall-standalone/pull/41) 整理的成员字段表，对照固定客户端 build 23 的 `Proto.Schema`、`CardData` 和配置表核对。下文的实现说明以 [`test@888fc62`](https://github.com/luckyking232/starfall-standalone/tree/888fc62f42991eaacb5a4349bc44e97e8d981d59) 为准。成员养成与衣装、徽章、图鉴分别由 [#37](https://github.com/luckyking232/starfall-standalone/issues/37)、[#38](https://github.com/luckyking232/starfall-standalone/issues/38)、[#40](https://github.com/luckyking232/starfall-standalone/issues/40) 跟进。
 
----
+## 一、101401 GetAllCardsRsp 与 CardInfo
 
-## 一、101401 GetAllCardsRsp → CardInfo 全字段投影
+`GetAllCardsRsp` 的字段 1 为 `cardList`，每一项是一个 `CardInfo`。字段 2 为 `syncKey`。客户端需要完整的成员对象，存档只保存必要的事实。下表最后一列说明[成员模块](../runtime/StandaloneMembers.lua)与[登录投影](../runtime/StandaloneBootstrap.lua)如何构造回包。
 
-```
-101401 = { 1: cardList[] CardInfo, 2: syncKey }
-```
-
-| 号 | 字段 | 类型 | 语义 | 投影来源（离线实现） |
+| 号 | 字段 | 类型 | 语义 | 存档或回包来源 |
 |---|---|---|---|---|
-| 1 | cardUid | int64 | 卡片实例 ID（服务端发号，雪花式） | store 账本 allocate()（他们 #29 抽卡已实现同款） |
-| 2 | uin | int64 | 归属玩家 | profile.actor.uin |
-| 3 | cardId | int32 | 卡牌配置 ID | **BaseCard.id**（投影数值的唯一入口） |
-| 4 | level | int32 | 「等级」——**语义存疑，见 §三** | 存档字段（离线档直接存） |
-| 5 | quality | int32 | 突破（品质） | 存档字段；**不是** BaseCard.quality（配置初始值） |
-| 6 | grade | int32 | 觉醒等级（升星） | 存档字段；1405/1416 突破请求推进 |
-| 7 | power | int32 | 战力 | **派生**：BaseCard 基础属性 + level/grade 成长 + attributes 求和（公式见 §四） |
-| 8 | exp | int32 | 经验 | 存档字段（1402 升级消耗/产出） |
-| 9 | skill2Level | map<skillId, level> | 技能等级 | 存档字段；键来自 BaseSkill.id |
-| 10 | gradeUpSkills | map<skillId, level> | 觉醒带来的技能 | 存档字段（1405 突破产出） |
-| 11 | attributes | map<attrId, value> | **全量属性**（不含徽章加成） | **派生**：BaseCard + level/grade 成长公式（见 §四） |
-| 12 | fashionId | int32 | 当前使用时装 | 存档字段；BaseFashion 表校验 |
-| 13 | ownFashionIds | map<fashionId, 时间戳> | 已拥有时装 | 存档字段（10604 FashionBuy 写入） |
-| 14 | wearBadgeUids | repeated uid | 穿戴的徽章物品 | 存档字段（1702 WearBadge） |
-| 15 | badgeSuitIds | repeated id | 生效套装 | **派生**：wearBadgeUids → BaseBadgeSuit |
-| 16 | badgeAttributes | repeated string | 徽章加成 `"attrId:initValue:extraRatio"` | **派生**：徽章配置 |
-| 17 | badgeId2Levels | map<badgeId, level> | 穿戴徽章等级 | 存档字段 |
-| 18 | focus | bool | 关注 | 存档字段（1417 SetCardFocus） |
-| 19 | handBookReward | bool | 图鉴奖励已领 | 存档字段（1419） |
+| 1 | `cardUid` | `int64` | 成员实例 ID | 新成员在事务内通过 `allocate()` 取号，重登沿用原值 |
+| 2 | `uin` | `int64` | 所属玩家 | `profile.actor.uin` |
+| 3 | `cardId` | `int32` | 角色配置 ID | 存档值，对应 `BaseCard.id` |
+| 4 | `level` | `int32` | 角色内部等级 | 存档原值，显示等级见第三节 |
+| 5 | `quality` | `int32` | 突破阶段 | 成员存档值，关联 1403 `QualityUpCardReq` |
+| 6 | `grade` | `int32` | 觉醒等级／星级 | 成员存档值，关联 1405、1416 |
+| 7 | `power` | `int32` | 战力 | 根据属性与权重计算，见第四节 |
+| 8 | `exp` | `int32` | 当前经验 | 成员存档值 |
+| 9 | `skill2Level` | `map<int32, int32>` | 技能 ID 到等级 | 基线调用 `CardData.GetCardSkillFromConfig` |
+| 10 | `gradeUpSkills` | `map<int32, int32>` | 觉醒影响的技能等级 | 基线为空表 |
+| 11 | `attributes` | `map<int32, int32>` | 属性 ID 到数值，不含徽章加成 | 调用 `CardData.CalculatorCardAttr` |
+| 12 | `fashionId` | `int32` | 当前衣装 | 基线取 `BaseCard.fashion_id`，校验 `BaseFashion` |
+| 13 | `ownFashionIds` | `map<int32, int64>` | 衣装 ID 到获得时间 | 基线使用默认衣装和账号创建时间 |
+| 14 | `wearBadgeUids` | `repeated int64` | 已穿戴徽章的实例 ID | 基线为空列表 |
+| 15 | `badgeSuitIds` | `repeated int32` | 当前生效的套装 ID | 基线为空列表 |
+| 16 | `badgeAttributes` | `repeated string` | 徽章加成，格式为 `attrId:initValue:extraRatio` | 基线为空列表 |
+| 17 | `badgeId2Levels` | `map<int32, int32>` | 徽章配置 ID 到等级 | 基线为空表 |
+| 18 | `focus` | `bool` | 关注状态 | 成员存档值，缺省为假，关联 1417 |
+| 19 | `handBookReward` | `bool` | 图鉴奖励领取标记 | 基线固定为假，关联 1419 |
 
-**增量更新**：1402 LevelupCardRsp / 1403 QualityUpCardRsp 只回 `CardUpdate`（变化的字段），不是全量——离线实现按「全量初始化（101401）+ 增量补丁（101402/101403/101405）」维护本地 CardInfo。
+## 二、账号与成员身份
 
-## 二、101102 ActorInfo（成员头部，与 101002.2 同构）
+`101102 GetActorInfoRsp.actor` 和 `101002 EnterGameRsp.actor` 使用 `ActorInfo`。其中 2 为 `uin`，3 为 `exp`，4 为 `level`，6 为 `name`，8 为 `faceId`，9 为 `createStamp`，18、19 分别为 `actorHead` 和 `showFashionIds`。本地账号数据来自 `profile.actor`。
 
-| 号 | 字段 | 语义 | 投影 |
-|---|---|---|---|
-| 1 | openId | 账号 | 本地身份 |
-| 2 | uin | 玩家 ID | profile.actor.uid |
-| 3 | exp / 4 level | 账号经验/等级 | **账号等级**（导航门槛 3 级——luckyking 已修） |
-| 6 | name | 昵称 | profile.actor.name |
-| 8 | faceId | 头像 | BaseItem 表 |
-| 9 | createStamp | 创建时间 | profile 字段 |
-| 13 | deviceId | 建号设备 | 建号 1101 记录 |
-| 18-19 | actorHead / showFashionIds | 头像/展示时装 | BaseFashion |
+账号等级决定导航等功能门槛，成员等级决定角色成长。比如[当前新档](../config/local-seed.json)的账号为 3 级，四名初始成员各为 1 级。普通队伍按 `cardId` 引用成员，关卡阵位按 `cardUid` 引用实例，详见[成员与普通编队](members-teams.md)。
 
-**注意账号 level ≠ 角色 level**：ActorInfo.level 是账号等级（导航/功能开放用），CardInfo.level 是卡牌等级（战斗/养成用）——两套独立量纲。
+## 三、内部等级、显示等级与增量键
 
-## 三、CardInfo.level 语义存疑（PACKET_SPEC §4.3 提出，我们的核对结论）
+### 从内部等级查显示等级
 
-抓包证据链：
-- 101401 抓包 level 取值 1~55（同账号卡牌），界面显示 Lv60/61
-- 101402 升级应答 `updateInfo.basic = {1:281, 6:8064}`——basic map 的 1/6 号键对不上 CardInfo 的 level/quality
-- 101901 战斗单位快照同类卡 `level=281`
+按 `cardId` 取得角色的 `grow_model_id`，再使用原版成长表中的 `level_show`。读档时保留内部等级，避免把显示等级写回后丢失突破阶段对应的成长位置。
 
-**结论**：`CardInfo.level` **不是显示等级**，疑似「等级×系数」或「累计经验档」。离线实现的稳妥口径：
-1. 存档直接存抓包原值（level 原样投影，不换算）
-2. 显示等级若需要，从 `attributes`（11 号全量属性）派生或从 BaseCard 成长公式反查
-3. **建养成数值前先与抓包派对齐**——若 level 真是系数，1402 升级的 exp→level 曲线会整体错位
-
-## 四、power / attributes 派生公式（离线投影口径）
-
-```
-attributes[attrId] = BaseCard 初始属性
-                  + level 成长（BaseCardLevelUp 表，按 level 查）
-                  + grade 成长（BaseCardGradeUp 表）
-                  + 技能/徽章加成（skill2Level × BaseSkill.attribute + badgeAttributes）
-power = Σ attributes × 权重（BaseAttribute.power 表）
+```lua
+local base = CardData.GetBaseConfig(card.cardId)
+local row = CardData.GetCardLevelUpConfig(base.grow_model_id, card.level)
+local displayLevel = row.level_show
 ```
 
-- 初值：level=1/quality=0/grade=0 时 attributes = BaseCard 基础值（BaseCard 表已含 109 条全字段：max_hp/atk/def/crt/blk/eva）
-- **徽章加成不进 attributes**（schema 注释明说），单独存 badgeAttributes——客户端自算
-- 101401 下发的 attributes 是**全量**（服务端算好的），离线实现首登时按上式算一次，之后增量维护
+以 `cardId=10000101`（`grow_model_id=40002102`）为例，以下数值由固定版原函数在宿主读表得到。
 
-## 五、给他们 #32 钱包 PR 的物品域对接（101301 ItemInfo）
+| 内部等级 | BaseCardLevelUp.id | 显示等级 |
+|---:|---:|---:|
+| 1 | 40002102001 | 1 |
+| 55 | 40002102055 | 25 |
+| 280 | 40002102280 | 60 |
+| 281 | 40002102281 | 61 |
 
+### 读懂升级应答
+
+`101402 LevelupCardRsp` 与 `101403 QualityUpCardRsp` 都通过 `updateInfo` 携带 `CardUpdate`。它的字段 1 是 `cardId`，字段 2 是 `basic` 映射。映射的键由 `CARD_BASE_ATTR` 定义，和第一节的 `CardInfo` 字段号属于两套编号。
+
+| 含义 | CardInfo 字段号 | CardUpdate.basic 键 |
+|---|---:|---:|
+| 内部等级 | 4 | 1 |
+| 突破 | 5 | 2 |
+| 觉醒／星级 | 6 | 5 |
+| 战力 | 7 | 6 |
+| 经验 | 8 | 7 |
+
+因此，贡献者提供的示例 `basic = {[1]=281, [6]=8064}` 按固定版枚举读作内部等级 281、战力 8064。要把某条记录对应到界面上的等级，还要核对客户端版本、同一角色和同一时点。上面的菲尼斯样例只说明查表方式。
+
+## 四、属性、徽章与战力
+
+基线先根据 `cardId`、`quality`、`grade` 取得技能，再调用原版 `CardData.CalculatorCardAttr(card, {})`。原协议将不含徽章加成的全量属性放在 `attributes`，将穿戴加成放在 `badgeAttributes`。接入徽章时要分别验证基础属性、装备加成和最终战力，避免在基础属性和客户端展示中重复加成。
+
+基线尚无已穿戴徽章，`makeCards` 对参与计算的属性按 `BaseAttribute` 加权，最后统一除以 10000 并向下取整。
+
+```lua
+local weights = TableData.GetTable("BaseAttribute")
+local total = 0
+for id, value in pairs(card.attributes) do
+  total = total + value * weights[id].power
+end
+card.power = math.floor(total / 10000)
 ```
-101301 = { 1: items[] ItemInfo, 2: syncKey }
-ItemInfo = { 1: itemUid, 2: uin, 3: count, 4: itemId, 5: expireStamp }
-```
 
-- 货币（钻石 21000001 / 金币 21000003 / 行动力 21000004）**也是 ItemInfo**——钱包账本（他们 StandaloneWallet）与物品列表同源，itemId → BaseItem.type 区分货币/堆叠物/碎片/带 UID 资产
-- 1304 UseItemRsp 只回产出（DropTuple），剩余量靠 101106 eventType=3 推送——钱包扣发后必须推同款推送
+## 五、物品与成员同步
 
-## 六、成员详情页数据源（界面投影）
+`101301 GetItemsRsp` 的字段 1 为 `items`，字段 2 为 `syncKey`。`ItemInfo` 的字段 1 至 5 依次为 `itemUid`、`uin`、`count`、`itemId`、`expireStamp`。欧泊、金币和理性的编号依次为 21000001、21000003、21000004。
 
-成员详情（角色页）= CardInfo 全字段 + BaseCard 配置（名称/立绘/技能列表）+ BaseBiography（简介）+ BaseCardHandBook（成长进度）——离线实现按「CardInfo 存档 + Base* 配置表 join」渲染。
+原协议中 `101106 EventNotifyRsp` 的事件类型 3 对应 `SyncItemsRsp`。本项目在事务成功后直接发送 `101302 SyncItemsRsp`，先更新原版物品缓存，再交付业务应答。同一笔改动只走一条同步路径。养成接入时让扣费和成员变化在同一笔[存档事务](profile-transactions.md)里提交，扣发示例见[钱包与理性](wallet-energy.md)。
+
+## 六、复核入口
+
+按[构建手册](build.md)准备固定版参考文件。可从 `Proto.Schema` 核对 `CardInfo`、`CardUpdate` 和 `CARD_BASE_ATTR`，用第三节的原版函数核对成长表。仓库的[运行时测试](../tests/lua/runtime_test.lua)展示了如何加载原版服务和配置。跨版本抓包和未随仓库提供的界面样本只作为研究线索。
