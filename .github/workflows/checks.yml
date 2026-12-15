@@ -56,6 +56,7 @@ jobs:
           tests/test_mainline_config.py
           tests/test_packed_runtime.py tests/test_packed_store.py
           tests/test_cultivation_config.py
+          tests/test_gacha_config.py tests/test_gacha.py::test_gacha_rules_from_snapshots
           tests/test_build_packed.py::test_large_offsets_keep_exact_integers_and_the_original_video_entry
           tests/test_build_packed.py::test_duplicate_packed_key_is_rejected
           tests/test_build_packed.py::test_append_verifies_unityfs_prefix_and_the_input_digest

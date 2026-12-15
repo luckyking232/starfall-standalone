@@ -10,6 +10,11 @@ from tools.project_inputs import REFERENCE_ROOT, ROOT
 from tools.toolchain import lua_command
 
 
+def test_gacha_rules_from_snapshots():
+    subprocess.run([lua_command(), "-E", "tests/lua/gacha_rules.lua"], cwd=ROOT,
+                   timeout=30, check=True)
+
+
 @pytest.mark.parametrize("funded", [False, True])
 def test_gacha_across_original_services(tmp_path, funded):
     directory = tmp_path / "StarfallStandalone"

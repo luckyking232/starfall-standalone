@@ -1,5 +1,11 @@
 # 星落单 APK 施工状态
 
+## 2026-12-16 · 主页招募
+
+- [#28](https://github.com/luckyking232/starfall-standalone/pull/28) 与 #29、#65 开放启程、常驻和典藏 46 选一。详见[招募规则与实测](docs/recruitment.md)。D415 保留原窗口、资产与启程优先排序，补入 D419 活动和现有表的差量。正式新旧档均不派发测试券。
+- 独立档实测典藏选池、取消、更换、单抽、常驻单抽、启程三次十连与四选一。强停冷启后余额、记录对应的目标、成员和编队一致。主线和招募任务联动仍待接入。
+- #62、#64 复核了[主线配置](docs/mainline-config-projection.md)和[成员成长配置](docs/cultivation-projection.md)，随附固定版提取器和无资源回归。
+
 ## 2026-12-16 · 集市推荐页签与凭证核对
 
 - [Issue #60](https://github.com/luckyking232/starfall-standalone/issues/60) 与 [PR #56](https://github.com/luckyking232/starfall-standalone/pull/56) 追加[推荐页核对](docs/market.md#推荐模板与关闭充值前后的差异)。集市左侧改为「深渊凭证」。主页保留「凭证」，推荐图和本地排期不变。11 月「巡夜之约」在单机版于 12 月复刻。
