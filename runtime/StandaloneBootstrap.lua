@@ -230,6 +230,7 @@ local function settle(draft, allocate, shared, now)
     if not events then return nil, reason end
   end
   if shared.guild then shared.guild.settle(draft, now) end
+  if shared.player then shared.player.settle(draft, shared, now) end
   if shared.growth and shared.growth.prepareHome then shared.growth.prepareHome(draft, shared, now) end
   return shared.energy.settle(draft, shared, allocate, now)
 end
@@ -389,6 +390,8 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     -- The small mail/code toast clips the actionable part after a long
     -- protocol name. Retain the full context in the local diagnostic log.
     local short = name == "UseItemReq" or name == "UseExchangeCodeReq" or name == "DeleteMailReq"
+        or name == "ChangeNameReq" or name == "SetBirthdayReq" or name == "ChangeHeadReq"
+        or name == "SetProfileDisplayCardsReq" or name == "SetProfileShowResourceReq"
         or name == "FetchMailAttachmentReq" or name == "MarkMailReadReq"
         or name == "ActivitySignInReq" or name == "RewardSupplyReq"
         or name == "FashionBuyReq" or name == "PurchaseBuyReq" or name == "MonthCardDailyRewardReq"
@@ -465,6 +468,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     end
     if shared.seals then shared.seals.publish(saved.profile, name, change) end
     if shared.growth then shared.growth.sync(saved, cards, fashions, shared, push) end
+    if shared.player then shared.player.sync(saved.profile, name, push) end
     -- A producer can send mail in its own transaction. Also evict expired
     -- entries from the client cache when the shared timer reaches a deadline.
     if shared.mail and (previousUid ~= nextMailUid or previousExpiry <= saved.profile.clock.seen) then
@@ -555,6 +559,11 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     SIGN_LOCKED = "该签到活动尚未开放",
     SIGN_CLOCK = "请检查本机时间",
     SIGN_CLAIMED = "签到奖励已领取",
+    PLAYER_NAME = "请使用不同的 2 至 12 字昵称",
+    PLAYER_HEAD = "头像或头像框不可用",
+    PLAYER_CARDS = "最多展示三名不同的已有成员",
+    PLAYER_BIRTHDAY = "请检查生日日期",
+    PLAYER_BIRTHDAY_SET = "生日已设置，无法更改",
     MAIL_NOT_EXIST = "邮件不存在",
     MAIL_EXPIRED = "邮件已过期",
     MAIL_ALREADY_FETCHED = "附件已领取",
@@ -620,7 +629,12 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
   local function localSend(name, request, onResponse, onError, sequence, resend)
     -- SealMgr reuses the live socket list. Freeze this intent before
     -- deferring delivery so a second tap cannot mutate the first request.
-    if name == "RewardSupplyReq" and type(request) == "table" then
+    if name == "SetProfileDisplayCardsReq" and type(request) == "table" and type(request.cardIds) == "table" then
+      -- ChoiceWindow edits and resends the same live array on every tap.
+      local ids = {}
+      for k,v in pairs(request.cardIds) do ids[k] = v end
+      request = {cardIds=ids}
+    elseif name == "RewardSupplyReq" and type(request) == "table" then
       -- DailySupplyService sends the same mutable message for every tap.
       request = {rewardId=request.rewardId, isRedeem=request.isRedeem}
     elseif name == "WearSealReq" and type(request) == "table" and type(request.sealIds) == "table" then

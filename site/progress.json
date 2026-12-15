@@ -9,6 +9,20 @@
   },
   "evidence": [
     {
+      "id": "player-host", "kind": "host", "result": "verified",
+      "title": "个人资料与改名扣费", "date": "2026-12-16",
+      "summary": "原服务核对昵称、头像、头像框、生日、成员展示及物资展示标记。",
+      "details": ["覆盖余额不足、刚好够扣、重复请求、2 月 29 日、头像框到期和清空展示。"],
+      "links": [{"label": "个人资料规则", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/player-profile.md"}]
+    },
+    {
+      "id": "player-device", "kind": "device", "result": "verified",
+      "title": "MuMu · 个人资料", "date": "2026-12-16",
+      "summary": "3 级普通测试档完成首次免费改名、取消、付费改名、生日、头像和展示三名成员。",
+      "details": ["第二次改名消耗 300 欧泊，余额由 1,200 变为 900。更换成员头像后主页看板保持不变。"],
+      "links": [{"label": "断网验收", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/player-profile.md"}]
+    },
+    {
       "id": "initial-sign-host", "kind": "host", "result": "verified",
       "title": "启程助力 · 完整九次领取", "date": "2026-12-16",
       "summary": "通过原签到服务核对 1-6 通关前后、领取日界、缺席数日、回拨、拒绝和重启。",
@@ -1017,6 +1031,15 @@
       "boundary": "普通 3 级新档尚不能自然通关 1-6，实机使用独立进度档。回归签到及其他活动另行接入。",
       "host": {"outcome":"verified","summary":"完整九次、领取门槛、时钟回拨及重复领取通过。","records":["initial-sign-host"]},
       "device": {"outcome":"verified","summary":"实测第一天领取、预览、切档和入口限制。","records":["initial-sign-device"]}
+    },
+    {
+      "id": "GAME-12", "area": "profile", "implementation": "available",
+      "title": "个人资料与展示成员",
+      "summary": "从主页名称进入。可改名、换头像、设置生日和选择最多三名展示成员。",
+      "keywords": ["T15", "个人资料", "生日", "昵称", "改名", "展示", "头像"],
+      "boundary": "首改免费，后续每次消耗 300 欧泊。生日只能设置一次。单机版不与他人共享资料。",
+      "host": {"outcome":"verified","summary":"原服务及跨存档进度、余额与到期处理通过。","records":["player-host"]},
+      "device": {"outcome":"verified","summary":"实测改名、取消、生日、展示成员、成员头像。","records":["player-device"]}
     },
     {
       "id": "GAME-04",

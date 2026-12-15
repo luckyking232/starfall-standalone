@@ -97,7 +97,8 @@ def test_packed_session_commit_reaches_next_original_reader(tmp_path):
     # storage, waiter, scene handler and original scene consumer run unmodified.
     (tmp_path / "StarfallStandalone/diagnostics").mkdir(parents=True)
     payload = compose(ROOT / "runtime", ROOT / "config/local-seed.json")
-    marker = b"  return replies\n"
+    # Install this test-only operation after the production name handler.
+    marker = b"    if modules then Bootstrap.bind(replies, snapshot, json, modules, shared) end\n"
     assert payload.count(marker) == 1
     fixture = b"""
   replies.ChangeNameReq = function(request, context)
@@ -110,7 +111,7 @@ def test_packed_session_commit_reaches_next_original_reader(tmp_path):
     return {}
   end
 """
-    (tmp_path / "o").write_bytes(payload.replace(marker, fixture + marker))
+    (tmp_path / "o").write_bytes(payload.replace(marker, marker + fixture))
     run_case("packed-session-read", tmp_path)
 
 
