@@ -384,7 +384,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     -- protocol name. Retain the full context in the local diagnostic log.
     local short = name == "UseItemReq" or name == "UseExchangeCodeReq" or name == "DeleteMailReq"
         or name == "FetchMailAttachmentReq" or name == "MarkMailReadReq"
-        or name == "FashionBuyReq" or name == "PurchaseBuyReq" or name == "MonthCardDailyRewardReq"
+        or name == "RewardSupplyReq" or name == "FashionBuyReq" or name == "PurchaseBuyReq" or name == "MonthCardDailyRewardReq"
         or name == "BuyShopGoodsReq" or name == "BuySealShopGoodsReq" or name == "BuyGiftReq"
         or name == "GetGiftRewardReq" or name == "FetchWeekPayRewardReq" or name == "RewardAgreementReq"
         or (type(name) == "string" and (name:find("BattlePass", 1, true) or name:find("Gacha", 1, true)))
@@ -472,6 +472,10 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     if not saved then return nil, reason end
     publish(saved)
     if session:isCurrent() and oldDay ~= purchaseDay then
+      if shared.supply then
+        push("GetSupplyInfoRsp", replies.GetSupplyInfoReq(nil,{now=now}))
+        shared.supply.refreshHome()
+      end
       if shared.growth and shared.growth.refreshHome then shared.growth.refreshHome(saved.profile) end
       if shared.guild then shared.guild.refresh(saved.profile, now, push) end
       if shared.shop then shared.shop.refresh(replies, now, push) end
@@ -496,7 +500,13 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
       if starting or not due or not menu.slots.session then return end
       local now = currentTime()
       if now == lastCheck then return end
+      -- The stock banner skips refreshing when an earlier meal is still
+      -- available. All four supply windows start on an hour boundary.
+      local last = lastCheck
       lastCheck = now
+      if shared.supply and last and now < due and last // 3600 ~= now // 3600 then
+        if not pcall(shared.supply.refreshHome) then trace("supply-refresh-error") end
+      end
       if now < due then return end
       local ok, saved, failure = pcall(advance, menu.slots.session, now)
       if not ok or not saved then trace("recovery-error " .. tostring(failure or saved)) end
@@ -530,6 +540,10 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     ITEM_UID_EXHAUSTED = "物品编号已达上限",
     ITEM_OVERFLOW = "物品数量超出上限",
     ENERGY_OVERFLOW = "补充后将超出理性存储上限",
+    INVALID_SUPPLY = "此补给暂不可领取",
+    SUPPLY_CLOCK = "请检查本机时间",
+    SUPPLY_CLAIMED = "本时段已领取",
+    SUPPLY_UNAVAILABLE = "暂无可领取的补给",
     MAIL_NOT_EXIST = "邮件不存在",
     MAIL_EXPIRED = "邮件已过期",
     MAIL_ALREADY_FETCHED = "附件已领取",
@@ -595,7 +609,10 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
   local function localSend(name, request, onResponse, onError, sequence, resend)
     -- SealMgr reuses the live socket list. Freeze this intent before
     -- deferring delivery so a second tap cannot mutate the first request.
-    if name == "WearSealReq" and type(request) == "table" and type(request.sealIds) == "table" then
+    if name == "RewardSupplyReq" and type(request) == "table" then
+      -- DailySupplyService sends the same mutable message for every tap.
+      request = {rewardId=request.rewardId, isRedeem=request.isRedeem}
+    elseif name == "WearSealReq" and type(request) == "table" and type(request.sealIds) == "table" then
       local captured = {}
       for k,v in pairs(request) do captured[k] = v end
       captured.sealIds = {}
@@ -766,7 +783,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     LoginData.SetSeverVersion(clientVersion)
     LoginData.SetTimeScale(1)
     LoginData.SetRefreshDaySec(dayBoundary(timestamp))
-    LoginData.SaveTimezoneOffset(0)
+    LoginData.SaveTimezoneOffset(clock and clock.timezone or 0)
     LoginData.SaveLoginData({openId = snapshot.profile.actor.openId, token = "standalone-session"})
     GuideMgr.jumpNewHand = true
     LoginMgr.InitLoginStatus()

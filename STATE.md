@@ -1,5 +1,11 @@
 # 星落单 APK 施工状态
 
+## 2026-12-16 · 时段补给
+
+- [#68](https://github.com/luckyking232/starfall-standalone/issues/68) 将「莫妮卡的支援」接入每日 05:00 日界，修正原版界面使用零时区导致的八小时时差。[规则与复验](docs/wallet-energy.md#莫妮卡的支援)列明单领、批领、回拨和上限。
+- 断网独立档四份依次领取，理性由 500 到 740。重复点击不补发，强停后已领状态保留。其他 33 个槽位的 66 份文件哈希不变。日程 0 号批领在宿主验证，其他任务、活动签到与跨日补领仍待接入。
+- [#67](https://github.com/luckyking232/starfall-standalone/pull/67) 核对[扫荡配置](docs/sweep-projection.md)。683 条标记中 95 条明确写出消耗。缺失价格、活动收益和次数重置规则仍需核验。
+
 ## 2026-12-16 · 主页招募
 
 - [#28](https://github.com/luckyking232/starfall-standalone/pull/28) 与 #29、#65 开放启程、常驻和典藏 46 选一。详见[招募规则与实测](docs/recruitment.md)。D415 保留原窗口、资产与启程优先排序，补入 D419 活动和现有表的差量。正式新旧档均不派发测试券。

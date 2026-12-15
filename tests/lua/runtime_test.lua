@@ -845,6 +845,9 @@ elseif case == "packed-calendar-cutover" or case == "packed-calendar-legacy" the
   end
 elseif case:match("^packed%-seals") then
   assert(loadfile(root .. "/tests/lua/seals_test.lua"))(case, loginWindow, menu, drain, bridgePath, read, waiter, windows)
+elseif case:match("^packed%-supply") then
+  assert(loadfile(root .. "/tests/lua/daily_supply_test.lua"))(
+    case, loginWindow, menu, drain, bridgePath, read, waiter, activeUpdates)
 elseif case:match("^packed%-gacha") then
   assert(loadfile(root .. "/tests/lua/gacha_test.lua"))(case, loginWindow, menu, drain, bridgePath, read, waiter, windows)
 elseif case:match("^packed%-growth") then

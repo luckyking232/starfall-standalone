@@ -118,7 +118,7 @@
 
 ### T22 体力恢复、购买、兑换与时段补给
 
-依赖：T03、T04。首批验收见 [#32](https://github.com/luckyking232/starfall-standalone/pull/32) 和[理性实测](wallet-energy.md)。与 T21 的时段补给共享资产，入口规则分别验。
+依赖：T03、T04。首批验收见 [#32](https://github.com/luckyking232/starfall-standalone/pull/32) 和[理性实测](wallet-energy.md)。[#68](https://github.com/luckyking232/starfall-standalone/issues/68) 接入 T21 的[时段补给](wallet-energy.md#莫妮卡的支援)，与理性恢复共享物品和时钟。
 
 - [ ] 按配置回归体力上限、自然恢复、离线累计、溢出、购买次数／价格和兑换消耗，后续接入商店与补给时再验相关入口。
 - [ ] 战斗／扫荡扣除时点、失败／退出／中断返还规则逐玩法确认，不能统一假定开战扣或胜利扣。
@@ -235,7 +235,7 @@
 
 ### T21 新手／活动／回归签到与时段补给
 
-依赖：T03、T04、T19；探险队签到归 T41。
+依赖：T03、T04、T19。维护者在 [#68](https://github.com/luckyking232/starfall-standalone/issues/68) 认领时段补给。其他活动签到分别跟进，探险队签到归 T41。
 
 - [ ] 按类型实现资格、日历／累计、缺勤／补领、回归判定、固定时段补给和奖励；不同活动期互不串。
 - [ ] 验收：E05、E06；同日重领、错过时段、跨多日／反拨、回归资格及冷启正确；资产进入统一背包／钱包。
