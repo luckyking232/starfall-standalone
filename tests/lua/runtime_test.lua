@@ -605,8 +605,7 @@ if case == "packed-wallet" or case == "packed-wallet-restart" then
     menu.click("confirm")
     loginWindow.OnShowAnimationEnd()
     drain()
-    -- Login also grants the two recruitment currencies to a fresh slot.
-    assert(#ActorData.GetItems()==22 and #ActorData.GetCardList()==4)
+    assert(#ActorData.GetItems()==20 and #ActorData.GetCardList()==4)
     query(80,0)
     assert(count(21000001)==1500 and count(21000003)==5000)
   else
@@ -846,10 +845,15 @@ elseif case == "packed-calendar-cutover" or case == "packed-calendar-legacy" the
   end
 elseif case:match("^packed%-seals") then
   assert(loadfile(root .. "/tests/lua/seals_test.lua"))(case, loginWindow, menu, drain, bridgePath, read, waiter, windows)
+elseif case:match("^packed%-gacha") then
+  assert(loadfile(root .. "/tests/lua/gacha_test.lua"))(case, loginWindow, menu, drain, bridgePath, read, waiter, windows)
 elseif case:match("^packed%-growth") then
   assert(loadfile(root .. "/tests/lua/growth_test.lua"))(case, loginWindow, menu, drain, bridgePath, read, waiter, windows)
-elseif case == "packed-gacha" or case == "packed-gacha-restart" then
-  assert(loadfile(root .. "/tests/lua/gacha_test.lua"))(case, loginWindow, menu, drain, bridgePath, read, waiter, windows)
+elseif case == "packed-progress" then
+  assert(loadfile(root .. "/tests/lua/progress_slot.lua"))("packed",loginWindow,menu,drain,bridgePath,read,waiter)
+elseif case == "packed-market" or case == "packed-market-restart" then
+  assert(loadfile(root .. "/tests/lua/market_client_test.lua"))(
+    case, loginWindow, menu, drain, bridgePath, read, waiter, userWarnings)
 elseif case == "packed-mail" or case == "packed-mail-restart" then
   assert(loadfile(root .. "/tests/lua/mail_client_test.lua"))(
     case, loginWindow, menu, drain, bridgePath, read, waiter, userWarnings, activeUpdates)

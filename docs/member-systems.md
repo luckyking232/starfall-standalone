@@ -1,6 +1,6 @@
 # 成员、徽章、事迹与探险队
 
-本批从 `test 888fc62` 开发，跟踪 [成员 #37](https://github.com/luckyking232/starfall-standalone/issues/37)、[徽章 #38](https://github.com/luckyking232/starfall-standalone/issues/38)、[探险队 #39](https://github.com/luckyking232/starfall-standalone/issues/39) 和 [事迹 #40](https://github.com/luckyking232/starfall-standalone/issues/40)。使用固定 D415 资源，保留 3 级普通新档、当前存档选择器和原始开放条件。开发验收用的高等级档不打进 APK。
+本批从 `test 888fc62` 开发，跟踪 [成员 #37](https://github.com/luckyking232/starfall-standalone/issues/37)、[徽章 #38](https://github.com/luckyking232/starfall-standalone/issues/38)、[探险队 #39](https://github.com/luckyking232/starfall-standalone/issues/39) 和 [事迹 #40](https://github.com/luckyking232/starfall-standalone/issues/40)。使用固定 D415 资源，保留 3 级普通新档、当前存档选择器和原始等级条件。开发验收用的高等级档不打进 APK。
 
 ## 从主页进入
 
@@ -13,6 +13,22 @@
 | 成员 → 刻印 | 30 | [职介穿脱与合成](seals.md)。主刻印强化和打磨 40 级开放，增幅保持关闭 |
 
 普通新档尚未通过主线自然升至 12、15、30 或 40 级。等级由存档和各玩法实际结算决定。测试时请使用隔离实例和专用测试档，勿改日常存档、系统时间或正式种子。
+
+## 主页看板与长按升级
+
+在展示选择中替换一格，返回主页会显示刚换上的成员。五格列表和当天的展示位置按档保存。旧档第一次进入时把原先从 1 起算的位置转换为 D415 从 0 起算的 `showFashionIndex`，并同步主页加载立绘所读的 `faceId`。个人资料头像 `actorHead` 单独保留。原文案 `BaseWord_cn[2033]` 说明每天自动更换成员，具体顺序由单机版约定。多个位置按列表顺序在北京时间 05:00 轮换，离线跨多天按间隔推进，回拨不重复轮换。
+
+D415 的 `CardLevelUpWindow.Open` 通过 `BaseFeature[10211]` 检查主线关卡 `50110106`。单机版保留原条件，普通升级在 3 级开放，长按连续升级还需通过主线 1-6。原手势按住 0.5 秒启动，每 0.125 秒预览一级，松手或到达限制时按累计数量结算。
+
+`python -m pytest -q tests/test_growth.py` 使用隔离档和原窗口回调。`watch`、`legacy` 和 `playlist` 检查第一个展示位从菲尼斯换成辉夜后，主页加载参数同步、单位置和多位置旧档迁移、冷启动、跨日和回拨。`locked` 和 `hold` 分别预置主线当前关卡 1-6 和 1-7，由原版入口判定长按是否开放。通过 1-6 的档位用同一触点在尼莉莎升级按钮上连续触发五次，检查预览期间不写档、松开结算到 6 级、资源扣除和读档。宿主用例模拟触摸与渲染接口，设备操作需单独验证。
+
+## 换装、升级后返回列表
+
+D415 的成员列表将排序好的成员交给详情页，列表和左右轮播会保留同一批成员对象。从详情页返回时，`CardListWindow.RefreshUI` 先重绘可见项。如果顶部还有可觉醒等提醒，且玩家没有选中提醒筛选，窗口会继续使用原来的列表。提醒数为零时会重新取列表，这会掩盖旧数据问题。
+
+`StandaloneGrowth` 在写入成功、原客户端处理 `CardUpdateNotify` 时，按账号、成员实例和配置编号核对已有成员，将解码后的完整数据写回原对象，然后由原服务广播。新增与移除成员仍交给原版处理。用于比较前后变化的存档数据与界面对象分开保存。换装不会改动主页看板。
+
+复测时保留两名可觉醒成员，进入罗蕾娜的衣装页，穿戴「长夜序曲」。依次检查返回详情、返回列表、重新点开详情三个位置，再换回初始衣装。全程不要切换筛选或回到主页。升级后也应立即显示新等级。`tests/test_growth.py` 的 `outfit` 用例检查连续换装时广播、列表、详情和重启后的显示数据，`tap`、`breach` 和 `fashion` 分别覆盖升级、突破觉醒与解锁衣装。
 
 ## 成员的持久字段与显示值
 

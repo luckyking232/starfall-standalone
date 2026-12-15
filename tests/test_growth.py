@@ -10,13 +10,29 @@ from tools.project_inputs import REFERENCE_ROOT, ROOT
 from tools.toolchain import lua_command
 
 
-@pytest.mark.parametrize("mode", ["tap", "breach", "fashion", "reject"])
+@pytest.mark.parametrize("mode", [
+    "tap", "locked", "hold", "watch", "legacy", "playlist", "breach", "fashion", "outfit", "reject",
+])
 def test_growth_across_original_services(tmp_path, mode):
     directory = tmp_path / "StarfallStandalone"
     (directory / "diagnostics").mkdir(parents=True)
     seed = ROOT / "config/local-seed.json"
     (tmp_path / "o").write_bytes(compose(ROOT / "runtime", seed))
     profile = json.loads(seed.read_text(encoding="utf-8"))
+    if mode == "outfit":
+        profile["actor"]["level"] = 15
+        profile["cards"].append(dict(cardUid=5, cardId=10000223, level=1, grade=0, quality=0,
+                                     exp=0, ownFashionIds={"12002233": 1797195500}))
+    if mode in ("hold", "locked"):
+        cleared = 6 if mode == "hold" else 5
+        profile["scenes"][0].update(currentStage=50110101+cleared, totalPassed=cleared)
+    if mode in ("watch", "legacy", "playlist"):
+        profile["cards"].append(dict(cardUid=5, cardId=10000131, level=1, grade=0, quality=0,
+                                     exp=0, ownFashionIds={"12001313": 1797195500}))
+        if mode != "watch":
+            # Before this fix the selected list persisted, but the home face
+            # stayed at the seed value and the first position was saved as 1.
+            profile["actor"]["showFashionIds"] = [12001313] if mode == "legacy" else [12001313, 12001011]
     if mode in ("breach", "fashion"):
         profile["actor"]["level"] = 15
         profile["cards"][0].update(level=29 if mode == "breach" else 70,

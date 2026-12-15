@@ -20,20 +20,70 @@ local function mailbox(draft, codec)
   return draft.mail
 end
 
+-- D415 MailWindow resolves icons by id, but opens detail pages by tuple type.
 -- A grant must have exactly the same interpretation as the attachment preview.
 -- In particular, never skip an empty token or accept partial lists.
+local ITEM, CARD, BADGE, FASHION = 1, 2, 3, 4
+local tables = {"BaseItem", "BaseCard", "BaseBadge", "BaseFashion"}
+-- As in tools/progress_roster.lua, a table row alone isn't enough to
+-- preview a member. Two listed outfits have no frozen D415 model assets.
+local function playable(id, base)
+  local entry = TableData.GetConfig(id, "BaseCardHandBook", true)
+  local face = base.fashion_id and TableData.GetConfig(base.fashion_id, "BaseFashion", true)
+  return entry and entry.show_type == 1 and face and face.card_id == id and face.show_spine and face.spd
+    and TableData.GetConfig(id*1000, "BaseCardQualityUp", true)
+    and TableData.GetConfig(base.grow_model_id*1000+1, "BaseCardLevelUp", true)
+end
+
 local function attachments(text)
   if type(text) ~= "string" then return end
   local list = {}
   if text == "" then return list end
   for token in (text .. "|"):gmatch("([^|]*)|") do
-    local id, count = token:match("^1:(%d+):(%d+)$")
-    id, count = tonumber(id), tonumber(count)
+    local kind, id, count = token:match("^([1234]):(%d+):(%d+)$")
+    kind, id, count = tonumber(kind), tonumber(id), tonumber(count)
     if not integer(id, 1) or id > 0x7fffffff or not integer(count, 1) then return end
     if count > 0x7fffffff then return nil, "ITEM_OVERFLOW" end
-    list[#list+1] = {tupleType=ProtoEnum.TUPLE_TYPE.ITEM, itemId=id, count=count}
+    if (kind == CARD or kind == FASHION) and count ~= 1 then return end
+    local cfg = TableData.GetConfig(id, tables[kind], true)
+    if not cfg then return nil, "INVALID_ITEM" end
+    if kind == CARD then
+      if not playable(id, cfg) then return nil, "INVALID_MEMBER" end
+    elseif kind == FASHION then
+      local card = cfg.card_id and TableData.GetConfig(cfg.card_id, "BaseCard", true)
+      if not card or card.fashion_id == id or not playable(cfg.card_id, card)
+          or not cfg.show_spine or not cfg.spd or id == 12002024 or id == 12002034 then
+        return nil, "INVALID_FASHION"
+      end
+    end
+    list[#list+1] = {tupleType=kind, itemId=id, count=count}
   end
   return list
+end
+
+-- A previously settled expiry cannot be undone by moving the device clock back.
+local function effective(profile, now)
+  return math.max(now, profile.clock and profile.clock.seen or 0)
+end
+
+local function live(row, now)
+  return row.expireStamp == 0 or row.expireStamp > now
+end
+
+local function reservedFashions(draft, now)
+  local reserved = {}
+  for key in pairs(draft.unboundFashions or {}) do reserved[tonumber(key)] = true end
+  for _, card in ipairs(draft.cards or {}) do
+    for key in pairs(card.ownFashionIds or {}) do reserved[tonumber(key)] = true end
+  end
+  for _, row in ipairs(draft.mail and draft.mail.mails or {}) do
+    if not row.fetched and live(row, now) then
+      for _, entry in ipairs(attachments(row.attachment) or {}) do
+        if entry.tupleType == FASHION then reserved[entry.itemId] = true end
+      end
+    end
+  end
+  return reserved
 end
 
 local strings = {"identify", "title", "senderName", "content", "attachment", "extra"}
@@ -96,8 +146,18 @@ function Mail.send(draft, fields, now, codec)
   local text = fields.attachment or ""
   local list, code = attachments(text)
   if not list then return nil, code or "INVALID_MAIL" end
+  -- A three-part extra value overrides the visible quantity in MailWindow.
+  if fields.extra and fields.extra:match("^[^|]*|[^|]*|[^|]*$") then return nil, "INVALID_MAIL" end
+  local reserved, badges = nil, 0
   for _, grant in ipairs(list) do
-    if not TableData.GetConfig(grant.itemId, "BaseItem", true) then return nil, "INVALID_ITEM" end
+    if grant.tupleType == FASHION then
+      reserved = reserved or reservedFashions(draft, effective(draft, now))
+      if reserved[grant.itemId] then return nil, "FASHION_OWNED" end
+      reserved[grant.itemId] = true
+    elseif grant.tupleType == BADGE then
+      badges = badges + grant.count
+      if badges > TableData.GetConfig(70010032, "BaseFixed").int_value then return nil, "BADGE_FULL" end
+    end
   end
   local state = mailbox(draft, codec)
   local uid = state.nextUid
@@ -118,24 +178,32 @@ function Mail.send(draft, fields, now, codec)
 end
 
 local function grant(draft, list, shared, allocate, now, codec)
-  local batch, code = shared.wallet.apply(draft, {}, list, shared, allocate, now)
-  if not batch then return nil, code end
-  local rewards, reason = shared.wallet.rewardTuples(batch)
+  local rewards, reason
+  local assets, seen, grants = false, {}, {}
+  for _, entry in ipairs(list) do
+    local kind, id = entry.tupleType, entry.itemId
+    -- A wardrobe purchase after delivery must not block this letter or
+    -- other attachments in the same claim-all.
+    if kind ~= FASHION or (not seen[id] and not shared.rewards.ownsFashion(draft, id)) then
+      if kind == FASHION then seen[id] = true end
+      if kind ~= ITEM then assets = true end
+      grants[#grants+1] = entry
+    end
+  end
+  if #grants == 0 then return codec.array() end
+  if assets then
+    rewards, reason = shared.rewards.apply(draft, {}, grants, shared, allocate, now)
+  else
+    local batch, code = shared.wallet.apply(draft, {}, grants, shared, allocate, now)
+    if not batch then return nil, code end
+    rewards, reason = shared.wallet.rewardTuples(batch)
+  end
   if not rewards then return nil, reason end
   local drops = codec.array()
   for i, tuple in ipairs(rewards) do
-    drops[i] = {item=tuple, changeItem=codec.array(), isNew=false}
+    drops[i] = {item=tuple, changeItem=codec.array(), isNew=tuple.tupleType ~= ITEM}
   end
   return drops
-end
-
--- A previously settled expiry cannot be undone by moving the device clock back.
-local function effective(profile, now)
-  return math.max(now, profile.clock and profile.clock.seen or 0)
-end
-
-local function live(row, now)
-  return row.expireStamp == 0 or row.expireStamp > now
 end
 
 function Mail.deadline(profile)
@@ -216,6 +284,11 @@ function Mail.bind(replies, profile, write, codec, shared)
       uids[i] = row.mailUid
     end
     return {fetchedUidLst=uids, items=drops}
+  end, function(_, _, saved)
+    local result = saved.receipt.result
+    if not saved.replayed and #result.items == 0 and #result.fetchedUidLst > 0 and FloatTipsUtil then
+      FloatTipsUtil.ShowWarnTips("衣装已拥有，邮件已领取")
+    end
   end)
 
   write("DeleteMailReq", function(draft, request, _, _, now)

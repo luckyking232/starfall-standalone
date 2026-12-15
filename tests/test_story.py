@@ -11,8 +11,10 @@ from tools.project_inputs import REFERENCE_ROOT, ROOT
 from tools.toolchain import lua_command
 
 
-@pytest.mark.parametrize("scenario", ["handbook", "gallery", "plots"])
+@pytest.mark.parametrize("scenario", ["handbook", "gallery", "plots", "review"])
 def test_story_original_services_and_restart(tmp_path, scenario):
+    if scenario == "review" and not (REFERENCE_ROOT / "StoryWindow.lua").exists():
+        pytest.skip("Run python -m tools.prepare_resources to exercise the D415 story window")
     (tmp_path / "StarfallStandalone/slots/2").mkdir(parents=True)
     for phase in ("play", "restart"):
         run = subprocess.run(

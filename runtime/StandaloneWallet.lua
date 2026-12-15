@@ -116,6 +116,10 @@ function Wallet.apply(draft, costs, grants, shared, allocate, now)
   if shared.guild and shared.guild.onSpend and draft.guild and #spent > 0 then
     shared.guild.onSpend(draft, spent, now, shared.clock)
   end
+  if shared.passport then
+    local ok, reason = shared.passport.track(draft, now, spent, granted)
+    if not ok then return nil, reason end
+  end
   return {spent=spent, granted=granted}
 end
 
@@ -144,6 +148,35 @@ function Wallet.rewardTuples(batch)
     tuple.count = tuple.count + count
   end
   return rewards
+end
+
+-- D415's GetDiamondConvertValue reads this same tuple. The original bag
+-- serializes a missing selector as tostring(nil). This is a single exchange,
+-- even if a window will then submit a separate purchase from its callback.
+function Wallet.exchangeCrystal(draft, request, shared, allocate, now, json)
+  local crystal, opal = 21000002, 21000001
+  local source = TableData.GetConfig(crystal, "BaseItem", true)
+  local rate = source and type(source.effect_value) == "string"
+      and tonumber(source.effect_value:match("^1:21000001:(%d+)$"))
+  if not integer(rate) or rate <= 0 or source.type ~= ProtoEnum.ITEM_TYPE.RECHARGE_DIAMOND
+      or draft.actor.level < (source.useLevel or 0)
+      or not integer(request.itemUid) or request.itemUid <= 0
+      or not integer(request.count) or request.count <= 0
+      or (request.params ~= nil and request.params ~= "" and request.params ~= "nil") then
+    return nil, "INVALID_ITEM"
+  end
+  -- UseItemRsp carries an int32 ItemTuple even though balances are int64.
+  if request.count > 0x7fffffff // rate then return nil, "ITEM_OVERFLOW" end
+  local kind = ProtoEnum.TUPLE_TYPE.ITEM
+  local costs = {{tupleType=kind, itemId=crystal, uid=request.itemUid, count=request.count}}
+  local gains = {{tupleType=kind, itemId=opal, count=request.count * rate}}
+  local batch, reason = Wallet.apply(draft, costs, gains, shared, allocate, now)
+  if not batch then return nil, reason end
+  local rewards, code = Wallet.rewardTuples(batch)
+  if not rewards then return nil, code end
+  local drops = json.array()
+  drops[1] = {item=rewards[1], changeItem=json.array(), isNew=false}
+  return {items=drops}
 end
 
 function Wallet.bind(replies, profile, write, json, shared)

@@ -308,6 +308,59 @@ local function restoreCardSync(_, _, saved)
   if ActorData and ActorData.GetCardSyncKey() == nil then ActorData.SetCardSyncKey(saved.revision) end
 end
 
+-- D415's first tab is selected on entry. Its OpenMainPlot returns nothing
+-- when GetPlotData finds no cleared stages, so the tab cannot even be
+-- selected again after leaving it. Render a locked cover in that case only.
+-- Never add the preview to mainData, ActorData or the slot's unlock list.
+local installed
+function Story.install(trace)
+  local ok, window = pcall(require, "StoryWindow")
+  if not ok or type(window) ~= "table" or type(GetStory_StoryWindowUis) ~= "function" then
+    if trace then trace("story-window-unavailable") end
+    return false
+  end
+  if installed == window then return true end
+  local controls, open, init = GetStory_StoryWindowUis, window.OpenMainPlot, window.InitBtn
+  -- StoryWindow owns the controls until OnClose. Do not keep a disposed
+  -- FairyGUI tree (or its previous slot's callbacks) alive after closing.
+  local view = setmetatable({}, {__mode="v"})
+  GetStory_StoryWindowUis = function(parent)
+    local ui = controls(parent)
+    view.main = ui.Main
+    return ui
+  end
+  local function explain()
+    FloatTipsUtil.ShowWarnTips("通关主线 1-1 后可回看剧情")
+  end
+  window.InitBtn = function()
+    init()
+    -- The renderer already selected the book automatically. Add feedback
+    -- after that first selection, leaving its normal tab switch intact.
+    local chapters = StoryMgr.plotData.mainData
+    if view.main and (not chapters or #chapters == 0) then
+      local tabs = view.main.TabRegion.TabList
+      if tabs.numChildren > 0 then tabs:GetChildAt(0).onClick:Add(explain) end
+    end
+  end
+  window.OpenMainPlot = function()
+    local main = StoryMgr.plotData.mainData
+    if main and #main > 0 then return open() end
+    local chapter = config(70110001, "BaseStoryChapter")
+    if not view.main or not chapter then return end
+    local panel = view.main.MainPlotReview
+    local preview = {name=chapter.name, name_english=function() return "通关 1-1 后解锁" end}
+    StoryMgr.InitTab({preview}, panel.Tab1Region.TabBtnList, function()
+      panel.c1Ctr.selectedIndex = 0
+      panel.MainPlotPic.PicLoader.url = UIUtil.GetResUrl(chapter.icon)
+      panel.MainPlotPic.WordTxt.text = "通关 1-1 后解锁"
+      panel.MainPlotPic.root.onClick:Set(explain)
+    end, 0)
+    return true
+  end
+  installed = window
+  return true
+end
+
 function Story.bind(replies, profile, write, json, shared)
   replies.GetStoryListReq = function(_, context)
     -- ActorData only appends IDs on this response. A slot switch must also
