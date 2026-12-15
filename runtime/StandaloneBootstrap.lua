@@ -395,6 +395,10 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
 
   local function prepareAt(now)
     return function(draft, allocate)
+      -- A slot that predates the recruitment module gains its pity counters
+      -- and the local ticket grant inside the session write, so the session
+      -- itself stays the only revision.
+      if shared.gacha then shared.gacha.migrate(draft, shared) end
       return settle(draft, allocate, shared, now)
     end
   end
@@ -493,6 +497,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     EXCHANGE_CODE_INVALID = "兑换码无效",
     EXCHANGE_CODE_USED = "兑换码已使用",
     INVALID_GROWTH = "请检查成员等级、消耗与开放条件",
+    INVALID_GACHA = "请检查招募卡池、消耗与保底状态",
     MEMBER_CAP = "已达当前阶段上限",
     INVALID_SKILL = "技能未解锁或已达上限",
     INVALID_FASHION = "衣装尚未获得或不属于该成员",
@@ -679,7 +684,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
       if shared then shared.syncKey = 1 end
       snapshot, failure = menu.slots:beginSession(previousRevision, timestamp, shared and prepareAt(timestamp))
     else
-      snapshot, failure = store:beginSession(previousRevision)
+      snapshot, failure = store:beginSession(previousRevision, nil, shared and prepareAt(timestamp))
     end
     if current ~= generation then return end
     if not snapshot then return failLogin(failure) end
