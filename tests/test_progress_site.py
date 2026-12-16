@@ -167,9 +167,9 @@ def test_real_ledger_distinguishes_scope_and_historical_artefacts():
     assert features["RUN-07"]["device"]["records"] == ["wallet-device", "supply-device"]
     opening = features["GAME-01"]
     assert opening["implementation"] == "available"
-    assert opening["host"]["records"] == ["opening-host"]
-    assert opening["device"]["records"] == ["opening-device"]
-    assert "1-2" in opening["title"] and "1-3" in opening["boundary"]
+    assert opening["host"]["records"] == ["journey-host", "opening-host"]
+    assert opening["device"]["records"] == ["journey-device", "opening-device"]
+    assert "25 章" in opening["title"] and "287 关" in opening["boundary"]
     assert features["GAME-02"]["implementation"] == "available"
     assert features["GAME-02"]["host"]["records"] == ["recruitment-host", "passport-draws-host"]
     assert features["GAME-02"]["device"]["records"] == ["recruitment-device", "passport-draws-device"]

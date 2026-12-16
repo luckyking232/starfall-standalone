@@ -1,4 +1,4 @@
-"""Opening stages through the D415 plot, battle, adventure and item services."""
+"""D415 plot, battle, chapter progression, growth and item services."""
 import json
 import subprocess
 import sys
@@ -12,7 +12,10 @@ from tools.toolchain import lua_command
 
 def test_mainline_rules_without_resources():
     tables = {}
-    for name, ids in (("BaseStage", [50110101, 50110102]), ("BaseChapter", [50000101])):
+    for name, ids in (
+        ("BaseStage", [50110101, 50110102, 50110109]),
+        ("BaseChapter", range(50000101, 50000105)),
+    ):
         source = json.loads((ROOT / "tools" / f"{name}.json").read_bytes())
         tables[name] = {str(i): source[str(i)] for i in ids}
     subprocess.run([lua_command(), "-E", "tests/lua/mainline_rules.lua"], cwd=ROOT,
@@ -30,7 +33,7 @@ def test_mainline_opening(tmp_path, phase):
         next(i for i in profile["items"] if i["itemId"] == 21000004)["count"] = 4
         (directory / "profile.json").write_text(
             json.dumps(dict(schema=1, session=0, revision=1, profile=profile)), encoding="utf-8")
-    for step in (["play", "fight", "restart"] if phase == "play" else ["poor"]):
+    for step in (["play", "fight", "restart", "continue"] if phase == "play" else ["poor"]):
         case = "packed-mainline-" + step
         run = subprocess.run(
             [lua_command(), "tests/lua/runtime_test.lua", str(ROOT), str(REFERENCE_ROOT),

@@ -42,12 +42,16 @@ return function(directory)
   -- System.IO is unavailable. Do not model an API the device cannot use.
   CS.System.IO.Directory.GetDirectories = nil
   package.preload.Home_HomeWindowByName = function()
-    GetHome_HomeWindowUis = function(parent) return {root = parent} end
+    GetHome_HomeWindowUis = function(parent)
+      local adventure = newObject("button")
+      adventure:AddChild(newObject("label")).name = "PlotNameTxt"
+      return {root = parent, Main = {MiddleZone = {AdventureBtn = adventure}}}
+    end
     return true
   end
   function ui.attach()
     home = newObject("home")
-    GetHome_HomeWindowUis(home)
+    ui.controls = GetHome_HomeWindowUis(home)
     assert(ui.get("active-slot"), "home must identify the active save")
   end
   local function search(node, name)

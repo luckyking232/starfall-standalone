@@ -41,9 +41,10 @@ local revision, session, storageError, dispatches = 1, 0, nil, {}
 local stored = Json.decode(Json.encode(seed))
 local navigation = case:match("^navigation%-") ~= nil
 local restart = case == "restart" or case == "navigation-restart"
-if navigation and case ~= "navigation-first" and not restart then
+local navigationLevels = {["navigation-level2"]=2, ["navigation-level3"]=3, ["navigation-higher"]=5}
+if navigation and case ~= "navigation-first" and case ~= "navigation-conflict" and not restart then
   stored.actor.createStamp, stored.actor.exp = 1796983346, 7
-  stored.actor.level = case == "navigation-higher" and 5 or 1
+  stored.actor.level = navigationLevels[case] or 1
   stored.settings = '{"localOption":true}'
   stored.extra = {keep = "profile extension", id = 9007199254740993}
   if case == "navigation-invalid-schema" then stored.schema = 2 end
@@ -84,7 +85,9 @@ end
 local function dispatch(req)
   dispatches[#dispatches + 1] = req.op
   local failure = storageError
-  if case == "navigation-conflict" and req.op == "save" then failure = "REVISION_CONFLICT" end
+  if case == "navigation-conflict" and req.op == "save" and #dispatches == 2 then
+    failure = "REVISION_CONFLICT"
+  end
   if not failure then
     if req.op == "beginSession" then
       revision, session = revision + 1, session + 1
@@ -410,7 +413,16 @@ local function drain()
   end
 end
 
-local function checkOriginalNavigation()
+local function checkOriginalNavigation(level)
+  assert(ActorData.GetLevel() == level)
+  for _, id in ipairs({originalFeatures.HOME_ADVENTURE, originalFeatures.ADVENTURE_STORY}) do
+    assert(EnterClampUtil.WhetherToEnter(id, false))
+  end
+  for _, id in ipairs({originalFeatures.HOME_SUMMON, originalFeatures.HOME_SHOP,
+      originalFeatures.HOME_STORY, originalFeatures.CARD_LEVELUP}) do
+    assert(EnterClampUtil.WhetherToEnter(id, false) == (level >= 3),
+      "navigation must preserve the original feature gate for " .. id)
+  end
   local environment = setmetatable({FEATURE_ENUM = originalFeatures,
     SOUND_EVENT_ENUM = {COMMON_BACK = "back"}, GuideData = {CanShowCaption = function() return false end}},
     {__index = _G})
@@ -500,7 +512,8 @@ if case == "packed-wallet" or case == "packed-wallet-restart" then
     EnergyService.GetEnergyRecoverInfoReq()
     drain()
     assert(EnergyData.info, "missing GetEnergyRecoverInfoRsp.info")
-    assert(EnergyData.info.curEnergy==expected and EnergyData.info.energyRecoverLimit==90)
+    assert(EnergyData.info.curEnergy==expected)
+    assert(EnergyData.info.energyRecoverLimit==TableData.GetConfig(ActorData.GetLevel(),"BasePlayerLevelUp").max_energy)
     assert(EnergyData.info.maxBuyTimes==8 and EnergyData.info.curBuyTimes==bought)
     assert(count(21000004)==expected and #waiter.waitMsgTable==0 and not waiting)
   end
@@ -528,6 +541,8 @@ if case == "packed-wallet" or case == "packed-wallet-restart" then
     for i, value in ipairs({30,120,30,60,120,300}) do assert(energy.rateOf(21110000+i)==value) end
     assert(not energy.rateOf(21000024))
     -- Legacy ledger counted cards only. Items already exist above lastUid.
+    -- This recovery case needs the 90-point cap. The second slot stays at level 1.
+    p.actor.level = 3
     p._store.lastUid = 4
     for _, row in ipairs(p.items) do if row.itemId==21000004 then row.count=20 end end
     p.items[#p.items+1] = {itemId=21110004,itemUid=501,uin=10001,count=1,expireStamp=now+7200}
@@ -607,6 +622,7 @@ if case == "packed-wallet" or case == "packed-wallet-restart" then
     drain()
     assert(#ActorData.GetItems()==20 and #ActorData.GetCardList()==4)
     query(80,0)
+    assert(ActorData.GetLevel()==1 and EnergyData.info.energyRecoverLimit==80)
     assert(count(21000001)==1500 and count(21000003)==5000)
   else
     if state()._store.slotName~="Medicine" then error("wrong save") end
@@ -873,6 +889,19 @@ elseif case:match("^packed%-growth") then
 elseif case == "packed-progress" then
   assert(loadfile(root .. "/tests/lua/progress_slot.lua"))("packed",loginWindow,menu,drain,bridgePath,read,waiter)
 elseif case == "packed-market" or case == "packed-market-restart" then
+  if case == "packed-market" then
+    -- Keep both market saves eligible for the shop and passport before login.
+    local create, slot = menu.create, 0
+    function menu.create(name)
+      create(name)
+      slot = slot + 1
+      local path = bridgePath .. (slot == 1 and "" or "slots/" .. slot .. "/") .. "profile.json"
+      local doc = Json.decode(read(path))
+      assert(doc.profile.actor.level == 1)
+      doc.profile.actor.level = 3
+      write(path, Json.encode(doc))
+    end
+  end
   assert(loadfile(root .. "/tests/lua/market_client_test.lua"))(
     case, loginWindow, menu, drain, bridgePath, read, waiter, userWarnings)
 elseif case == "packed-mail" or case == "packed-mail-restart" then
@@ -1054,7 +1083,8 @@ elseif case == "packed-slots" then
   assert(not Net.IsConnect())
   loginWindow.OnShowAnimationEnd()
   drain()
-  assert(beginHome == 2 and ActorData.GetLevel() == 3 and read(main) == firstBytes)
+  assert(beginHome == 2 and ActorData.GetLevel() == 1 and read(main) == firstBytes)
+  assert(not EnterClampUtil.WhetherToEnter(originalFeatures.HOME_SUMMON, false))
   menu.attach()
   menu.click("manage-saves")
   menu.click("logout")
@@ -1137,7 +1167,7 @@ elseif packed then
     os.rename = function(source, destination)
       if destination == main then
         writes = writes + 1
-        if writes == 2 then return nil, "session publish interrupted", 5 end
+        if writes == 1 then return nil, "session publish interrupted", 5 end
       end
       return rename(source, destination)
     end
@@ -1180,8 +1210,9 @@ elseif packed then
     if case == "packed-backup-session-failure" then
       assert(#userWarnings == 2 and userWarnings[2]:find("读写失败", 1, true))
       assert(beginHome == 0 and not Net.IsConnect() and LoginMgr.canTouch)
-      local partial = Json.decode(read(main))
-      assert(partial.session == 4 and partial.revision == 8)
+      -- Session entry is the first publication, so a failed rename leaves
+      -- the original backup as the only readable snapshot.
+      assert(read(main) == before and read(backup) == other)
       loginWindow.ClickEnterGame()
       menu.choose()
       drain()
@@ -1191,11 +1222,13 @@ elseif packed then
     local saved = Json.decode(read(main))
     assert(saved.profile._store.schema == 1 and saved.profile.extra.id == 9007199254740993)
     assert(Json.isArray(saved.profile.items))
-    assert(ActorData.GetLevel() == 3 and ActorData.GetCreateStamp() == 1796983346)
-    assert(saved.revision == (case == "packed-restart" and 10 or 9))
+    assert(ActorData.GetLevel() == 1 and ActorData.GetCreateStamp() == 1796983346)
+    assert(saved.profile.actor.level == 1)
+    assert(saved.revision == (case == "packed-restart" and 9 or 8))
     assert(saved.session == (case == "packed-restart" and 6 or 5))
     if recovery then
-      assert(#userWarnings == (case == "packed-backup" and 1 or 2))
+      local expected = case == "packed-backup" and 1 or case == "packed-backup-session-failure" and 3 or 2
+      assert(#userWarnings == expected)
       assert(clock >= 2, "the loading screen covered the recovery warning")
     else
       assert(#userWarnings == 0)
@@ -1260,10 +1293,18 @@ elseif case == "navigation-conflict" or case == "navigation-invalid-schema" then
   loginWindow.OnShowAnimationEnd()
   drain()
   assert(beginHome == 0 and not Net.IsConnect() and not waiting and session == 0,
-    "failed navigation migration must stop before login and session increment")
+    "failed profile verification or first login save must stop before session entry")
   assert(revision == 1 and Json.encode(stored) == preLoginProfile)
   assert(table.concat(dispatches, ",") == (conflict and "load,save" or "load"))
   assert(read(bridgePath .. "diagnostics/lua.log"):find(conflict and "REVISION_CONFLICT" or "INVALID_PROFILE", 1, true))
+  if conflict then
+    loginWindow.ClickEnterGame()
+    drain()
+    assert(beginHome == 1 and session == 1 and revision == 3)
+    assert(table.concat(dispatches, ",") == "load,save,load,save,beginSession")
+    assert(stored.actor.createStamp > 0 and stored.actor.level == 1)
+    checkOriginalNavigation(1)
+  end
 elseif case == "broken-storage" or case == "broken-seed" then
   local reason = "STORE_FAILURE"
   if case == "broken-storage" then
@@ -1299,17 +1340,17 @@ else
   assert(bootstrapOpens == 0, "same-process readiness should skip the recovery URI")
   assert(session == (restart and 2 or 1))
   if navigation then
-    checkOriginalNavigation()
-    assert(ActorData.GetLevel() == (case == "navigation-higher" and 5 or 3))
+    local level = navigationLevels[case] or 1
+    checkOriginalNavigation(level)
+    assert(stored.actor.level == level)
     assert(type(MusicPlaybackData.GetPlaylist()) == "table" and type(MusicPlaybackData.GetFavorites()) == "table")
-    local saves = case == "navigation-first" or case == "navigation-legacy"
-    assert(table.concat(dispatches, ",") == (saves and "load,save,beginSession" or "load,beginSession"))
     if case == "navigation-first" then
-      assert(seed.actor.level == 3, "new local accounts must start with the original navigation unlocked")
-    elseif not restart then
-      local expected = Json.decode(preLoginProfile)
-      expected.actor.level = ActorData.GetLevel()
-      assert(Json.encode(stored) == Json.encode(expected), "migration changed other profile data")
+      assert(seed.actor.level == 1 and stored.actor.exp == 0)
+      assert(table.concat(dispatches, ",") == "load,save,beginSession")
+    else
+      assert(table.concat(dispatches, ",") == "load,beginSession")
+      assert(stored.actor.exp == 7 and stored.actor.createStamp == 1796983346)
+      if not restart then assert(Json.encode(stored) == preLoginProfile, "login changed an existing profile") end
     end
   end
   if case == "refusal" then

@@ -16,6 +16,7 @@ BADGE_TABLES = ["BaseBadge", "BaseBadgeAttribute", "BaseBadgeLevelUp", "BaseBadg
 TOWER_TABLES = ["BaseTowerMap"]
 RAIDBOSS_TABLES = ["BaseRaidBossReward"]
 SELECTORS = {
+    "expedition": ["BaseExpedition", "BaseExpeditionMap", "BaseExpeditionReward", "BaseExpeditionRobot"],
     "badges": BADGE_TABLES,
     "tower": TOWER_TABLES,
     "raidboss": RAIDBOSS_TABLES,

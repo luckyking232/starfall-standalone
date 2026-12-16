@@ -1,6 +1,6 @@
 # 每日历练与团队资历
 
-[任务 #78](https://github.com/luckyking232/starfall-standalone/issues/78) 接入原版「每日历练」入口。团队等级达到 8 级后，从主页活动栏进入。普通新档保持 3 级，主线从 3 级到 8 级的推进仍待接入。开发验收使用独立达标档。
+[任务 #78](https://github.com/luckyking232/starfall-standalone/issues/78) 接入原版「每日历练」入口。团队等级达到 8 级后，从主页活动栏进入。普通 1 级档通过[主线 3-3](mainline.md)即可达到条件。以下记录保留功能初次验收使用的独立档。
 
 ## 做委托
 
