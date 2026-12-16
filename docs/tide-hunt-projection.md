@@ -1,30 +1,51 @@
-# 潮汐魔物猎场的场景与奖励
+# 213 潮汐「魔物猎场」：协议字段事实与配置对接
 
-[认领 #100](https://github.com/luckyking232/starfall-standalone/issues/100) · Lenfoled 提供初稿。本页按 D415 的 `AbyssExploreConst`、`TideDungeonService`、`TideDungeonData`、`TideWindow` 和 `TideRewardWindow` 核对开发依据。战斗与领取接口尚待单机接入。
+- 供数方：协议/数据组（Lenfoled）
+- 对口：上游任务表 213（潮汐魔物猎场）——协议字段 + 配置数据，reference-only
+- 依据：PR-1 协议 schema（10801-10825 活动段）+ 固定版配置表导出（lua54vm 管线）
+- 附件：`tools/` 2 张活动小游戏配置表 JSON
 
-## 三类场景
+## 一、协议面（活动通用段 10801-10825）
 
-| 页签 | Proto 枚举 | 章节 | 关卡 |
+| 消息号 | 名称 | 请求 | 响应 |
 | --- | --- | --- | --- |
-| 水 | MANOR_WATER (61) | 50001001 | 50180001–50180003 |
-| 火 | MANOR_FIR (62) | 50001002 | 50180011–50180013 |
-| 木 | MANOR_WOOD (63) | 50001003 | 50180021–50180023 |
+| 10801 / 110801 | GetActivityAllReq / Rsp | 空包 | `repeated ActivitySignIn signInAct(1)`（签到活动）, `repeated ActivityStage stageAct(2)`（关卡活动）, `repeated ActivitySearch searchAct(3)`, `ActivityReturn returnAct(4)`, `repeated ActivityTurnTable turnAct(5)`（转盘）, `ActivityTurnTableRound roundAct(6)` |
+| 10802 / 110802 | ActivitySignInReq / Rsp | 活动签到 | 签到结果 |
+| 10806 / 110806 | GetAllBannerReq / Rsp | 活动 banner | banner 列表 |
+| 10807 / 110807 | GetOpActivityByIdReq / Rsp | 按 id 查活动 | 活动详情 |
+| 10814 / 110814 | GetActivityReviewInfoReq / Rsp | 回归活动 | `unlockList(2)`, `boughtItem(3)`（已购商品） |
+| 10819 / 110819 | ActivityGetGameTopRankReq / Rsp | 小游戏排行 | 排行 |
+| 10825 / 110825 | ActivityGetStageDropMultiReq / Rsp | 关卡掉落多倍 | 掉落 |
 
-- `AbyssTideDungeon` 指向这三个场景。查询走 1501 / 101501，`GetSceneInfoReq.sceneTypes` 传场景编号列表。客户端只缓存应答 sceneInfos 中对应的三种场景，按 sceneType 更新。
-- 从 currentChapter 查 `BaseChapter.stages`，以 currentStage 在列表中的位置判断前面的关卡已过。当前关为 0 时全章通过。rewardedStages 记录已经领取的关卡编号，通关和领奖分开。
-- `FetchSceneStageRewardReq` 走 1508 / 101508。单领用 stageId(1)，批量用 stageIdLst[](2)。窗口收集已过且未领的编号。应答包含 stageId(1)、rewards[](2，ItemTuple)、rewardedStages[](3)。更新已领列表并刷新红点。
-- 每种场景的三关依次使用 `2::56`、`2::70`、`2::84` 条件，时限 3,600 帧。九个敌组均指定一座建筑，未列普通怪物。建筑编号 13320011 至 13320231 对应的九行在 D415 的 BaseBuilding 中均可查到。奖励窗口展示 first_reward，每关 40 欧泊、25,000 金币和 20、20、30 份物品 21010103 中对应的一档。
+活动通用结构：ActivitySignIn（签到）、ActivityStage（关卡活动）、ActivitySearch、ActivityReturn、ActivityTurnTable（转盘）。
 
-## 与活动小游戏的区别
+## 二、配置表语义（2 表）
 
-原投稿中的两张表已经随[深渊探索资料](manor-projection.md)入库。210 行 `BaseActivityGameMap` 和 44 行 `BaseActivityGameMonster` 与库内数据语义一致，且两表的 game_id 没有交集。潮汐窗口查阅的是场景章节与关卡，不能据这两张表推断潮汐排期或用活动签到、小游戏排行代替关卡领取。
+| 表 | 行数 | 语义 |
+| --- | --- | --- |
+| BaseActivityGameMap | 210 | 小游戏地图（70910001）：game_id、item_site（物品分布 `|区域:数量|`） |
+| BaseActivityGameMonster | — | 小游戏怪物 |
 
-## 复验
+## 三、消费链路（离线投影建议）
 
-```console
-python -m tools.extract_mainline_config --check
-python -m tools.extract_mainline_config --manor --check
-python -m pytest -q tests/test_tide_config.py tests/test_manor_config.py
+```
+10801 GetActivityAll -> signInAct + stageAct + searchAct + returnAct + turnAct
+10802 ActivitySignIn -> 活动签到（BaseActivityCheckIn 九档）
+10807 GetOpActivityById -> 按 actId 查活动详情（含潮汐猎场）
+10819 ActivityGetGameTopRank -> 小游戏排行
+10825 ActivityGetStageDropMulti -> 关卡多倍掉落
 ```
 
-第一条复验章节、关卡、敌组和地图，第二条复验已有的庄园及活动小游戏快照。
+要点：
+1. **活动容器**：10801 GetActivityAll 是活动总入口——按 actId 分发到各玩法（签到/关卡/转盘/回归）
+2. **小游戏地图**：BaseActivityGameMap.item_site 定义物品分布（`|区域:数量|` 竖线分隔）
+3. 潮汐猎场属活动关卡类——ActivityStage + BaseActivityGameMap/Monster
+4. 活动期次由 BaseActivitySchedule 控制（活动日历）
+
+## 四、数据边界声明
+
+1. 2 表为固定版导出；`__fn__` 文本引用透传即可
+2. 活动通用协议（10801-10825）覆盖所有活动玩法——潮汐/旧日/寻路等小游戏共用
+3. BaseActivityGameMonster 未逐一展开字段，按 BaseMonster 惯例
+4. 第六位成员参考实现（activity.py 22KB）覆盖活动查询/签到/活动商店——「复刻和转盘不完整」
+5. 活动数值（BaseActivity* 系列）为本地约定，需按固定版复核
