@@ -1,0 +1,15 @@
+{
+  "50831111": {"back_ground":"RogueBuild01:Map_1","group_id":101,"id":50831111,"layer_index":1,"map_path":"RogueBuild01:Map_101","name":{"__fn__":["T",80272111]}},
+  "50831112": {"back_ground":"RogueBuild01:Map_1","group_id":101,"id":50831112,"layer_index":1,"map_path":"RogueBuild01:Map_102","name":{"__fn__":["T",80272112]}},
+  "50831113": {"back_ground":"RogueBuild01:Map_1","group_id":101,"id":50831113,"layer_index":1,"map_path":"RogueBuild01:Map_103","name":{"__fn__":["T",80272113]}},
+  "50831121": {"back_ground":"RogueBuild01:Map_2","group_id":101,"id":50831121,"layer_index":2,"map_path":"RogueBuild01:Map_201","name":{"__fn__":["T",80272121]}},
+  "50831122": {"back_ground":"RogueBuild01:Map_2","group_id":101,"id":50831122,"layer_index":2,"map_path":"RogueBuild01:Map_202","name":{"__fn__":["T",80272122]}},
+  "50831123": {"back_ground":"RogueBuild01:Map_2","group_id":101,"id":50831123,"layer_index":2,"map_path":"RogueBuild01:Map_203","name":{"__fn__":["T",80272123]}},
+  "50831131": {"back_ground":"RogueBuild01:Map_3","group_id":101,"id":50831131,"layer_index":3,"map_path":"RogueBuild01:Map_301","name":{"__fn__":["T",80272131]}},
+  "50831132": {"back_ground":"RogueBuild01:Map_3","group_id":101,"id":50831132,"layer_index":3,"map_path":"RogueBuild01:Map_302","name":{"__fn__":["T",80272132]}},
+  "50831133": {"back_ground":"RogueBuild01:Map_3","group_id":101,"id":50831133,"layer_index":3,"map_path":"RogueBuild01:Map_303","name":{"__fn__":["T",80272133]}},
+  "50831141": {"back_ground":"RogueBuild01:Map_4","group_id":101,"id":50831141,"layer_index":4,"map_path":"RogueBuild01:Map_401","name":{"__fn__":["T",80272141]}},
+  "50831142": {"back_ground":"RogueBuild01:Map_4","group_id":101,"id":50831142,"layer_index":4,"map_path":"RogueBuild01:Map_402","name":{"__fn__":["T",80272142]}},
+  "50831151": {"back_ground":"RogueBuild01:Map_5","group_id":101,"id":50831151,"layer_index":5,"map_path":"RogueBuild01:Map_501","name":{"__fn__":["T",80272151]}},
+  "50831161": {"back_ground":"RogueBuild01:Map_6","group_id":101,"id":50831161,"layer_index":6,"map_path":"RogueBuild01:Map_S001","name":{"__fn__":["T",80272161]}}
+}
