@@ -1,0 +1,18 @@
+{
+  "50861001": {"group_id":101,"icon":"ItemIcon:gold1","id":50861001,"name":{"__fn__":["T",80276001]},"score_unit":"200|400|600|800|1000|1200","sort":1,"type":1},
+  "50861002": {"group_id":101,"icon":"ItemIcon:gold1","id":50861002,"name":{"__fn__":["T",80276002]},"score_unit":"20","sort":2,"type":2},
+  "50861003": {"group_id":101,"icon":"ItemIcon:gold1","id":50861003,"name":{"__fn__":["T",80276003]},"score_unit":"40","sort":3,"type":3},
+  "50861004": {"group_id":101,"icon":"ItemIcon:gold1","id":50861004,"name":{"__fn__":["T",80276004]},"score_unit":"40","sort":6,"type":4},
+  "50861005": {"group_id":101,"icon":"ItemIcon:gold1","id":50861005,"name":{"__fn__":["T",80276005]},"score_unit":"80","sort":7,"type":5},
+  "50861006": {"group_id":101,"icon":"ItemIcon:gold1","id":50861006,"name":{"__fn__":["T",80276006]},"score_unit":"120","sort":8,"type":6},
+  "50861007": {"group_id":101,"icon":"ItemIcon:gold1","id":50861007,"name":{"__fn__":["T",80276007]},"score_unit":"1|0.6","type":7},
+  "50861008": {"group_id":101,"icon":"ItemIcon:gold1","id":50861008,"name":{"__fn__":["T",80276015]},"score_unit":"1|1","type":15},
+  "50861009": {"group_id":101,"icon":"ItemIcon:gold1","id":50861009,"name":{"__fn__":["T",80276016]},"score_unit":"1|1.4","type":16},
+  "50861010": {"group_id":101,"icon":"ItemIcon:gold1","id":50861010,"name":{"__fn__":["T",80276008]},"score_unit":"100|2","type":8},
+  "50861011": {"group_id":101,"icon":"ItemIcon:gold1","id":50861011,"name":{"__fn__":["T",80276009]},"score_unit":"10","sort":5,"type":9},
+  "50861012": {"group_id":101,"icon":"ItemIcon:gold1","id":50861012,"name":{"__fn__":["T",80276010]},"score_unit":"0.2","sort":9,"type":10},
+  "50861013": {"group_id":101,"icon":"ItemIcon:gold1","id":50861013,"name":{"__fn__":["T",80276011]},"score_unit":"0.8","sort":10,"type":11},
+  "50861014": {"group_id":101,"icon":"ItemIcon:gold1","id":50861014,"name":{"__fn__":["T",80276012]},"score_unit":"20","sort":4,"type":12},
+  "50861015": {"group_id":101,"icon":"ItemIcon:gold1","id":50861015,"name":{"__fn__":["T",80276013]},"score_unit":"0.8","type":13},
+  "50861016": {"group_id":101,"icon":"ItemIcon:gold1","id":50861016,"name":{"__fn__":["T",80276014]},"score_unit":"-40","type":14}
+}
