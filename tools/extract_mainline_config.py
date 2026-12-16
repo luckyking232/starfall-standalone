@@ -17,6 +17,13 @@ TOWER_TABLES = ["BaseTowerMap"]
 SELECTORS = {
     "badges": BADGE_TABLES,
     "tower": TOWER_TABLES,
+    "rogue": [
+        "BaseRogueCardAttribEnhance", "BaseRogueChapter", "BaseRogueDifficulty",
+        "BaseRogueEnding", "BaseRogueEvent", "BaseRogueLevel",
+        "BaseRogueNode", "BaseRogueNodeReward", "BaseRoguePool",
+        "BaseRogueScore", "BaseRogueTalent", "BaseRogueTheme",
+        "BaseRogueTreasure",
+    ],
     "seals": [
         "BaseSeal", "BaseSealBigAddUp", "BaseSealBigLevelUp",
         "BaseSealBigQualityUp", "BaseSealJob", "BaseSealOnHookLevel",
