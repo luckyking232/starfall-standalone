@@ -17,6 +17,14 @@ TOWER_TABLES = ["BaseTowerMap"]
 SELECTORS = {
     "badges": BADGE_TABLES,
     "tower": TOWER_TABLES,
+    "story-modes": [
+        "BaseArenaLevel", "BaseArenaMap", "BaseArenaRankReward",
+        "BaseArenaRobot", "BaseArenaTargetRule", "BaseStory",
+        "BaseStoryCg", "BaseStoryCgChapter", "BaseStoryChapter",
+        "BaseStoryMonster", "BaseStoryMonsterCamp", "BaseStoryRelation",
+        "BaseWorldBoss", "BaseWorldBossPhase", "BaseWorldBossReward",
+        "BaseWorldBossSpawn",
+    ],
     "manor": [
         "BaseActivityGameMap", "BaseActivityGameMonster", "BaseManorEvent",
         "BaseManorGoTo", "BaseManorGrid", "BaseManorLevelUp",

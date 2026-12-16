@@ -54,6 +54,7 @@ jobs:
           tests/test_package_apk.py tests/test_resource_chunks.py tests/test_prepare_resources.py
           tests/test_apk_directory.py tests/test_progress_site.py
           tests/test_mainline_config.py tests/test_badge_config.py tests/test_tower_config.py
+          tests/test_story_modes_config.py
           tests/test_manor_config.py
           tests/test_rogue_config.py
           tests/test_seal_config.py
