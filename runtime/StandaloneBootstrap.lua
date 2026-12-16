@@ -62,10 +62,11 @@ function Bootstrap.migrateLegacy(profile, json)
   return true
 end
 
--- Direct entry skips the tutorial. Keep low-level windows navigable without
--- elevating the team or bypassing the level/stage checks of any game system.
 local function enterHome(finish)
-  ActorData.UpdateOpenFeature({FEATURE_ENUM.JUMP_HOME, FEATURE_ENUM.JUMP_DETAIL, FEATURE_ENUM.JUMP_BACK})
+  -- Only pre-tutorial saves need the early-navigation compatibility override.
+  if GuideMgr.jumpNewHand or not GuideMgr.PlayGuideProcess then
+    ActorData.UpdateOpenFeature({FEATURE_ENUM.JUMP_HOME, FEATURE_ENUM.JUMP_DETAIL, FEATURE_ENUM.JUMP_BACK})
+  end
   finish()
 end
 
@@ -226,9 +227,11 @@ local function settle(draft, allocate, shared, now)
     if not events then return nil, reason end
   end
   if shared.guild then shared.guild.settle(draft, now) end
+  if shared.encounters then shared.encounters.settle(draft,shared,now) end
   if shared.player then shared.player.settle(draft, shared, now) end
   if shared.mainline then shared.mainline.settle(draft, shared.json) end
   if shared.dailyTasks then shared.dailyTasks.settle(draft, shared, now) end
+  if shared.carnival then shared.carnival.settle(draft,shared,now) end
   if shared.growth and shared.growth.prepareHome then shared.growth.prepareHome(draft, shared, now) end
   return shared.energy.settle(draft, shared, allocate, now)
 end
@@ -244,6 +247,7 @@ function Bootstrap.bind(replies, snapshot, json, modules, shared)
         local now = context.now or (shared and shared.clock:now())
         local result, code = apply(draft, request, context.session, allocate, now)
         if result and shared then
+          if shared.carnival then shared.carnival.progress(draft,shared,now,name,request,result,snapshot.profile) end
           local settled, failure = settle(draft, allocate, shared, now)
           if not settled then return nil, failure end
         end
@@ -281,6 +285,21 @@ function Bootstrap.bind(replies, snapshot, json, modules, shared)
     end)
   end
   for _, module in ipairs(modules) do module.bind(replies, snapshot.profile, write, json, shared) end
+  -- The level-40 home window asks for a single overview even when the manor
+  -- tutorial is locked. Reuse the mode reads from this exact slot revision.
+  -- Do not invent manor completion or a second copy of any activity state.
+  if shared and shared.encounters and shared.towers then
+    replies.GetFeatureScheduleReq=function(_,context)
+      local overview={}
+      local reads={limitChallenge="GetLimitChallengeInfoReq",dailyTask="GetCommonTaskInfoReq",
+        arena="ArenaGetAllReq",bossInfo="GetBossInfoReq",supplyInfo="GetSupplyInfoReq",
+        worldBoss="GetWorldBossAllInfoReq"}
+      for field,name in pairs(reads) do
+        if replies[name] then overview[field]=replies[name]({},context) end
+      end
+      return overview
+    end
+  end
 end
 
 function Bootstrap.install(store, trace, menu, json, modules, shared)
@@ -296,6 +315,24 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     Proto.MsgName.CheckItemEnoughRsp = "CheckItemEnoughRsp"
   end
   local loginWindow = require("LoginWindow")
+  -- D415 ships the 2005 command pair and its consumers, but no wire
+  -- descriptors. Add only those two messages to the local codec.
+  if shared and shared.encounters and rawget(Proto.MsgNameByID,2005)=="QuickBossChallengeReq"
+      and not Proto.Schema:find("message QuickBossChallengeRsp",1,true) and not shared.quickCodec then
+    local extended=[[
+syntax = "proto3";
+message QuickBossChallengeReq { int32 stage = 1; int32 count = 2; }
+message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
+]]
+    local parser=require("Protoc")
+    if parser.new then
+      parser=parser.new()
+      -- DropTuple is already registered in the game's protobuf state.
+      parser.typemap[".DropTuple"]=11
+    end
+    assert(parser:load(extended,"standalone-quick-boss.proto"))
+    shared.quickCodec=true
+  end
   local waiter = require("MsgWaiter")
   local codes = ProtoEnum.RET_CODE
   local replies, generation, starting, skipAutoLogin = nil, 0, false, false
@@ -428,6 +465,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     net.msgSequence = net.msgSequence + 1
     dispatch(responseId, name, envelope, current)
   end
+  if shared and shared.social then shared.socialPush=push end
   local function project(snapshot, cards, fashions)
     if not cards then cards, fashions = makeCards(snapshot.profile, shared) end
     replies = buildReplies(snapshot.profile, cards, fashions, dayBoundary)
@@ -460,12 +498,14 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
   local function publish(saved, name)
     local previousExpiry, previousUid, oldStamp = mailDue, nextMailUid, dailyStamp
     local cards, fashions = project(saved)
+    if name=="CreateActorReq" then return true end
     local trainingChanged = shared.dailyTasks and dailyStamp and oldStamp ~= dailyStamp
     local battle = name == "ChallengeStageReq" and saved.receipt.result
     local firstClear = battle and battle.firstPass and battle.sceneType == ProtoEnum.SCENE_TYPE.MAIN_LINE
     local material = name == "SweepStageReq" or (battle and battle.win and shared.dungeons
       and shared.dungeons.supports(battle.sceneType))
-    local teamChanged = (trainingChanged and name == "CommonTaskRewardReq" or firstClear or material)
+    local tower = battle and battle.win and battle.sceneType==2
+    local teamChanged = (trainingChanged and name == "CommonTaskRewardReq" or firstClear or material or tower)
         and (ActorData.GetLevel() ~= saved.profile.actor.level or ActorData.GetExp() ~= saved.profile.actor.exp)
     if (firstClear or teamChanged) and not saved.replayed and shared.clearHomeStage then
       local scene = saved.profile.scenes[1]
@@ -488,10 +528,19 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     if shared.seals then shared.seals.publish(saved.profile, name, change) end
     if shared.growth then shared.growth.sync(saved, cards, fashions, shared, push) end
     if shared.player then shared.player.sync(saved.profile, name, push) end
+    if shared.encounters then shared.encounters.sync(saved.profile,name,push,saved) end
+    if shared.carnival then shared.carnival.sync(saved,name,push,replies) end
+    if shared.towers and not saved.replayed then
+      if battle and battle.sceneType==2 and battle.win then
+        push("GetSceneInfoRsp",replies.GetSceneInfoReq({sceneTypes={2}}))
+      elseif battle and battle.sceneType==10 then
+        push("GetLimitChallengeInfoRsp",replies.GetLimitChallengeInfoReq({},{now=saved.profile.clock.seen}))
+      end
+    end
     if teamChanged and EnergyData and EnergyData.info then
       push("GetEnergyRecoverInfoRsp", replies.GetEnergyRecoverInfoReq())
     end
-    if teamChanged and (name == "CommonTaskRewardReq" or material) and shared.mainline then
+    if teamChanged and (name == "CommonTaskRewardReq" or material or tower) and shared.mainline then
       push("GetSceneInfoRsp", replies.GetSceneInfoReq({sceneTypes={ProtoEnum.SCENE_TYPE.MAIN_LINE}}))
     end
     if firstClear and not saved.replayed then
@@ -536,6 +585,8 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
       end
       if shared.growth and shared.growth.refreshHome then shared.growth.refreshHome(saved.profile) end
       if shared.guild then shared.guild.refresh(saved.profile, now, push) end
+      if shared.encounters then shared.encounters.refresh(replies,now,push) end
+      if shared.carnival then shared.carnival.refresh(replies,now,push) end
       if shared.shop then shared.shop.refresh(replies, now, push) end
       if shared.purchase then shared.purchase.refresh(saved.profile, shared, now) end
       if shared.passport then shared.passport.refresh(replies, now, push) end
@@ -679,9 +730,20 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     MAINLINE_REWARD_LOCKED = "请通关后按顺序领取章节奖励",
     DUNGEON_LOCKED = "请先达到等级要求并通关前置关卡",
     DUNGEON_SWEEP_LOCKED = "请先完成该关卡再扫荡",
+    TOWER_LOCKED = "请检查楼层、前置关卡与当前开放时间",
+    CARNIVAL_LOCKED = "请检查委托进度和领取状态",
+    GUIDE_INVALID = "当前引导步骤无效",
+    PACKAGE_NOT_SALEABLE = "该物品无法在背包出售",
+    ENERGY_LIMIT = "理性已达上限",
+    SOCIAL_REPORT = "单机模拟，无法向平台举报",
+    SOCIAL_TARGET = "请选择可用的本地 NPC",
+    SOCIAL_LOCKED = "该社交功能尚未解锁",
+    SOCIAL_LIMIT = "本地名单已满",
+    SOCIAL_INVALID = "请检查消息或好友状态",
   }
 
   local function localSend(name, request, onResponse, onError, sequence, resend)
+    if name=="CreateActorReq" then request={} end
     -- SealMgr reuses the live socket list. Freeze this intent before
     -- deferring delivery so a second tap cannot mutate the first request.
     if name == "SetProfileDisplayCardsReq" and type(request) == "table" and type(request.cardIds) == "table" then
@@ -689,6 +751,10 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
       local ids = {}
       for k,v in pairs(request.cardIds) do ids[k] = v end
       request = {cardIds=ids}
+    elseif name == "ReportOperateRecordReq" and type(request) == "table" and type(request.values)=="table" then
+      local values={}
+      for i,v in pairs(request.values) do values[i]=v end
+      request={opType=request.opType,values=values}
     elseif name == "RewardSupplyReq" and type(request) == "table" then
       -- DailySupplyService sends the same mutable message for every tap.
       request = {rewardId=request.rewardId, isRedeem=request.isRedeem}
@@ -717,6 +783,8 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
         localSend(name, request, onResponse, onError, sequence, true)
       end, sequence, onResponse, onError)
     end
+    -- Combat tutorials freeze Unity time while the player selects a skill.
+    -- MsgWaiter still uses real time, so dispatch must use the same clock.
     LeanTween.delayedCall(0.001, function()
       if not active() then return end
       if not (responseName and replies and replies[name]) then
@@ -780,7 +848,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
       if not active() then return end
       dispatch(responseId, responseName, envelope, current)
       if after and active() and not pcall(after) then trace("refresh-error " .. name) end
-    end)
+    end):setIgnoreTimeScale(true)
   end
 
   local function failLogin(reason)
@@ -846,6 +914,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     project(snapshot, cards, fashions)
     if shared and shared.growth then shared.growth.start(shared, snapshot, cards, fashions) end
     if shared and SettingUtil then SettingUtil.savedSetting = {} end
+    if shared and shared.options then shared.options.install() end
     -- The stock gift cache merges each reply, so drop the previous slot first.
     if shared and shared.shop and ShopData and ShopData.ClearData then ShopData.ClearData() end
     starting = true
@@ -858,7 +927,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     LoginData.SetRefreshDaySec(dayBoundary(timestamp))
     LoginData.SaveTimezoneOffset(clock and clock.timezone or 0)
     LoginData.SaveLoginData({openId = snapshot.profile.actor.openId, token = "standalone-session"})
-    GuideMgr.jumpNewHand = true
+    GuideMgr.jumpNewHand = not (shared and shared.tutorial and shared.tutorial.enabled(snapshot.profile))
     LoginMgr.InitLoginStatus()
     waiter.HideWaitingWindow()
     local connected, connectFailure = xpcall(net.OnConnected, debug.traceback)

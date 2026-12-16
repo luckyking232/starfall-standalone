@@ -123,9 +123,9 @@ local function prepare(profile, request, session, shared, now)
       or not stage or not stage.map_id
       or stage.chapter_type ~= request.sceneType then return nil, "INVALID_FORMATION" end
   if request.sceneType ~= scene.MAIN_LINE then
-    local dungeons=shared and shared.dungeons
+    local dungeons=shared and (request.sceneType==2 and shared.towers or shared.dungeons)
     if not dungeons or not dungeons.supports(request.sceneType) then return nil,"INVALID_FORMATION" end
-    local allowed,reason=dungeons.current(profile,request,now)
+    local allowed,reason=dungeons.current(profile,request,now,shared)
     if not allowed then return nil,reason end
   end
   session.prepareMap, session.prepareStage = stage.map_id, stage.id
@@ -179,6 +179,7 @@ function Teams.bind(replies, profile, write, json, shared)
   end)
   replies.ExitStagePrepareReq = function(request, context)
     if request.sceneType ~= ProtoEnum.SCENE_TYPE.MAIN_LINE and not
+        (shared and shared.towers and request.sceneType==2) and not
         (shared and shared.dungeons and shared.dungeons.supports(request.sceneType)) then
       return nil, "INVALID_FORMATION"
     end

@@ -1,5 +1,13 @@
 # 星落单 APK 施工状态
 
+## 2026-12-16 · 新手流程、长线玩法与本地互动
+
+- [#118](https://github.com/luckyking232/starfall-standalone/issues/118) 新建档按原登录分支播序章，走布阵、总攻、升级、首抽和再次出战。新档起点为团队 1 级。保留已有档的进度，不补播。详见[流程与录像定位](docs/onboarding.md)。
+- [#113](https://github.com/luckyking232/starfall-standalone/issues/113) [无底裂隙与限时挑战](docs/towers.md)接入 200 关与 25 期各 10 关。[#114](https://github.com/luckyking232/starfall-standalone/issues/114) [公会委托](docs/carnival.md)共 60 项、20 档奖励。依赖深渊探索的收集目标明示为单机改派。
+- [#115](https://github.com/luckyking232/starfall-standalone/issues/115) [幻象禁地、噩梦投影、荣耀之地和好友切磋](docs/encounters.md)使用客户端战斗结果。[#116](https://github.com/luckyking232/starfall-standalone/issues/116) [好友、聊天与排行](docs/social.md)均为单机模拟。
+- [#117](https://github.com/luckyking232/starfall-standalone/issues/117) [背包、设置与看板摆拍](docs/options.md)支持 23 种随机包和 4 种定量合成。原摆拍入口无实现，单机拍照接在看板位置编辑页。
+- [断网操作记录与证据范围](docs/qa-113-118.md)区分了普通档、独立高等级档及宿主受控模拟。旧档原件和备份共 86 份哈希不变。
+
 ## 2026-12-16 · 物资补给
 
 - [#111](https://github.com/luckyking232/starfall-standalone/issues/111) 接通[五类物资补给](docs/material-dungeons.md)的 12 张地图、61 关。5 级开放货币试炼、战术演练，7 级开放素材收集、职阶突破，9 级开放技能修行。首胜后可重打和派遣。通关与扫荡均推进每日历练。

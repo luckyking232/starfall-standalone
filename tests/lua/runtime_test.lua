@@ -319,12 +319,14 @@ Application, RuntimePlatform = {platform = 1}, {Android = 1, IPhonePlayer = 2}
 SystemInfo = {graphicsDeviceID = 0, graphicsDeviceVendorID = 0}
 LuaUtil = {GetDeviceId = function() return "host-fixture" end, GetChannel = function() return "host-fixture" end}
 LeanTween = {delayedCall = function(delay, callback)
+  local unscaled=false
   queue[#queue + 1] = function()
+    assert(Time.timeScale~=0 or unscaled,"local dispatch paused in tutorial")
     hostTick(delay)
     Time.realtimeSinceStartup = clock
     callback()
   end
-  return {setIgnoreTimeScale = function(_, ignore) assert(ignore == true) end}
+  return {setIgnoreTimeScale = function(_, ignore) assert(ignore == true); unscaled=true end}
 end}
 UpdateManager = {AddRegularUpdateWithParams = function() end, AddRegularUpdate = function() end,
   AddUpdateHandler = function(callback) activeUpdates[callback] = true end,
@@ -334,7 +336,7 @@ SettingUtil = {ParseSetting = function() end, UpdateFPS = function() end}
 RedDotData = {Init = function() end, Clear = function() end}
 RedDotMgr = {UpdateNode = function() end}
 RED_DOT_DATA_TYPE = {CARD = 1, ADVENTURE = 2}
-GuideMgr = {Init = function() end, ClearData = function() end}
+GuideMgr = {Init = function() end, ClearData = function() end, NeedShowSpecialGuide = function() return false end}
 function T(id) return tostring(id) end
 function PrintTable() end
 function printError() end

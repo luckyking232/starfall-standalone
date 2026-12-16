@@ -48,7 +48,7 @@ def compose(runtime: Path, seed: Path) -> bytes:
                 "StandaloneClock", "StandaloneBootstrap",
                 "StandaloneSlots", "StandaloneSaveMenu", "StandaloneSaveView", "StandaloneMembers", "StandaloneTeams",
                 "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild",
-                "StandaloneGuildBattle", "StandaloneMainline", "StandaloneDungeons", "StandaloneSeals", "StandaloneSealSynthesis",
+                "StandaloneGuildBattle", "StandaloneMainline", "StandaloneDungeons", "StandaloneTutorial", "StandaloneTowers", "StandaloneCarnival", "StandaloneEncounters", "StandaloneSocial", "StandaloneOptions", "StandaloneSeals", "StandaloneSealSynthesis",
                 "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop",
                 "StandalonePassport", "StandalonePurchase", "StandaloneMarketView",
                 "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign",
@@ -107,6 +107,12 @@ local ok, failure = xpcall(function()
     source += "  local GuildBattle = " + module("StandaloneGuildBattle") + "\n"
     source += "  local Mainline = " + module("StandaloneMainline") + "\n"
     source += "  local Dungeons = " + module("StandaloneDungeons") + "\n"
+    source += "  local Tutorial = " + module("StandaloneTutorial") + "\n"
+    source += "  local Towers = " + module("StandaloneTowers") + "\n"
+    source += "  local Carnival = " + module("StandaloneCarnival") + "\n"
+    source += "  local Encounters = " + module("StandaloneEncounters") + "\n"
+    source += "  local Options = " + module("StandaloneOptions") + "\n"
+    source += "  local Social = " + module("StandaloneSocial") + "\n"
     source += "  local Seals = " + module("StandaloneSeals") + "\n"
     source += "  local Synthesis = " + module("StandaloneSealSynthesis") + "\n"
     source += '''  local function validate(profile)
@@ -119,10 +125,12 @@ local ok, failure = xpcall(function()
       and Shop.valid(profile, json) and Passport.valid(profile, json) and Purchase.valid(profile, json)
       and Gacha.valid(profile, json, GachaCatalog)
       and Daily.valid(profile, json) and Dungeons.valid(profile, json)
+      and Tutorial.valid(profile, json) and Towers.valid(profile, json) and Social.valid(profile, json)
+      and Carnival.valid(profile, json) and Encounters.valid(profile, json) and Options.valid(profile, json)
       and Supply.valid(profile, json) and InitialSign.valid(profile, json) and Player.valid(profile, json)
   end
   local function factory(id)
-    return Store.new(root, json, seed, mkdir, validate, Bootstrap.migrateLegacy, id)
+    return Store.new(root, json, seed, mkdir, validate, Bootstrap.migrateLegacy, id, Tutorial.create)
   end
   local slots = Slots.new(factory)
   local clock = Clock.new()
@@ -133,14 +141,16 @@ local ok, failure = xpcall(function()
     rewards=Rewards, shop=Shop, passport=Passport, purchase=Purchase, marketView=MarketView, trace=trace,
     gachaCatalog=GachaCatalog, supply=Supply, initialSign=InitialSign, stagePassed=Bootstrap.stagePassed,
     refreshActivity=Supply.refreshHome, player=Player, dailyTasks=Daily, battle=GuildBattle, mainline=Mainline,
-    dungeons=Dungeons,
+    dungeons=Dungeons, tutorial=Tutorial, towers=Towers, social=Social,
+    options=Options, carnival=Carnival, encounters=Encounters,
     growth=Growth, members=Members, teams=Teams, badges=Badges, badgeRules=Badges.localRules,
     story=Story, guild=Guild, seals=Seals, sealSynthesis=Synthesis, sealRules=Synthesis.localRules,
     limits={[Energy.ENERGY_ITEM]=Energy.overflow}}
   shared.card = function(profile, id) return Growth.card(profile, id, shared) end
   Bootstrap.install(factory(1), trace, Menu.new(slots, View, trace), json,
     {Members, Teams, Wallet, Energy, Growth, Badges, Story, Guild, Mainline, Dungeons, GuildBattle, Seals, Mail,
-      Rewards, Shop, Passport, Purchase, Gacha, Supply, InitialSign, Player, Packages, Daily}, shared)
+      Rewards, Shop, Passport, Purchase, Gacha, Supply, InitialSign, Player, Packages, Daily, Tutorial, Towers,
+      Carnival, Encounters, Social, Options}, shared)
 end, debug.traceback)
 if not ok then
   trace("entry-error " .. tostring(failure))

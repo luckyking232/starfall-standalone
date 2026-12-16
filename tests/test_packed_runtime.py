@@ -57,7 +57,7 @@ def fixture(tmp_path, bootstrap):
     for name in ("StandaloneJson", "StandaloneItems", "StandaloneClock", "StandaloneSlots", "StandaloneSaveMenu",
                  "StandaloneSaveView", "StandaloneWallet", "StandaloneEnergy", "StandaloneMembers",
                  "StandaloneTeams", "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild",
-                 "StandaloneGuildBattle", "StandaloneMainline", "StandaloneDungeons", "StandaloneSeals", "StandaloneSealSynthesis",
+                 "StandaloneGuildBattle", "StandaloneMainline", "StandaloneDungeons", "StandaloneTutorial", "StandaloneTowers", "StandaloneCarnival", "StandaloneEncounters", "StandaloneSocial", "StandaloneOptions", "StandaloneSeals", "StandaloneSealSynthesis",
                  "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop",
                  "StandalonePassport", "StandalonePurchase", "StandaloneMarketView",
                  "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign",

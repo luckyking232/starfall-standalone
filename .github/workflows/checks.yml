@@ -72,6 +72,9 @@ jobs:
           tests/test_daily_tasks.py::test_daily_task_rules_without_resources
           tests/test_mainline.py::test_mainline_rules_without_resources
           tests/test_material_dungeons.py::test_material_rules_without_resources
+          tests/test_onboarding.py::test_guide_progress_without_resources
+          tests/test_options.py::test_options[isolated]
+          tests/test_social.py::test_social[isolated]
           tests/test_build_packed.py::test_large_offsets_keep_exact_integers_and_the_original_video_entry
           tests/test_build_packed.py::test_duplicate_packed_key_is_rejected
           tests/test_build_packed.py::test_append_verifies_unityfs_prefix_and_the_input_digest

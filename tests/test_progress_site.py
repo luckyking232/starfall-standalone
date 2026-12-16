@@ -202,6 +202,36 @@ def test_real_ledger_distinguishes_scope_and_historical_artefacts():
     assert features["GAME-14"]["implementation"] == "available"
     assert features["GAME-14"]["host"]["records"] == ["training-host"]
     assert features["GAME-14"]["device"]["records"] == ["training-device"]
+    new_features = {
+        "GAME-16": ("无底裂隙", "towers-host"),
+        "GAME-17": ("限时挑战", "towers-host"),
+        "GAME-18": ("公会委托", "carnival-host"),
+        "GAME-19": ("幻象禁地", "encounters-host"),
+        "GAME-20": ("噩梦投影", "encounters-host"),
+        "GAME-21": ("荣耀之地", "encounters-host"),
+        "GAME-22": ("好友", "social-host"),
+        "GAME-23": ("随机", "random-packages-host"),
+        "GAME-24": ("设置", "options-host"),
+        "GAME-25": ("序章", "onboarding-host"),
+    }
+    for identity, (title, record) in new_features.items():
+        feature = features[identity]
+        assert title in feature["title"]
+        assert feature["host"]["outcome"] == "verified"
+        assert record in feature["host"]["records"]
+        assert records[record]["kind"] == "host" and records[record]["result"] == "verified"
+        assert feature["implementation"] == "available"
+        assert feature["device"]["outcome"] == "verified"
+        assert feature["device"]["records"]
+        for device_id in feature["device"]["records"]:
+            assert records[device_id]["kind"] == "device"
+            assert records[device_id]["result"] == "verified"
+    assert "单机改派" in features["GAME-18"]["boundary"]
+    assert "受控" in records["encounters-host"]["summary"]
+    assert "暂不消耗" not in features["GAME-13"]["boundary"]
+    assert "未恢复强制" not in data["milestone"]["boundary"]
+    for word in ("随机礼包", "物品出售", "嘉年华"):
+        assert word not in features["GAME-04"]["summary"]
     assert records["mumu-navigation"]["result"] == "verified"
     assert records["mumu-early"]["result"] == "withdrawn"
     assert records["migration-build"]["kind"] == "build"

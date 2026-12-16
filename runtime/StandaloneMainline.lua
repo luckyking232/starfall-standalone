@@ -62,6 +62,9 @@ end
 -- The two standard PvE modes share live battle setup, validation and replay
 -- protection. Their progression and reward policies remain separate.
 local function current(p, req, now, shared)
+  if shared.towers and shared.towers.supports(req.sceneType) then
+    return shared.towers.current(p,req,now,shared)
+  end
   if shared.dungeons and shared.dungeons.supports(req.sceneType) then
     return shared.dungeons.current(p, req, now)
   end
@@ -104,10 +107,14 @@ end
 local function start(p, req, session, allocate, now, shared, json)
   local stage, code = current(p, req, now, shared)
   if not stage then return nil, code end
+  if req.sceneType==10 and shared.towers then
+    return shared.towers.start(p,req,session,allocate,now,shared,json)
+  end
   if stage.type ~= 1 or req.simulate or req.quickBattle or session.guildPrepare
       or session.prepareStage ~= stage.id or session.prepareMap ~= stage.map_id
       or not stage.monster_group_list or #stage.monster_group_list ~= 1 then return nil, INVALID end
-  if not shared.wallet.check(p, shared.rewards.append(stage.cost), shared, now) then
+  local freeTower = req.sceneType == 2 and not stage.cost
+  if not freeTower and not shared.wallet.check(p, shared.rewards.append(stage.cost or {}), shared, now) then
     return nil, "ITEM_NOT_ENOUGH"
   end
   local valid, reason = shared.teams.formation(p, req, session, json)
@@ -225,10 +232,14 @@ function Mainline.bind(replies, profile, write, json, shared)
       row.win = true
     else
       local active = stage.type == 1 and session.mainBattle
-      if not active or active.stamp > now or active.init.seqId ~= key.seqId
+      if not active or active.init.simulate or active.stamp > now or active.init.seqId ~= key.seqId
           or active.init.stageId ~= stage.id or BattleMgr and BattleMgr.isPlotBattle then return nil, INVALID end
       local result, won = shared.battle.resolve(active, incoming, json)
       if not result then return nil, INVALID end
+      if key.sceneType==10 and shared.towers then
+        local ok,err=shared.towers.finish(p,active,result,won,key.abort,now,shared)
+        if not ok then return nil,err end
+      end
       row.win, row.init, row.data = won, active.init, {}
       for k,v in pairs(incoming.battleData) do if k ~= "initData" then row.data[k] = v end end
     end
@@ -236,6 +247,8 @@ function Mainline.bind(replies, profile, write, json, shared)
       local ok, failure
       if key.sceneType == ProtoEnum.SCENE_TYPE.MAIN_LINE then
         ok, failure = advance(p, stage, base, index, row, allocate, now, shared, json)
+      elseif shared.towers and shared.towers.supports(key.sceneType) then
+        ok, failure = shared.towers.win(p,stage,row,allocate,now,shared)
       else
         ok, failure = shared.dungeons.win(p, stage, row, allocate, now, shared)
       end
@@ -256,7 +269,10 @@ function Mainline.bind(replies, profile, write, json, shared)
     local response, code, after, saved = finish({seqId=req.seqId, sceneType=req.sceneType,
       stageId=req.stageId, abort=req.abort == true, win=req.win}, ctx)
     incoming = nil
-    if response and not saved.replayed then ctx.session.mainBattle = nil end
+    if response and not saved.replayed then
+      ctx.session.mainBattle = nil
+      if req.sceneType==10 then ctx.session.prepareMap,ctx.session.prepareStage=nil,nil end
+    end
     return response, code, after, saved
   end
 end
