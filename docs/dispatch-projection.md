@@ -1,30 +1,45 @@
-# 荒野巡逻队派遣
+# 232 荒野巡逻队派遣：协议字段事实与配置对接
 
-[认领 #99](https://github.com/luckyking232/starfall-standalone/issues/99) · Lenfoled 提供初稿与三张表。本文按 D415 的 Proto、`ExploreAFKService`、`ExploreAFKWindow` 核对。仅提供开发参考，未开放离线派遣。
+- 供数方：协议/数据组（Lenfoled）
+- 对口：上游任务表 232（荒野巡逻队派遣）——协议字段 + 配置数据，reference-only
+- 依据：PR-1 协议 schema（17000-17003）+ 固定版配置表导出（lua54vm 管线）
+- 附件：`tools/` 3 张派遣配置表 JSON
 
-## 界面与消息
+## 一、协议面
 
-| 请求 / 响应 | 请求字段 | 应答字段 |
+| 消息号 | 名称 | 请求 | 响应 |
+| --- | --- | --- | --- |
+| 17000 / 117000 | DispatchGetInfoReq / Rsp | 空包 | `repeated DispatchGroupShow groups(1)`, `level(2)`, `exp(3)` |
+| 17002 / 117002 | StartDispatchInfoReq / Rsp | `groupId(1)`, `rewardId(2)`, `cards(3)[]`, `extraPos(4)` | `repeated DispatchGroupShow groups(1)` |
+| 17003 / 117003 | RewardDispatchInfoReq / Rsp | `groupId(1)` | `repeated DropTuple drops(1)`, `repeated DispatchGroupShow groups(2)`, `level(3)`, `exp(4)` |
+
+DispatchGroupShow：`groupId(1)`, `rewardId(2)`。
+
+## 二、配置表语义（3 表）
+
+| 表 | 行数 | 语义 |
 | --- | --- | --- |
-| 17001 / 117001 · GetDispatchInfo | 空 | groups[](1)、level(2)、exp(3) |
-| 17002 / 117002 · StartDispatchInfo | groupId(1)、rewardId(2)、cards[](3)、extraPos(4) | groups[](1) |
-| 17003 / 117003 · RewardDispatchInfo | groupId(1) | drops[](1)、groups[](2)、level(3)、exp(4) |
-| 17004 / 117004 · CancelDispatchInfo | groupId(1) | groups[](1)、returnItem(2) |
+| BaseDispatchLevel | 20 | 派遣等级（70074001）：level、next_exp |
+| BaseDispatchTeam | 3 | 队伍（70073301）：dispatch_level、job_num（各职业人数 5/4/2/1）、quality_level、card_level（71）、card_level_show、dispatch_reward（奖励映射） |
+| BaseDispatchReward | 168 | 奖励（70075001）：group_id、level_range、time（240 分钟）、reward、exadd_reward（额外奖励）、exadd_rate（万分比）、exadd_cost |
 
-`DispatchGroupShow` 依次包括 groupId(1)、rewardId(2)、cards[](3)、overStamp(4，64 位)、isExtra(5)。原服务每次用应答的 groups 重建当前派遣列表。领取后还更新派遣等级和经验，展示 DropTuple。取消时如有 ItemTuple 格式的 returnItem，窗口显示返还提示。这四条操作不要求先发通用战斗请求。
+## 三、消费链路（离线投影建议）
 
-## 配置与参数
-
-1. `BaseDispatchLevel` 有 20 级。`BaseDispatchTeam` 有三支队伍，派遣等级门槛 1、6、14。三个 groupId 为 70073301–70073303。job_num 的 5、4、2、1 是四个位置的职业编号。成员用配置编号，界面按位置显示。
-2. 三队的 quality_level 为 2、3、3，card_level 为 71、131、220，card_level_show 为 1、60、90。窗口按等级分段换算显示值。实际服务端筛选规则仍需单独验证。
-3. 队伍的 dispatch_reward 指向奖励分组。窗口用 `下限 ≤ 派遣等级 < 上限` 筛选 `BaseDispatchReward`，开始派遣传所选明细行的 id。共 168 行，每队四种时长，依次为 240、480、720、1,200 分钟。倒计时按秒计算。
-4. reward 包含派遣经验 21000022 和物品 21000025。选择加成时，extraPos 对应从 1 开始的费用位置。两种选项为欧泊或物品 21000024，四种时长分别花 12、24、36、60。所有行的 exadd_reward 等于基础奖励，界面将 exadd_rate 的 20,000 除以 10,000 显示倍率 2。没有额外概率抽取的依据。
-
-## 复验
-
-```console
-python -m tools.extract_mainline_config --dispatch --check
-python -m pytest -q tests/test_dispatch_config.py
+```
+17000 GetDispatchInfo -> groups（派遣组）+ level + exp
+17002 StartDispatch(groupId, rewardId, cards, extraPos) -> 派遣开始
+17003 RewardDispatch(groupId) -> 领取 drops（DropTuple）+ level/exp 更新
 ```
 
-需要更新快照时将 `--check` 换为 `--write`。
+要点：
+1. **派遣队伍**：BaseDispatchTeam 定义职业构成（job_num）+ 卡等级（71 级）
+2. **时长制**：BaseDispatchReward.time（240 分钟）——派遣按时长产出
+3. **额外奖励**：exadd_rate 万分比 + exadd_cost（消耗触发额外奖励）
+4. 派遣消耗 SID_DISPATCH_EXP（21000022，派遣经验）
+
+## 四、数据边界声明
+
+1. 3 表为固定版导出；`类型:id:值` 格式与养成一致
+2. 派遣战斗复用通用战斗链路（1901/1503），本文档只覆盖派遣专属协议与配置
+3. 第六位成员参考实现（misc.py 仅初始查询）——本文档补齐协议面
+4. 派遣与深渊探索（2101 段）、寻路探险（2111 段）是独立系统，勿混用
