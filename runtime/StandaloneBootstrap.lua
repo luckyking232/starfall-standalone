@@ -62,18 +62,11 @@ function Bootstrap.migrateLegacy(profile, json)
   return true
 end
 
-local function navigationStartLevel()
-  local level = 1
-  for _, name in ipairs({"JUMP_HOME", "JUMP_DETAIL", "JUMP_BACK"}) do
-    local id = FEATURE_ENUM[name]
-    local feature = id and TableData.GetConfig(id, "BaseFeature", true)
-    if not feature or math.type(feature.level) ~= "integer" or feature.level < 1
-        or feature.stageId or feature.quality then
-      return nil
-    end
-    level = math.max(level, feature.level)
-  end
-  return level
+-- Direct entry skips the tutorial. Keep low-level windows navigable without
+-- elevating the team or bypassing the level/stage checks of any game system.
+local function enterHome(finish)
+  ActorData.UpdateOpenFeature({FEATURE_ENUM.JUMP_HOME, FEATURE_ENUM.JUMP_DETAIL, FEATURE_ENUM.JUMP_BACK})
+  finish()
 end
 
 local function makeCards(profile, shared)
@@ -231,6 +224,7 @@ local function settle(draft, allocate, shared, now)
   end
   if shared.guild then shared.guild.settle(draft, now) end
   if shared.player then shared.player.settle(draft, shared, now) end
+  if shared.mainline then shared.mainline.settle(draft, shared.json) end
   if shared.dailyTasks then shared.dailyTasks.settle(draft, shared, now) end
   if shared.growth and shared.growth.prepareHome then shared.growth.prepareHome(draft, shared, now) end
   return shared.energy.settle(draft, shared, allocate, now)
@@ -364,7 +358,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     if current ~= generation then return end
     if ActorMgr.msgCompleteCallBack == captureReady then ActorMgr.msgCompleteCallBack = finish end
     if delivered and ready then
-      delivered, failure = xpcall(finish, debug.traceback)
+      delivered, failure = xpcall(enterHome, debug.traceback, finish)
       if current ~= generation then return end
     end
     if not delivered then
@@ -397,6 +391,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
         or name == "ActivitySignInReq" or name == "RewardSupplyReq"
         or name == "CommonTaskRewardReq" or name == "CommonTaskReplaceReq"
         or name == "PrepareBattleReq" or name == "ChallengeStageReq"
+        or name == "FetchSceneChapterRewardReq"
         or name == "FashionBuyReq" or name == "PurchaseBuyReq" or name == "MonthCardDailyRewardReq"
         or name == "BuyShopGoodsReq" or name == "BuySealShopGoodsReq" or name == "BuyGiftReq"
         or name == "GetGiftRewardReq" or name == "FetchWeekPayRewardReq" or name == "RewardAgreementReq"
@@ -466,6 +461,13 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     local firstClear = name == "ChallengeStageReq" and saved.receipt.result.firstPass
     local teamChanged = (trainingChanged and name == "CommonTaskRewardReq" or firstClear)
         and (ActorData.GetLevel() ~= saved.profile.actor.level or ActorData.GetExp() ~= saved.profile.actor.exp)
+    if (firstClear or teamChanged) and not saved.replayed and shared.clearHomeStage then
+      local scene = saved.profile.scenes[1]
+      local chapter = TableData.GetConfig(scene.currentChapter, "BaseChapter", true)
+      if chapter and scene.currentStage == chapter.stages[1] then
+        if not pcall(shared.clearHomeStage) then trace("home-stage-refresh-error") end
+      end
+    end
     -- HomeWindow reads the level cap during the item-change broadcast.
     -- The later actor-info event alone would leave the old limit visible.
     if teamChanged then push("ActorInfoUpdateNotify", {actor=saved.profile.actor}) end
@@ -482,6 +484,21 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     if shared.player then shared.player.sync(saved.profile, name, push) end
     if teamChanged and EnergyData and EnergyData.info then
       push("GetEnergyRecoverInfoRsp", replies.GetEnergyRecoverInfoReq())
+    end
+    if teamChanged and name == "CommonTaskRewardReq" and shared.mainline then
+      push("GetSceneInfoRsp", replies.GetSceneInfoReq({sceneTypes={ProtoEnum.SCENE_TYPE.MAIN_LINE}}))
+    end
+    if firstClear and not saved.replayed then
+      local result = saved.receipt.result
+      if shared.initialSign and result.stageId == TableData.GetConfig(11101, "BaseFeature").stageId then
+        push("GetActivityAllRsp", replies.GetActivityAllReq(nil, {now=saved.profile.clock.seen}))
+      end
+      for _, drop in ipairs(result.FirstItemDrops or {}) do
+        if drop.tupleType == ProtoEnum.TUPLE_TYPE.CG then
+          push("GetStoryListRsp", replies.GetStoryListReq())
+          break
+        end
+      end
     end
     if trainingChanged and name ~= "CommonTaskRewardReq" and name ~= "CommonTaskReplaceReq"
         and DailyTaskData and DailyTaskData.UpdateTaskData then
@@ -653,6 +670,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     GUILD_NO_RECORD = "本机没有这场战斗记录",
     BATTLE_UNAVAILABLE = "单机版暂未开放此关卡",
     MAINLINE_INVALID = "请从当前主线关卡重新进入",
+    MAINLINE_REWARD_LOCKED = "请通关后按顺序领取章节奖励",
   }
 
   local function localSend(name, request, onResponse, onError, sequence, resend)
@@ -778,13 +796,6 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     local recovered = snapshot.recovered
     local actor = snapshot.profile.actor
     local firstLogin = actor.createStamp == 0
-    -- Direct entry skips the tutorial that ordinarily unlocks the navigation bar.
-    local startLevel = navigationStartLevel()
-    if not startLevel then return failLogin("INVALID_NAVIGATION_CONFIG") end
-    local needsNavigationMigration = actor.level < startLevel
-    if needsNavigationMigration then
-      actor.level = startLevel
-    end
     if firstLogin then
       actor.createStamp = currentTime()
     end
@@ -794,7 +805,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
       return failLogin("INVALID_CARD_CONFIG")
     end
     if recovered then
-      -- A navigation migration may repair the main file before beginSession.
+      -- A first-login save may repair the main file before beginSession.
       -- Warn first, so cancellation leaves both files intact and a subsequent
       -- write failure cannot silently hide the rollback from the next login.
       waiter.HideWaitingWindow()
@@ -804,7 +815,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
       if current ~= generation then return end
       waiter.ShowWaitingWindow()
     end
-    if firstLogin or needsNavigationMigration then
+    if firstLogin then
       local expectedRevision = snapshot.revision
       snapshot, failure = store:save(snapshot.profile, expectedRevision)
       if current ~= generation then return end

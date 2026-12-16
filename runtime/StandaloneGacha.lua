@@ -197,11 +197,26 @@ local function draw(draft, request, allocate, now, shared, activity)
       or mode.day_limit_num >= 0 and stats.daily >= mode.day_limit_num then return nil,"INVALID_GACHA" end
   local list = buckets(pool)
   if not list then return nil,"INVALID_GACHA" end
+  -- The tutorial spends one ordinary draw after 1-5. Apply its configured
+  -- member only when this slot opens the regular pool with that single mode.
+  -- Ten-pulls, subsequent singles and the other two pools retain normal rolls.
+  local tutorial
+  if key == regular and group.count == 0 and mode.gacha_time == 1 then
+    local fixed = config("BaseFixed",70010005)
+    local opening, unit = fixed.array_value:match("^(%d+):(%d+)$")
+    if tonumber(opening) == id then
+      tutorial = tonumber(unit)
+      if not tutorial or not includes(list[2],tutorial) then return nil,"INVALID_GACHA" end
+    end
+  end
   local paid, code = pay(draft,mode,shared,allocate,now)
   if not paid then return nil,code end
   local drops, ids = {}, {}
   for i=1,mode.gacha_time do
-    local cardId = roll(group,list)
+    local cardId = tutorial or roll(group,list)
+    if tutorial then
+      group.miss4,group.miss5 = group.miss4+1,group.miss5+1
+    end
     local drop, reason = grant(draft,cardId,shared,allocate,now)
     if not drop then return nil,reason end
     drops[i],ids[i] = drop,cardId

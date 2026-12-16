@@ -24,6 +24,7 @@ local file=assert(io.open("config/local-seed.json","rb"))
 local seed=json.decode(file:read("a"))
 file:close()
 seed.actor.createStamp=now-86400
+seed.actor.level=3 -- this catalog also verifies the open passport's merit counter
 assert(Energy.settle(seed,shared,nil,now))
 local original=json.encode(seed)
 local function fresh() return json.decode(original) end

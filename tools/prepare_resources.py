@@ -43,19 +43,19 @@ LUA_TABLES = """
 BaseAttribute BaseCard BaseCardGradeUp BaseCardLevelUp BaseCardLevelUpCost BaseCardQualityUp
 BaseFashion BaseFeature BaseSkillLevelUp BaseFixed BaseMap BasePlayerLevelUp BaseStage BaseItem BaseBuyTime
 BaseSkill BaseCardSound BaseCardHandBook BaseCardHandBookGrow BaseStory BaseStoryChapter BaseStoryCg
-BaseStoryMonster BaseSound BaseSoundChapter BaseSoundPath BasePlotPart BasePlotSection BasePlotReward
+BaseStoryMonster BaseSound BaseSoundChapter BaseSoundPath BasePlotPart BasePlotSection BasePlotReward BasePlotDialog
 BaseBadge BaseBadgeAttribute BaseBadgeLevelUp BaseBadgeSuit BaseBadgeSuitGroup
 BaseSeal BaseSealBigLevelUp BaseSealBigQualityUp BaseSealBigAddUp BaseSealJob
 BaseGuildLevelUp BaseGuildHeadIcon BaseGuildPolicy BaseActivitySignIn BaseGuildWar BaseChapter BaseTask
 BaseTaskCommon BaseTaskPool BaseTaskTarget
-BaseMonsterGroup BaseBuilding BaseMonster BaseMonsterPart505 BaseMonsterPart4000 BaseMonsterPart11005
+BaseMonsterGroup BaseBuilding BaseMonster BaseMonsterPart4000 BaseMonsterPart11005 BaseBurst
 BaseShop BaseShopGrid BaseShopPool BasePayProduct BaseGift BaseGiftPage BaseGiftReward
 BaseActivityAgreement BaseActivityAgreementReward BaseActivityPayWeek
 BaseBattlePass BaseBattlePassport BaseBattlePassLevel BaseBattlePassReward
 BaseActivity BaseGacha BaseGachaMode BaseGachaBottomPool BaseGachaBottomUp
 BaseActivityVitGet
 BaseActivityCheckIn
-""".split()
+""".split() + [f"BaseMonsterPart{part}" for part in range(505, 626, 5)]
 SHA256 = re.compile(r"[0-9a-f]{64}")
 PART_NAME = re.compile(r"part-[0-9]{5,}\.bin")
 

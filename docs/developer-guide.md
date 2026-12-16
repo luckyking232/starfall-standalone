@@ -20,7 +20,7 @@
 | 应用身份 | `dev.fallstar.standalone`，桌面名称「星落单机版」 |
 | 当前功能 | 本地账号、原版主页、成员列表、初始角色详情及返回／主页／快捷菜单 |
 
-新账号为 UID 10001「单机玩家」，账号 3 级、初始角色 1 级。现可验证[旅程前两关](mainline-opening.md)，招募和其他玩法范围见[项目说明](../README.md)。上表的 APK 身份用于比较分仓构建与前序验收产物，实际验证范围见[分仓验收记录](base-program-migration-acceptance.md)。
+新账号为 UID 10001「单机玩家」，账号和初始成员均为 1 级。进度与收益见[旅程与团队成长](mainline.md)。上表的 APK 身份用于比较分仓构建与前序验收产物，实际验证范围见[分仓验收记录](base-program-migration-acceptance.md)。
 
 已签名的 `0e499a…` 在分仓前的目录化验收中完成 MuMu 断网首次准备、主页／成员／初始详情、原导航实点、断网冷启与业务档案核对。其源码、资源和设备范围见[目录化接入验收](directory-base-acceptance.md)，更早的设备记录见[原主页验收](standalone-home-acceptance.md)。自己生成的新签名包，应按第 8 节记录自己的设备结果。
 

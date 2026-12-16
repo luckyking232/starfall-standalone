@@ -20,6 +20,7 @@ def test_supply_across_original_services(tmp_path):
     seed = ROOT / "config/local-seed.json"
     (tmp_path / "o").write_bytes(compose(ROOT / "runtime", seed))
     profile = json.loads(seed.read_bytes())
+    profile["actor"]["level"] = 3  # test supply claims after the activity opens
     (store / "profile.json").write_text(
         json.dumps(dict(schema=1, session=0, revision=1, profile=profile)), encoding="utf-8"
     )
