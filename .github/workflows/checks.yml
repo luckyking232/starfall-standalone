@@ -56,6 +56,7 @@ jobs:
           tests/test_mainline_config.py tests/test_badge_config.py tests/test_tower_config.py
           tests/test_story_modes_config.py
           tests/test_raidboss_config.py
+          tests/test_dispatch_config.py
           tests/test_expedition_config.py
           tests/test_manor_config.py
           tests/test_rogue_config.py
