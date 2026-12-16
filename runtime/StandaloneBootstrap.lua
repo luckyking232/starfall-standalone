@@ -231,6 +231,7 @@ local function settle(draft, allocate, shared, now)
   end
   if shared.guild then shared.guild.settle(draft, now) end
   if shared.player then shared.player.settle(draft, shared, now) end
+  if shared.dailyTasks then shared.dailyTasks.settle(draft, shared, now) end
   if shared.growth and shared.growth.prepareHome then shared.growth.prepareHome(draft, shared, now) end
   return shared.energy.settle(draft, shared, allocate, now)
 end
@@ -302,7 +303,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
   local codes = ProtoEnum.RET_CODE
   local replies, generation, starting, skipAutoLogin = nil, 0, false, false
   local loginWorker, retryGeneration, pendingSlot, projectedRevision
-  local tick, due, purchaseDay, mailDue, nextMailUid
+  local tick, due, purchaseDay, mailDue, nextMailUid, dailyStamp
   -- T04: every day boundary in this runtime comes from the same calendar.
   local clock = shared and shared.clock
   local function currentTime()
@@ -394,6 +395,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
         or name == "SetProfileDisplayCardsReq" or name == "SetProfileShowResourceReq"
         or name == "FetchMailAttachmentReq" or name == "MarkMailReadReq"
         or name == "ActivitySignInReq" or name == "RewardSupplyReq"
+        or name == "CommonTaskRewardReq" or name == "CommonTaskReplaceReq"
         or name == "FashionBuyReq" or name == "PurchaseBuyReq" or name == "MonthCardDailyRewardReq"
         or name == "BuyShopGoodsReq" or name == "BuySealShopGoodsReq" or name == "BuyGiftReq"
         or name == "GetGiftRewardReq" or name == "FetchWeekPayRewardReq" or name == "RewardAgreementReq"
@@ -436,6 +438,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     end
     if shared then
       due = shared.energy.deadline(snapshot.profile, shared.clock)
+      dailyStamp = snapshot.profile.dailyTasks and snapshot.profile.dailyTasks.stamp
       purchaseDay = snapshot.profile.actor.energy.buyDay
       if shared.mail then
         mailDue = shared.mail.deadline(snapshot.profile)
@@ -456,8 +459,14 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
   -- The original purchase and exchange handlers read ActorData immediately.
   -- Send the committed item changes before delivering either success response.
   local function publish(saved, name)
-    local previousExpiry, previousUid = mailDue, nextMailUid
+    local previousExpiry, previousUid, oldStamp = mailDue, nextMailUid, dailyStamp
     local cards, fashions = project(saved)
+    local trainingChanged = shared.dailyTasks and dailyStamp and oldStamp ~= dailyStamp
+    local teamChanged = trainingChanged and name == "CommonTaskRewardReq"
+        and (ActorData.GetLevel() ~= saved.profile.actor.level or ActorData.GetExp() ~= saved.profile.actor.exp)
+    -- HomeWindow reads the level cap during the item-change broadcast.
+    -- The later actor-info event alone would leave the old limit visible.
+    if teamChanged then push("ActorInfoUpdateNotify", {actor=saved.profile.actor}) end
     local change = shared.items.delta(ActorData.GetItems(), saved.profile.items)
     if change then
       change.cliReq = false
@@ -469,7 +478,16 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     if shared.seals then shared.seals.publish(saved.profile, name, change) end
     if shared.growth then shared.growth.sync(saved, cards, fashions, shared, push) end
     if shared.player then shared.player.sync(saved.profile, name, push) end
-    if shared.passport and not saved.replayed and (name == "DoGachaReq" or name == "DoActGachaReq") then
+    if teamChanged and EnergyData and EnergyData.info then
+      push("GetEnergyRecoverInfoRsp", replies.GetEnergyRecoverInfoReq())
+    end
+    if trainingChanged and name ~= "CommonTaskRewardReq" and name ~= "CommonTaskReplaceReq"
+        and DailyTaskData and DailyTaskData.UpdateTaskData then
+      push("GetCommonTaskInfoRsp", replies.GetCommonTaskInfoReq())
+      RedDotMgr.UpdateNode(RED_DOT_DATA_TYPE.TASK)
+    end
+    if shared.passport and not saved.replayed and (name == "DoGachaReq" or name == "DoActGachaReq"
+        or name == "CommonTaskRewardReq") then
       shared.passport.refresh(replies, saved.profile.clock.seen, push)
     end
     -- A producer can send mail in its own transaction. Also evict expired
@@ -540,6 +558,10 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     INVALID_FORMATION = "请检查当前关卡的站位、队长和总攻顺序",
     INVALID_ITEM = "物品不可用",
     PACKAGE_DROP_UNKNOWN = "该礼包的随机掉落暂未开放",
+    DAILY_EMPTY = "暂无可领取的历练奖励",
+    DAILY_LOCKED = "请检查团队等级和日期",
+    DAILY_STALE = "请重新查看当前委托",
+    DAILY_BUSY = "请先提交升级或金币委托",
     INVALID_SEAL = "请检查刻印的职介、槽位和数量",
     SEAL_LOCKED = "刻印需账号30级",
     MAIN_SEAL_LOCKED = "主刻印需账号40级",

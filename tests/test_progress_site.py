@@ -191,6 +191,9 @@ def test_real_ledger_distinguishes_scope_and_historical_artefacts():
     assert features["GAME-13"]["implementation"] == "available"
     assert features["GAME-13"]["host"]["records"] == ["packages-host"]
     assert features["GAME-13"]["device"]["records"] == ["packages-device"]
+    assert features["GAME-14"]["implementation"] == "available"
+    assert features["GAME-14"]["host"]["records"] == ["training-host"]
+    assert features["GAME-14"]["device"]["records"] == ["training-device"]
     assert records["mumu-navigation"]["result"] == "verified"
     assert records["mumu-early"]["result"] == "withdrawn"
     assert records["migration-build"]["kind"] == "build"

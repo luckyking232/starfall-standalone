@@ -2,10 +2,8 @@
 -- D415 schema and client. This test does not grant features or patch gates.
 if ... == "packed" then
   local _,login,menu,drain,root,read,waiter=...
-  DailyTaskService={GetCommonTaskInfoReq=function()
-    Net.Send("GetCommonTaskInfoReq",{refreshStamp=0})
-  end}
-  Net.AddListener("GetCommonTaskInfoRsp",function(msg) assert(#msg.taskList==0) end)
+  require("DailyTaskData")
+  require("DailyTaskService")
   local function flush()
     drain()
     local log=read(root.."diagnostics/lua.log")
@@ -17,6 +15,7 @@ if ... == "packed" then
   menu.choose()
   flush()
   assert(ActorMgr.necessaryInfoSuccess and ActorData.GetLevel()==60)
+  assert(#DailyTaskData.GetTaskList()==5)
   assert(AdventureData.IsStagePassed(50110106) and AdventureData.IsStagePassed(50112510))
   assert(CardData.GetCardDataById(10000104).level==1 and CardData.GetCardDataById(10000220).level==30)
   local before=read(root.."profile.json")

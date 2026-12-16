@@ -3,11 +3,25 @@
   "as_of": "2026-12-16",
   "milestone": {
     "summary": "主页招募已接入启程、常驻与 46 选一典藏。MuMu 断网实测更换目标、三次启程十连、领取五星四选一和新成员编队。",
-    "boundary": "普通新档保留 3 级。探险队、徽章、刻印和主刻印分别需 12、15、30、40 级。实测使用独立验收档。主线战斗和正常账号升级仍待接入。",
+    "boundary": "普通新档 3 级，到 8 级的主线推进仍待接入。8 级可用每日历练累积团队资历。探险队、徽章、刻印和主刻印分别需 12、15、30、40 级。实测使用独立验收档。",
     "resource_version": "A162.D415.O170.V6",
     "package_name": "dev.fallstar.standalone"
   },
   "evidence": [
+    {
+      "id": "training-device", "kind": "device", "result": "verified",
+      "title": "MuMu · 每日历练、团队升级和勋绩", "date": "2026-12-16",
+      "summary": "独立档完成五项委托，今日活跃达到 100。从 8 级升至 12 级，获得三枚徽章，探险队解锁，凭证勋绩委托达标。",
+      "details": ["从委托前往成员页并升级，返回时成员升级可提交，金币消耗显示 100/20000。更换未完成的物资补给委托后，新目标从零计数。"],
+      "links": [{"label": "每日历练验收", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/daily-tasks.md"}]
+    },
+    {
+      "id": "training-host", "kind": "host", "result": "verified",
+      "title": "每日历练与团队资历", "date": "2026-12-16",
+      "summary": "核对 3 级门槛、8 级委托与勋绩、团队升级、11 升 12 级的三枚徽章和凭证联动。",
+      "details": ["原服务覆盖提交、更换、跨日、时钟回拨及重启。独立规则测试覆盖同日五档批领、三阶段领取边界和奖励容量不足。"],
+      "links": [{"label": "历练规则与验收", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/daily-tasks.md"}]
+    },
     {
       "id": "passport-draws-host", "kind": "host", "result": "verified",
       "title": "当期招募委托与名望", "date": "2026-12-16",
@@ -1079,11 +1093,20 @@
       "device": {"outcome":"verified","summary":"实测邀请、转化、嵌套开箱、批量使用及冷启。","records":["packages-device"]}
     },
     {
+      "id": "GAME-14", "area": "other", "implementation": "available",
+      "title": "每日历练与团队资历",
+      "summary": "团队 8 级开放。登录、消耗金币和成员升级可完成委托。按当日活跃和累计勋绩领奖，获得团队资历和升级物资。",
+      "keywords": ["T20", "每日历练", "今日活跃", "团队等级", "勋绩", "资历", "任务"],
+      "boundary": "普通 3 级新档尚不能自然到达 8 级。未接入的战斗与探索委托可按单机规则更换。",
+      "host": {"outcome":"verified","summary":"核对每天五个位置、换题、勋绩、团队升级、重启和跨日。","records":["training-host"]},
+      "device": {"outcome":"verified","summary":"从委托进入成员页，升级后回到历练，核对进度、当日和累计奖励。","records":["training-device"]}
+    },
+    {
       "id": "GAME-04",
       "area": "other",
       "implementation": "planned",
       "title": "其他背包功能、任务与活动",
-      "summary": "待补齐随机礼包、物品出售、通用任务、活动专属商店和活动等业务。",
+      "summary": "待补齐随机礼包、物品出售、战斗与探索任务、嘉年华和活动专属商店等业务。",
       "keywords": [
         "背包",
         "任务",

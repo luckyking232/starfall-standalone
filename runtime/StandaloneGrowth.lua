@@ -288,6 +288,7 @@ local function level(d, r, row, base, shared, allocate, now)
   end
   local ok, err = debit(d,{tuple(item,amount,uid),tuple(coin,money)},shared,allocate,now)
   if not ok then return nil,err end
+  if shared.dailyTasks then shared.dailyTasks.progress(d,now,300,lv-row.level) end
   row.level, row.exp = lv, xp
   return true
 end

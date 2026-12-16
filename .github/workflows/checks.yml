@@ -61,6 +61,7 @@ jobs:
           tests/test_initial_sign.py::test_initial_sign_rules_without_resources
           tests/test_player_profile.py::test_player_rules_without_resources
           tests/test_packages.py::test_package_rules_without_resources
+          tests/test_daily_tasks.py::test_daily_task_rules_without_resources
           tests/test_build_packed.py::test_large_offsets_keep_exact_integers_and_the_original_video_entry
           tests/test_build_packed.py::test_duplicate_packed_key_is_rejected
           tests/test_build_packed.py::test_append_verifies_unityfs_prefix_and_the_input_digest

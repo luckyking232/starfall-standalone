@@ -33,10 +33,9 @@ windows.StarUpTipsWindow={name="StarUpTipsWindow"}
 WindowMsgEnum.CardWindow={BREACH_UP=1,PLAY_GROW_UP_VOICE=2,CHANGE_CLOTHES=3}
 BUBBLE_TYPE_ENUM={QUALITY=1,GRADE=2}
 -- Higher level slots also query the unrelated daily-task collection at login.
-DailyTaskService={GetCommonTaskInfoReq=function()
-  Net.Send("GetCommonTaskInfoReq", {refreshStamp=0})
-end}
-Net.AddListener("GetCommonTaskInfoRsp",function(msg) assert(#msg.taskList==0) end)
+require("DailyTaskData")
+require("DailyTaskService")
+Net.AddListener("GetCommonTaskInfoRsp",function(msg) assert(#msg.taskList==5) end)
 CardStarUpWindow={ShowCheckEffect=function() end}
 local preference = '{"card_hint":"1"}'
 local parsed

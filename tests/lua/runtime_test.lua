@@ -851,6 +851,9 @@ elseif case:match("^packed%-packages") then
 elseif case:match("^packed%-player") then
   assert(loadfile(root .. "/tests/lua/player_profile_test.lua"))(
     case, loginWindow, menu, drain, bridgePath, read, waiter, activeUpdates)
+elseif case:match("^packed%-daily%-tasks") then
+  assert(loadfile(root .. "/tests/lua/daily_tasks.lua"))(
+    case, loginWindow, menu, drain, bridgePath, read, waiter, windows)
 elseif case:match("^packed%-initial%-sign") then
   assert(loadfile(root .. "/tests/lua/initial_sign_test.lua"))(
     case, loginWindow, menu, drain, bridgePath, read, waiter, activeUpdates, reference)

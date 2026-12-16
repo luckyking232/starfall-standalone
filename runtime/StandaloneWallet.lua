@@ -113,6 +113,11 @@ function Wallet.apply(draft, costs, grants, shared, allocate, now)
     granted[i] = {uid=row.itemUid, itemId=row.itemId, count=grant.count, expireStamp=row.expireStamp}
   end
   draft.items = staged
+  if shared.dailyTasks and draft.dailyTasks then
+    for _,row in ipairs(spent) do
+      shared.dailyTasks.progress(draft,now,400,row.count,row.itemId)
+    end
+  end
   if shared.guild and shared.guild.onSpend and draft.guild and #spent > 0 then
     shared.guild.onSpend(draft, spent, now, shared.clock)
   end

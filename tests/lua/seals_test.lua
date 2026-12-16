@@ -35,10 +35,9 @@ local function checkFinal()
   end
 end
 -- This unrelated service joins the original login queue on high-level slots.
-DailyTaskService={GetCommonTaskInfoReq=function()
-  Net.Send("GetCommonTaskInfoReq",{refreshStamp=0})
-end}
-Net.AddListener("GetCommonTaskInfoRsp",function(msg) assert(#msg.taskList==0) end)
+require("DailyTaskData")
+require("DailyTaskService")
+Net.AddListener("GetCommonTaskInfoRsp",function(msg) assert(#msg.taskList==5) end)
 login.OnShowAnimationEnd()
 if phase=="play" and level==40 then menu.create("Other") end
 menu.click("slot-1")
