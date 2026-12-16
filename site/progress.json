@@ -2,12 +2,26 @@
   "schema_version": 1,
   "as_of": "2026-12-16",
   "milestone": {
-    "summary": "从 1 级开始推进 25 章旅程。首通积累资历，通章后可领章奖。升到 8 级后用每日历练补足后续等级要求。",
-    "boundary": "宿主覆盖 287 关，设备按节点验收。探险队、徽章、刻印和主刻印分别需 12、15、30、40 级。未恢复强制新手引导。",
+    "summary": "从 1 级开始推进 25 章旅程。首通积累资历，通章后可领章奖。从 5 级起逐步开放物资补给，8 级后可做每日历练。",
+    "boundary": "宿主覆盖主线 287 关与物资补给 61 关，设备按节点验收。探险队、徽章、刻印和主刻印分别需 12、15、30、40 级。未恢复强制新手引导。",
     "resource_version": "A162.D415.O170.V6",
     "package_name": "dev.fallstar.standalone"
   },
   "evidence": [
+    {
+      "id": "materials-device", "kind": "device", "result": "verified",
+      "title": "断网物资补给实战", "date": "2026-12-16",
+      "summary": "独立 9 级档手动打通五类首关，完成单次和五次派遣，再用所得物资提升成员并提交每日历练。",
+      "details": ["战术演练Ⅰ首通获得 1 源晶、2,000 映像符石和 20 资历，五次派遣再得 10,000 映像符石。", "菲尼斯突破Ⅰ、升一级、普攻升到 2 级。补给委托增加 80 资历，主线仍在 2-4。"],
+      "links": [{"label": "设备验收", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/material-dungeons.md"}]
+    },
+    {
+      "id": "materials-host", "kind": "host", "result": "verified",
+      "title": "物资补给与成员养成", "date": "2026-12-16",
+      "summary": "原版配置核对 12 张地图、61 关和 421 个敌人。受控测试逐关检查首次结算、重复收益与扫荡。",
+      "details": ["原服务核对前置、战败、撤退、重复回执和冷启。", "五类关卡的产物可用于升级、突破和技能提升，完成物资补给也推进每日历练。"],
+      "links": [{"label": "条件与单机规则", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/material-dungeons.md"}]
+    },
     {
       "id": "journey-host", "kind": "host", "result": "verified",
       "title": "25 章主线与自然升级", "date": "2026-12-16",
@@ -1127,9 +1141,18 @@
       "title": "每日历练与团队资历",
       "summary": "团队 8 级开放。登录、消耗金币和成员升级可完成委托。按当日活跃和累计勋绩领奖，获得团队资历和升级物资。",
       "keywords": ["T20", "每日历练", "今日活跃", "团队等级", "勋绩", "资历", "任务"],
-      "boundary": "主线推进至 3-3 通关即可达到 8 级。未接入的战斗与探索委托可按单机规则更换。",
+      "boundary": "主线推进至 3-3 即可达到 8 级。物资补给可用手战胜利或扫荡完成，未接入的探索委托可按单机规则更换。",
       "host": {"outcome":"verified","summary":"核对每天五个位置、换题、勋绩、团队升级、重启和跨日。","records":["training-host"]},
       "device": {"outcome":"verified","summary":"从委托进入成员页，升级后回到历练，核对进度、当日和累计奖励。","records":["training-device"]}
+    },
+    {
+      "id": "GAME-15", "area": "combat", "implementation": "available",
+      "title": "物资补给与扫荡",
+      "summary": "5 级开放货币和经验关，7 级开放素材和职阶突破，9 级开放技能修行。首次获胜可解锁扫荡。",
+      "keywords": ["T13", "战术演练", "货币试炼", "素材收集", "技能修行", "职阶突破", "扫荡"],
+      "boundary": "五类 61 关。普通收益和资历采用单机规则，不模拟限时倍率。",
+      "host": {"outcome":"verified","summary":"验证全部关卡的掉落、前置、扫荡、编队及原服务的养成扣料。","records":["materials-host"]},
+      "device": {"outcome":"verified","summary":"五类各实战一关，验证派遣、成员养成和每日委托。","records":["materials-device"]}
     },
     {
       "id": "GAME-04",

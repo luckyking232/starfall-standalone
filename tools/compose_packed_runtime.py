@@ -48,7 +48,7 @@ def compose(runtime: Path, seed: Path) -> bytes:
                 "StandaloneClock", "StandaloneBootstrap",
                 "StandaloneSlots", "StandaloneSaveMenu", "StandaloneSaveView", "StandaloneMembers", "StandaloneTeams",
                 "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild",
-                "StandaloneGuildBattle", "StandaloneMainline", "StandaloneSeals", "StandaloneSealSynthesis",
+                "StandaloneGuildBattle", "StandaloneMainline", "StandaloneDungeons", "StandaloneSeals", "StandaloneSealSynthesis",
                 "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop",
                 "StandalonePassport", "StandalonePurchase", "StandaloneMarketView",
                 "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign",
@@ -106,6 +106,7 @@ local ok, failure = xpcall(function()
     source += "  local Guild = " + module("StandaloneGuild") + "\n"
     source += "  local GuildBattle = " + module("StandaloneGuildBattle") + "\n"
     source += "  local Mainline = " + module("StandaloneMainline") + "\n"
+    source += "  local Dungeons = " + module("StandaloneDungeons") + "\n"
     source += "  local Seals = " + module("StandaloneSeals") + "\n"
     source += "  local Synthesis = " + module("StandaloneSealSynthesis") + "\n"
     source += '''  local function validate(profile)
@@ -117,7 +118,7 @@ local ok, failure = xpcall(function()
       and Mail.valid(profile, json) and Rewards.valid(profile, json)
       and Shop.valid(profile, json) and Passport.valid(profile, json) and Purchase.valid(profile, json)
       and Gacha.valid(profile, json, GachaCatalog)
-      and Daily.valid(profile, json)
+      and Daily.valid(profile, json) and Dungeons.valid(profile, json)
       and Supply.valid(profile, json) and InitialSign.valid(profile, json) and Player.valid(profile, json)
   end
   local function factory(id)
@@ -132,12 +133,13 @@ local ok, failure = xpcall(function()
     rewards=Rewards, shop=Shop, passport=Passport, purchase=Purchase, marketView=MarketView, trace=trace,
     gachaCatalog=GachaCatalog, supply=Supply, initialSign=InitialSign, stagePassed=Bootstrap.stagePassed,
     refreshActivity=Supply.refreshHome, player=Player, dailyTasks=Daily, battle=GuildBattle, mainline=Mainline,
+    dungeons=Dungeons,
     growth=Growth, members=Members, teams=Teams, badges=Badges, badgeRules=Badges.localRules,
     story=Story, guild=Guild, seals=Seals, sealSynthesis=Synthesis, sealRules=Synthesis.localRules,
     limits={[Energy.ENERGY_ITEM]=Energy.overflow}}
   shared.card = function(profile, id) return Growth.card(profile, id, shared) end
   Bootstrap.install(factory(1), trace, Menu.new(slots, View, trace), json,
-    {Members, Teams, Wallet, Energy, Growth, Badges, Story, Guild, Mainline, GuildBattle, Seals, Mail,
+    {Members, Teams, Wallet, Energy, Growth, Badges, Story, Guild, Mainline, Dungeons, GuildBattle, Seals, Mail,
       Rewards, Shop, Passport, Purchase, Gacha, Supply, InitialSign, Player, Packages, Daily}, shared)
 end, debug.traceback)
 if not ok then

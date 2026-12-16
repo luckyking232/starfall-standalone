@@ -169,6 +169,10 @@ def test_real_ledger_distinguishes_scope_and_historical_artefacts():
     assert opening["implementation"] == "available"
     assert opening["host"]["records"] == ["journey-host", "opening-host"]
     assert opening["device"]["records"] == ["journey-device", "opening-device"]
+    materials = features["GAME-15"]
+    assert materials["implementation"] == "available"
+    assert materials["host"]["records"] == ["materials-host"]
+    assert materials["device"]["records"] == ["materials-device"]
     assert "25 章" in opening["title"] and "287 关" in opening["boundary"]
     assert features["GAME-02"]["implementation"] == "available"
     assert features["GAME-02"]["host"]["records"] == ["recruitment-host", "passport-draws-host"]

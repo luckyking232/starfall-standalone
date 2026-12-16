@@ -59,7 +59,12 @@ function Mainline.settle(p, json)
   scene.curChapterInfo = progress(p, nextRow, scene.currentStage, json)
 end
 
-local function current(p, req, now)
+-- The two standard PvE modes share live battle setup, validation and replay
+-- protection. Their progression and reward policies remain separate.
+local function current(p, req, now, shared)
+  if shared.dungeons and shared.dungeons.supports(req.sceneType) then
+    return shared.dungeons.current(p, req, now)
+  end
   if req.sceneType ~= ProtoEnum.SCENE_TYPE.MAIN_LINE then return nil, "BATTLE_UNAVAILABLE" end
   local scene = p.scenes[1]
   if req.stageId ~= scene.currentStage or scene.currentStage == 0 or not scene.unlocked
@@ -97,7 +102,7 @@ local function finished(p, stage)
 end
 
 local function start(p, req, session, allocate, now, shared, json)
-  local stage, code = current(p, req, now)
+  local stage, code = current(p, req, now, shared)
   if not stage then return nil, code end
   if stage.type ~= 1 or req.simulate or req.quickBattle or session.guildPrepare
       or session.prepareStage ~= stage.id or session.prepareMap ~= stage.map_id
@@ -210,7 +215,7 @@ function Mainline.bind(replies, profile, write, json, shared)
   -- object graph is never part of a JSON request or a source of rewards.
   local incoming
   write("ChallengeStageReq", function(p, key, session, allocate, now)
-    local stage, reason, base, index = current(p, key, now)
+    local stage, reason, base, index = current(p, key, now, shared)
     if not stage then return nil, reason end
     local row = {sceneType=key.sceneType, stageId=stage.id, currentChapter=stage.chapter_id}
     if stage.type == 3 then
@@ -228,7 +233,12 @@ function Mainline.bind(replies, profile, write, json, shared)
       for k,v in pairs(incoming.battleData) do if k ~= "initData" then row.data[k] = v end end
     end
     if row.win then
-      local ok, failure = advance(p, stage, base, index, row, allocate, now, shared, json)
+      local ok, failure
+      if key.sceneType == ProtoEnum.SCENE_TYPE.MAIN_LINE then
+        ok, failure = advance(p, stage, base, index, row, allocate, now, shared, json)
+      else
+        ok, failure = shared.dungeons.win(p, stage, row, allocate, now, shared)
+      end
       if not ok then return nil, failure end
     end
     row.level, row.exp = p.actor.level, p.actor.exp
@@ -236,7 +246,7 @@ function Mainline.bind(replies, profile, write, json, shared)
   end, nil, function(r)
     return {stageId=r.stageId, sceneType=r.sceneType, win=r.win, firstPass=r.firstPass or false,
       info=r.info, currentChapter=r.currentChapter, level=r.level, exp=r.exp,
-      FirstItemDrops=r.FirstItemDrops or {}, itemDrops={}, activityDrops={},
+      FirstItemDrops=r.FirstItemDrops or {}, itemDrops=r.itemDrops or {}, activityDrops={},
       battleData=r.init and shared.battle.complete(r) or nil}
   end)
   local finish = replies.ChallengeStageReq

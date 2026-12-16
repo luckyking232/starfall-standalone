@@ -192,6 +192,9 @@ local function buildReplies(profile, cards, fashions, dayBoundary)
   -- These are empty local collections as consumed by the original home UI.
   -- Each response is explicitly associated with a read operation.
   local emptyReads = {
+    -- The home screen asks for the optional exploration summary when a
+    -- dungeon or sweep reaches Lv10. This slot has no manor progress yet.
+    GetManorInfoSimpleReq = {},
     GetGuideProgressReq = {finishedGuides = {}},
     GetCardClickedStoryEventsReq = {infos = {}},
     GetAllFinishedPlotsReq = {plotIdLst = {}},
@@ -390,7 +393,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
         or name == "FetchMailAttachmentReq" or name == "MarkMailReadReq"
         or name == "ActivitySignInReq" or name == "RewardSupplyReq"
         or name == "CommonTaskRewardReq" or name == "CommonTaskReplaceReq"
-        or name == "PrepareBattleReq" or name == "ChallengeStageReq"
+        or name == "PrepareBattleReq" or name == "ChallengeStageReq" or name == "SweepStageReq"
         or name == "FetchSceneChapterRewardReq"
         or name == "FashionBuyReq" or name == "PurchaseBuyReq" or name == "MonthCardDailyRewardReq"
         or name == "BuyShopGoodsReq" or name == "BuySealShopGoodsReq" or name == "BuyGiftReq"
@@ -458,8 +461,11 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     local previousExpiry, previousUid, oldStamp = mailDue, nextMailUid, dailyStamp
     local cards, fashions = project(saved)
     local trainingChanged = shared.dailyTasks and dailyStamp and oldStamp ~= dailyStamp
-    local firstClear = name == "ChallengeStageReq" and saved.receipt.result.firstPass
-    local teamChanged = (trainingChanged and name == "CommonTaskRewardReq" or firstClear)
+    local battle = name == "ChallengeStageReq" and saved.receipt.result
+    local firstClear = battle and battle.firstPass and battle.sceneType == ProtoEnum.SCENE_TYPE.MAIN_LINE
+    local material = name == "SweepStageReq" or (battle and battle.win and shared.dungeons
+      and shared.dungeons.supports(battle.sceneType))
+    local teamChanged = (trainingChanged and name == "CommonTaskRewardReq" or firstClear or material)
         and (ActorData.GetLevel() ~= saved.profile.actor.level or ActorData.GetExp() ~= saved.profile.actor.exp)
     if (firstClear or teamChanged) and not saved.replayed and shared.clearHomeStage then
       local scene = saved.profile.scenes[1]
@@ -485,7 +491,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     if teamChanged and EnergyData and EnergyData.info then
       push("GetEnergyRecoverInfoRsp", replies.GetEnergyRecoverInfoReq())
     end
-    if teamChanged and name == "CommonTaskRewardReq" and shared.mainline then
+    if teamChanged and (name == "CommonTaskRewardReq" or material) and shared.mainline then
       push("GetSceneInfoRsp", replies.GetSceneInfoReq({sceneTypes={ProtoEnum.SCENE_TYPE.MAIN_LINE}}))
     end
     if firstClear and not saved.replayed then
@@ -506,7 +512,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
       RedDotMgr.UpdateNode(RED_DOT_DATA_TYPE.TASK)
     end
     if shared.passport and not saved.replayed and (name == "DoGachaReq" or name == "DoActGachaReq"
-        or name == "CommonTaskRewardReq" or firstClear) then
+        or name == "CommonTaskRewardReq" or firstClear or material) then
       shared.passport.refresh(replies, saved.profile.clock.seen, push)
     end
     -- A producer can send mail in its own transaction. Also evict expired
@@ -671,6 +677,8 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     BATTLE_UNAVAILABLE = "单机版暂未开放此关卡",
     MAINLINE_INVALID = "请从当前主线关卡重新进入",
     MAINLINE_REWARD_LOCKED = "请通关后按顺序领取章节奖励",
+    DUNGEON_LOCKED = "请先达到等级要求并通关前置关卡",
+    DUNGEON_SWEEP_LOCKED = "请先完成该关卡再扫荡",
   }
 
   local function localSend(name, request, onResponse, onError, sequence, resend)

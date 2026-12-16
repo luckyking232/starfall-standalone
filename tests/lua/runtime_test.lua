@@ -372,6 +372,7 @@ local originalConstants = setmetatable({}, {__index = _G})
 assert(loadfile(reference .. "/GlobalConst.lua", "bt", originalConstants))()
 local originalFeatures = originalConstants.FEATURE_ENUM
 FEATURE_ENUM = {DAILY_TASK = originalFeatures.DAILY_TASK, ADVENTURE_RAID = -2, HOME_EXPLORE = -3,
+  BATTLE_FINISH_WINDOW = originalFeatures.BATTLE_FINISH_WINDOW,
   TIME_LIMITED_TOWER = -4, HOME_STORY = originalFeatures.HOME_STORY, JUMP_HOME = originalFeatures.JUMP_HOME,
   JUMP_DETAIL = originalFeatures.JUMP_DETAIL, JUMP_BACK = originalFeatures.JUMP_BACK}
 OprRecordUtil = {Clear = function() end}
