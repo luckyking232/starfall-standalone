@@ -1,4 +1,4 @@
-"""Regenerate or verify the D415 stage, chapter, enemy and map snapshots."""
+"""Regenerate or verify the D415 mainline snapshots or the five badge tables."""
 
 import argparse
 import json
@@ -12,6 +12,7 @@ from .toolchain import lua_command
 
 
 TABLES = ["BaseChapter", "BaseStage", "BaseMonsterGroup", "BaseMap"]
+BADGE_TABLES = ["BaseBadge", "BaseBadgeAttribute", "BaseBadgeLevelUp", "BaseBadgeSuit", "BaseBadgeSuitGroup"]
 TOOLS = project_inputs.ROOT / "tools"
 
 # Keep Lua's one-based indices as JSON keys. Only the recorded T arguments
@@ -46,13 +47,13 @@ io.write(json.encode(result))
 """
 
 
-def extract() -> dict[Path, bytes]:
+def extract(tables=TABLES) -> dict[Path, bytes]:
     stage = project_inputs.resource_root() / project_inputs.FROZEN_STAGE
     read = prepare_resources._read_reference_bundle
     modules = read(apk_directory.checked_path(stage / project_inputs.LOGIN_BUNDLE),
                    ORIGINAL_SHA256, ["Proto", "TableData"])
     modules.update(read(apk_directory.checked_path(stage / prepare_resources.LUA_CONFIG_BUNDLE),
-                        prepare_resources.LUA_CONFIG_SHA256, TABLES))
+                        prepare_resources.LUA_CONFIG_SHA256, tables))
     root = project_inputs.ROOT
     local = apk_directory.checked_path(root / ".local")
     local.mkdir(exist_ok=True)
@@ -60,10 +61,10 @@ def extract() -> dict[Path, bytes]:
         temporary = Path(directory)
         for name, data in modules.items():
             (temporary / name).write_bytes(data)
-        result = subprocess.run([lua_command(), "-E", "-", temporary.relative_to(root).as_posix(), *TABLES],
+        result = subprocess.run([lua_command(), "-E", "-", temporary.relative_to(root).as_posix(), *tables],
                                 cwd=root, input=EXPORT, stdout=subprocess.PIPE, check=True)
     snapshots = json.loads(result.stdout)
-    return {TOOLS / f"{name}.json": serialize(snapshots[name]) for name in TABLES}
+    return {TOOLS / f"{name}.json": serialize(snapshots[name]) for name in tables}
 
 
 def serialize(rows: dict) -> bytes:
@@ -75,12 +76,13 @@ def serialize(rows: dict) -> bytes:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--badges", action="store_true", help="select only the five badge tables")
     action = parser.add_mutually_exclusive_group(required=True)
-    action.add_argument("--check", action="store_true", help="compare all four files without writing them")
-    action.add_argument("--write", action="store_true", help="regenerate all four files in tools/")
+    action.add_argument("--check", action="store_true", help="compare selected files without writing them")
+    action.add_argument("--write", action="store_true", help="regenerate selected files in tools/")
     args = parser.parse_args()
     try:
-        snapshots = extract()
+        snapshots = extract(BADGE_TABLES) if args.badges else extract()
         if args.write:
             for path, data in snapshots.items():
                 apk_directory.checked_path(path).write_bytes(data)
@@ -90,7 +92,8 @@ def main() -> None:
                 parser.error("snapshot mismatch: " + ", ".join(changed))
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{parser.prog}: {error}\n")
-    print("D415 mainline snapshots " + ("written" if args.write else "verified"))
+    label = "badge" if args.badges else "mainline"
+    print(f"D415 {label} snapshots " + ("written" if args.write else "verified"))
 
 
 if __name__ == "__main__":

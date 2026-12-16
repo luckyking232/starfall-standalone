@@ -53,7 +53,7 @@ jobs:
           python -m pytest -q -rs --tb=short
           tests/test_package_apk.py tests/test_resource_chunks.py tests/test_prepare_resources.py
           tests/test_apk_directory.py tests/test_progress_site.py
-          tests/test_mainline_config.py
+          tests/test_mainline_config.py tests/test_badge_config.py
           tests/test_packed_runtime.py tests/test_packed_store.py
           tests/test_cultivation_config.py
           tests/test_gacha_config.py tests/test_gacha.py::test_gacha_rules_from_snapshots

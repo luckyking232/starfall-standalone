@@ -1,69 +1,69 @@
-# 234 怪物墙与徽章全流程：协议字段事实与对接
+# D415 敌组展开与徽章协议
 
-- 供数方：协议/数据组（Lenfoled）
-- 对口：上游任务表 234（怪物墙/徽章全流程）——协议字段 + 配置数据，reference-only
-- 数据引用：怪物墙用 #62 已交付的 `tools/BaseMonsterGroup.json`（2721 组），不重复打包
-- 依据：PR-1 协议 schema（1701-1710 徽章全协议）+ 固定版配置表导出
+Lenfoled 为 [#81](https://github.com/luckyking232/starfall-standalone/issues/81) 提供敌组与徽章字段说明和五张徽章表。对应仓库任务 T08 战斗和 T11 徽章。这里把任务中的「怪物墙」限定为战斗单位展开。事迹的怪物图鉴另见[事迹](story.md)。
 
-## 一、怪物墙（BaseMonsterGroup）
+## 关卡如何生成敌方单位
 
-怪物墙 = 战斗中敌方怪物的展示墙（1901 应答的 actorRight.monsterGroupId 展开）：
+[主线配置](mainline-config-projection.md)已有 `BaseStage` 和 `BaseMonsterGroup` 快照。[1-2 极速前进](mainline-opening.md)使用地图 10402，`BaseStage[50110102].monster_group_list[1]` 指向敌组 50210101。开局应答的 `initData.actorRight.monsterGroupId` 传这个组号。
 
-| 字段 | 语义 |
-| --- | --- |
-| id | 怪物组 id（50210101 等，BaseStage.monster_group_list[1] 引用） |
-| monster_list | `{"1": 30100001, ...}` 组内怪物 id 列表（样本 8 只） |
-| monster_site | `{"1": 1102, ...}` 各怪物的**站位**（战斗布阵坐标） |
+D415 的 `BattleData.GetAllUnitData` 通过 `BaseMonsterGroup` 查组，按以下字段的**同一序号**配对。JSON 对象用从 1 开始的十进制字符串键，按数值读取，不能假设对象的遍历顺序与配置相同。
 
-客户端按 BaseMonster.monster_list 逐只建墙单位——**离线实现只需下发 monsterGroupId，墙由客户端按配置自建**（与 #42 战斗文档一致）。2721 组全部可展开。
+| 行数 | 对应字段 | 读法 |
+| ---: | --- | --- |
+| 2,707 | `monster_list`、`monster_site` | 由成员编号和位置构建右方单位。50210101 内的 31010101、31010102、31010103 分别在 1102、1104、1303 |
+| 14 | `building_list`、`building_site`、`building_camp` | 由 `BaseBuilding.monster_id` 构造单位，再应用建筑编号、位置和阵营。50282001 的建筑 13320011 在 1704，阵营 2 |
 
-## 二、徽章全流程协议（1701-1710）
+普通主线开局可以传组号和空的右方单位列表。若模式还提供右方状态，原程序按编号及位置匹配并覆盖当前和最大生命。不能由普通主线推断所有场景都只用组号。2,721 行的检查覆盖字段配对，未把所有组逐一进场。
 
-| 消息号 | 名称 | 请求 | 响应 |
+## 徽章请求和响应
+
+以下为固定版 `Proto.Schema` 与消息编号。消息列加 `Req`、`Rsp` 分别得到请求、响应名。括号内为字段号，`[]` 表示重复字段。注意 1703 响应的 `badgeInfo` 是列表，1709 响应的字段名为 `info`。
+
+| 请求 / 响应 | 消息 | 请求字段 | 响应字段 |
 | --- | --- | --- | --- |
-| 1701 / 101701 | GetAllBadgesReq / Rsp | 空包 | `repeated BadgeInfo badges(1)`, `syncKey(2)` |
-| 1702 / 101702 | WearBadgeReq / Rsp | `badgeUidLst(1)`, `cardId(2)` | `repeated BadgeInfo badgeInfos(1)`, `repeated CardInfo cardInfos(2)` |
-| 1703 / 101703 | TakeoffBadgeReq / Rsp | `badgeUidLst(2)` | `BadgeInfo badgeInfo(1)` + 角色更新 |
-| 1704 / 101704 | LevelupBadgeReq / Rsp | `badgeUid(1)` | `BadgeInfo badgeInfo(1)` |
-| 1705 / 101705 | DecomposeBadgeReq / Rsp | `badgeUidLst(2)` | `delBadgeUidLst(1)`（删除的徽章） |
-| 1706 / 101706 | SetBadgeLockStateReq | 锁定状态 | — |
-| 1707 / 101707 | ClearBadgeNewTagReq | 清 NEW 标 | — |
-| 1708 / 101708 | SwitchBadgeReq | 切换 | — |
-| 1709-1710 | ResetBadgeReq / Confirm | 重置（两步确认） | — |
+| 1701 / 101701 | `GetAllBadges` | 空 | `badges(1)[] syncKey(2)` |
+| 1702 / 101702 | `WearBadge` | `badgeUidLst(1)[] cardId(2)` | `badgeInfos(1)[] cardInfos(2)[]` |
+| 1703 / 101703 | `TakeoffBadge` | `cardId(1) badgeUidLst(2)[]` | `badgeInfo(1)[] cardInfo(2)` |
+| 1704 / 101704 | `LevelupBadge` | `badgeUid(1) itemUid2Count(2)` | `badgeInfo(1) cardInfo(2)` |
+| 1705 / 101705 | `DecomposeBadge` | `all(1) badgeUidLst(2)[]` | `delBadgeUidLst(1)[] gainItems(2)[]` |
+| 1706 / 101706 | `SetBadgeLockState` | `badgeUid(1) locked(2)` | `badgeUid(1) locked(2)` |
+| 1707 / 101707 | `ClearBadgeNewTag` | `badgeUidLst(1)[] clearAll(2)` | `badgeUidLst(1)[] clearAll(2)` |
+| 1708 / 101708 | `SwitchBadge` | `cardId1(1) cardId2(2) badgeTypes(3)[]` | `badgeInfos(1)[] cardInfos(2)[]` |
+| 1709 / 101709 | `ResetBadge` | `badgeUid(1)` | `info(1)` |
+| 1710 / 101710 | `ConfirmResetBadge` | `badgeUid(1) replace(2)` | `badgeInfo(1) cardInfo(2)` |
 
-BadgeInfo：`uin(1)`, `badgeUid(2)`, `badgeId(3)`, `level(4)`, `exp(5)`, `mainAttribute(6)`（主属性 id）, `viceAttributes(7)`（副属性 id 列表）, `attributeLevels(8)`（属性等级 map）。
+`BadgeInfo` 的 13 个字段如下。
 
-## 三、徽章配置表语义
+| 字段 | 用途 |
+| --- | --- |
+| `uin(1) badgeUid(2) badgeId(3)` | 账号和实例编号是 64 位整数。配置编号单独查 `BaseBadge` |
+| `level(4) exp(5) mainAttribute(6) viceAttributes(7)[] attributeLevels(8)` | 等级、余经验和主副属性定义编号。属性等级映射用定义编号作键，包含主、副属性 |
+| `wearCardId(9) locked(10) isNew(11) costGold(12) resetViceAttributeLevels(13)` | 穿戴者、保护锁、新标记、累计金币和待确认的重构等级。两张属性等级映射的键和值都是 int32 |
 
-| 表 | 行数 | 语义 |
-| --- | --- | --- |
-| BaseBadge | 144 | 徽章本体：`main_attribute`（主属性 `属性id:值`）、`vice_attribute`（副属性 `id:值` 列表）、star、type |
-| BaseBadgeAttribute | 84 | 属性成长：`value`（等级成长 `类型:属性id:值`）、`value_add`（每级增量） |
-| BaseBadgeLevelUp | — | 徽章升级消耗 |
-| BaseBadgeSuit | 24 | **套装**：`badge_ids`（9 枚一组，如 21080011/012/013/021/022/023/031/032/033） |
-| BaseBadgeSuitGroup | — | 套装组（套装加成聚合） |
+`CardInfo` 用 `wearBadgeUids(14)[] badgeSuitIds(15)[] badgeAttributes(16)[] badgeId2Levels(17)` 分别传穿戴实例、生效套装、汇总属性和定义编号到等级的映射。属性字符串顺序是属性编号、固定值、额外比例。更新受影响成员时应同步角色资料。未穿戴徽章强化时没有关联角色。
 
-**套装加成链路**（#41 文档已确认「穿戴徽章后攻击 309→363」）：穿戴的徽章按 BaseBadgeSuit.group 聚合成套装 → CardInfo.badgeSuitIds（15）+ badgeAttributes（16，`attrId:initValue:extraRatio`）→ 角色 attributes 重算。
+## 五表与现有单机规则
 
-## 四、消费链路（离线投影建议）
+| 快照 | 行数 | 读取方式 |
+| --- | ---: | --- |
+| [BaseBadge](../tools/BaseBadge.json) | 144 | 部位、星级、主副候选、初始词条数、成长模型、套装组及分解物品 |
+| [BaseBadgeAttribute](../tools/BaseBadgeAttribute.json) | 84 | `value` 记录加成类型、目标属性和初值。增量按属性等级乘 `value_add`，缺省按零 |
+| [BaseBadgeLevelUp](../tools/BaseBadgeLevelUp.json) | 40 | 键为 `grow_model_id * 1000 + 等级`。四条曲线含零级与满级，最高分别为 6、8、10、12 级 |
+| [BaseBadgeSuitGroup](../tools/BaseBadgeSuitGroup.json) | 12 | 按 `suit_group_id` 读取，每组的 `suit_id` 指向两条套装效果 |
+| [BaseBadgeSuit](../tools/BaseBadgeSuit.json) | 24 | 每条效果的 `badge_ids` 列出 4 星级 × 3 部位的 12 个候选。触发门槛由 `equip_num` 指定，分别为 2 件和 3 件 |
 
+- 同一角色每部位至多一枚。穿戴允许未占用或已经穿在目标角色上的实例，跨角色使用交换。每条效果独立计数，满足门槛时只触发一次。10 条效果有 `add_attr`，14 条有 `buff_list`。40007015 和 40007023 是两件触发的增益效果。不能将所有效果都换算成固定面板属性。
+- 强化的 `itemUid2Count` 用材料实例编号映射到消耗数。用徽章的成长模型读取当前 `next_exp` 和 `cost_money`，用升到的等级读取 `vice_type`。分解只处理明确选中的实例，锁定、穿戴或待确认重构时拒绝分解。返回物资取 `gainItems`。
+- 主副属性候选的第二个数字在本地解释为相对权重。同类型、同目标的主副属性互斥。重构预览单独保存，只有确认替换才改当前加成。概率、返还和存档细节见[徽章与徽章箱](badges.md)及[本地实现](../runtime/StandaloneBadges.lua)。
+
+## 复核
+
+五张快照只供开发与测试。原表函数记录 `T` 的完整参数，包括套装说明中的数值和组说明中的嵌套名称。使用[固定输入](build.md)时，以下命令分别校验五张徽章表、原四张主线表与原协议读写。重新导出徽章表可运行 `python -m tools.extract_mainline_config --badges --write`，不会改动主线快照。
+
+```sh
+python -m tools.extract_mainline_config --badges --check
+python -m tools.extract_mainline_config --check
+python -m pytest -q tests/test_badge_config.py tests/test_mainline_config.py tests/test_badges.py
 ```
-1701: store.badges 全量下发（badgeUid/badgeId/level/exp/属性）
-1702: 校验 badgeUidLst 属于该 cardId 持有 -> 写 wearBadgeUids
-       -> badgeSuitIds/badgeAttributes 按 BaseBadgeSuit 重算 -> cardInfos 回 CardInfo 全量
-1704: BaseBadgeLevelUp[badgeUid].cost 扣材料 -> level+1, attributeLevels 更新
-1705: 分解 -> delBadgeUidLst, 返还材料（按配置）
-```
 
-要点：
-1. 徽章实例存 badgeUid（账本分配），配置查 BaseBadge.badgeId
-2. 穿戴后**必须回 CardInfo 全量**（cardInfos）——客户端以它刷新角色属性
-3. 套装判定按 BaseBadgeSuit.badge_ids 分组（9 枚一组），未满组不生效
-4. 1702 的 cardId 是目标角色（穿戴到谁身上）
-
-## 五、数据边界声明
-
-1. BaseMonsterGroup 引用 #62；怪物墙无需服务端下发怪物明细
-2. 1706-1710（锁定/NEW/切换/重置）请求字段未逐一展开，按 BadgeInfo 惯例处理
-3. 徽章分解返还、重置规则按配置表运行时确认（BaseBadgeLevelUp/私服口径）
-4. 套装 extraRatio 格式（`attrId:initValue:extraRatio`）与 #41 文档一致
+没有本地资源时，可单独运行前两个配置测试文件。它们检查快照内部的引用、候选、门槛与参数结构。

@@ -61,6 +61,11 @@ def test_stage_types_and_maps(tables):
     for group in groups.values():
         kind = "monster" if "monster_list" in group else "building"
         assert group[kind + "_list"].keys() == group[kind + "_site"].keys()
+        if kind == "building":
+            assert group["building_camp"].keys() == group["building_list"].keys()
+    first = groups[50210101]
+    assert [(first["monster_list"][str(i)], first["monster_site"][str(i)]) for i in range(1, 4)] == [
+        (31010101, 1102), (31010102, 1104), (31010103, 1303)]
 
     main = [s for s in stages.values() if s["chapter_type"] == 1]
     assert Counter(s["type"] for s in main) == {1: 165, 3: 132}
