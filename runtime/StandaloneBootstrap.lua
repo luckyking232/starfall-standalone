@@ -396,6 +396,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
         or name == "FetchMailAttachmentReq" or name == "MarkMailReadReq"
         or name == "ActivitySignInReq" or name == "RewardSupplyReq"
         or name == "CommonTaskRewardReq" or name == "CommonTaskReplaceReq"
+        or name == "PrepareBattleReq" or name == "ChallengeStageReq"
         or name == "FashionBuyReq" or name == "PurchaseBuyReq" or name == "MonthCardDailyRewardReq"
         or name == "BuyShopGoodsReq" or name == "BuySealShopGoodsReq" or name == "BuyGiftReq"
         or name == "GetGiftRewardReq" or name == "FetchWeekPayRewardReq" or name == "RewardAgreementReq"
@@ -462,7 +463,8 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     local previousExpiry, previousUid, oldStamp = mailDue, nextMailUid, dailyStamp
     local cards, fashions = project(saved)
     local trainingChanged = shared.dailyTasks and dailyStamp and oldStamp ~= dailyStamp
-    local teamChanged = trainingChanged and name == "CommonTaskRewardReq"
+    local firstClear = name == "ChallengeStageReq" and saved.receipt.result.firstPass
+    local teamChanged = (trainingChanged and name == "CommonTaskRewardReq" or firstClear)
         and (ActorData.GetLevel() ~= saved.profile.actor.level or ActorData.GetExp() ~= saved.profile.actor.exp)
     -- HomeWindow reads the level cap during the item-change broadcast.
     -- The later actor-info event alone would leave the old limit visible.
@@ -487,7 +489,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
       RedDotMgr.UpdateNode(RED_DOT_DATA_TYPE.TASK)
     end
     if shared.passport and not saved.replayed and (name == "DoGachaReq" or name == "DoActGachaReq"
-        or name == "CommonTaskRewardReq") then
+        or name == "CommonTaskRewardReq" or firstClear) then
       shared.passport.refresh(replies, saved.profile.clock.seen, push)
     end
     -- A producer can send mail in its own transaction. Also evict expired
@@ -649,7 +651,8 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     GUILD_MEMBER_MAX = "该探险队人数已满",
     GUILD_HAS_IN = "已经加入探险队",
     GUILD_NO_RECORD = "本机没有这场战斗记录",
-    BATTLE_UNAVAILABLE = "当前仅开放探险队演练和会战",
+    BATTLE_UNAVAILABLE = "单机版暂未开放此关卡",
+    MAINLINE_INVALID = "请从当前主线关卡重新进入",
   }
 
   local function localSend(name, request, onResponse, onError, sequence, resend)

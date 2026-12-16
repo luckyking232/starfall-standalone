@@ -48,7 +48,7 @@ def compose(runtime: Path, seed: Path) -> bytes:
                 "StandaloneClock", "StandaloneBootstrap",
                 "StandaloneSlots", "StandaloneSaveMenu", "StandaloneSaveView", "StandaloneMembers", "StandaloneTeams",
                 "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild",
-                "StandaloneGuildBattle", "StandaloneSeals", "StandaloneSealSynthesis",
+                "StandaloneGuildBattle", "StandaloneMainline", "StandaloneSeals", "StandaloneSealSynthesis",
                 "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop",
                 "StandalonePassport", "StandalonePurchase", "StandaloneMarketView",
                 "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign",
@@ -105,6 +105,7 @@ local ok, failure = xpcall(function()
     source += "  local Story = " + module("StandaloneStory") + "\n"
     source += "  local Guild = " + module("StandaloneGuild") + "\n"
     source += "  local GuildBattle = " + module("StandaloneGuildBattle") + "\n"
+    source += "  local Mainline = " + module("StandaloneMainline") + "\n"
     source += "  local Seals = " + module("StandaloneSeals") + "\n"
     source += "  local Synthesis = " + module("StandaloneSealSynthesis") + "\n"
     source += '''  local function validate(profile)
@@ -130,13 +131,13 @@ local ok, failure = xpcall(function()
     mail=Mail, notices=Notices, json=json,
     rewards=Rewards, shop=Shop, passport=Passport, purchase=Purchase, marketView=MarketView, trace=trace,
     gachaCatalog=GachaCatalog, supply=Supply, initialSign=InitialSign, stagePassed=Bootstrap.stagePassed,
-    refreshActivity=Supply.refreshHome, player=Player, dailyTasks=Daily,
+    refreshActivity=Supply.refreshHome, player=Player, dailyTasks=Daily, battle=GuildBattle,
     growth=Growth, members=Members, teams=Teams, badges=Badges, badgeRules=Badges.localRules,
     story=Story, guild=Guild, seals=Seals, sealSynthesis=Synthesis, sealRules=Synthesis.localRules,
     limits={[Energy.ENERGY_ITEM]=Energy.overflow}}
   shared.card = function(profile, id) return Growth.card(profile, id, shared) end
   Bootstrap.install(factory(1), trace, Menu.new(slots, View, trace), json,
-    {Members, Teams, Wallet, Energy, Growth, Badges, Story, Guild, GuildBattle, Seals, Mail,
+    {Members, Teams, Wallet, Energy, Growth, Badges, Story, Guild, Mainline, GuildBattle, Seals, Mail,
       Rewards, Shop, Passport, Purchase, Gacha, Supply, InitialSign, Player, Packages, Daily}, shared)
 end, debug.traceback)
 if not ok then

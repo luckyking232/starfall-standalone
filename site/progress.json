@@ -2,12 +2,26 @@
   "schema_version": 1,
   "as_of": "2026-12-16",
   "milestone": {
-    "summary": "主页招募已接入启程、常驻与 46 选一典藏。MuMu 断网实测更换目标、三次启程十连、领取五星四选一和新成员编队。",
-    "boundary": "普通新档 3 级，到 8 级的主线推进仍待接入。8 级可用每日历练累积团队资历。探险队、徽章、刻印和主刻印分别需 12、15、30、40 级。实测使用独立验收档。",
+    "summary": "普通新档可在「绝境救援」完成 1-1 剧情、1-2 首战，随后可在「事迹 → 正章」回看剧情。招募开放启程、常驻和 46 选一典藏。",
+    "boundary": "主线首通推进至 1-3 标记。普通新档仍从 3 级开始，暂不能自然升到每日历练要求的 8 级。探险队、徽章、刻印和主刻印分别需 12、15、30、40 级。",
     "resource_version": "A162.D415.O170.V6",
     "package_name": "dev.fallstar.standalone"
   },
   "evidence": [
+    {
+      "id": "opening-host", "kind": "host", "result": "verified",
+      "title": "主线首通和存档回归", "date": "2026-12-16",
+      "summary": "核对三段剧情、普通阵容、敌组、战斗身份、一次性收益和原章节缓存。三次加载同一个新档。",
+      "details": ["宿主受控场景覆盖未结束、败北、撤退、旧场次和重发。校验理性不足和容量不足时不推进。"],
+      "links": [{"label": "主线验收", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/mainline-opening.md"}]
+    },
+    {
+      "id": "opening-device", "kind": "device", "result": "verified",
+      "title": "MuMu · 普通新档剧情与首战", "date": "2026-12-16",
+      "summary": "断网新建 3 级存档，推进「学员遇险」后使用三人默认阵容打赢「极速前进」，地图定位到「意料之外」。",
+      "details": ["首通两关共获 400 欧泊、2,000 金币、1,000 映像符石和 10 资历。正章回看与冷启未重复发奖。", "另一档实战中强停，重进保留 75 理性和三人阵容。改为单人重试并获胜。"],
+      "links": [{"label": "实测记录", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/mainline-opening.md"}]
+    },
     {
       "id": "training-device", "kind": "device", "result": "verified",
       "title": "MuMu · 每日历练、团队升级和勋绩", "date": "2026-12-16",
@@ -930,7 +944,7 @@
       "title": "钱包与理性恢复",
       "summary": "点击理性加号查看恢复时间、用药或购买理性。主页「莫妮卡的支援」每天分四个时段开放，每份 60 理性。",
       "keywords": ["钱包", "理性", "体力", "计时", "莹草", "欧泊", "莫妮卡的支援", "补给", "T03", "T04", "T21", "T22"],
-      "boundary": "时段补给每日 05:00 重置。主线战斗扣返待接入，新档初始物品里没有恢复道具。",
+      "boundary": "时段补给每日 05:00 重置。主线前两关在首通时扣费。新档初始物品里没有恢复道具。",
       "host": {
         "outcome": "verified",
         "summary": "原版服务、余额、时钟和旧档迁移回归通过。",
@@ -945,26 +959,28 @@
     {
       "id": "GAME-01",
       "area": "combat",
-      "implementation": "planned",
-      "title": "主线关卡与战斗",
-      "summary": "待接通从备战到实际开战、胜负结算、奖励发放和存档恢复的流程。",
+      "implementation": "available",
+      "title": "主线 1-1 剧情和 1-2 首战",
+      "summary": "从旅程进入「绝境救援」。两关各在首次通关时扣 5 理性并发放物资和团队资历。",
       "keywords": [
+        "T08",
+        "T09",
         "关卡",
         "编队",
         "战斗",
         "结算",
         "奖励"
       ],
-      "boundary": "验收覆盖实际进入关卡、完成战斗、返回界面及重启后的结果。",
+      "boundary": "只支持前两关。1-3 及后续结算、章节奖励和多波次尚未接通。失败和中断按单机规则免扣理性。",
       "host": {
-        "outcome": "pending",
-        "summary": "待实现后加入宿主回归。",
-        "records": []
+        "outcome": "verified",
+        "summary": "原服务验证进度、布阵、拒绝越关和重复结算，受控场景覆盖失败和撤退。",
+        "records": ["opening-host"]
       },
       "device": {
-        "outcome": "pending",
-        "summary": "待实点编队至结算的完整流程。",
-        "records": []
+        "outcome": "verified",
+        "summary": "普通档三人实战胜利，已回看正章并冷启核对两次首通。",
+        "records": ["opening-device"]
       }
     },
     {
