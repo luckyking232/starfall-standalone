@@ -19,6 +19,8 @@ def test_growth_across_original_services(tmp_path, mode):
     seed = ROOT / "config/local-seed.json"
     (tmp_path / "o").write_bytes(compose(ROOT / "runtime", seed))
     profile = json.loads(seed.read_text(encoding="utf-8"))
+    if mode in ("tap", "hold", "locked"):
+        profile["actor"]["level"] = 3  # isolate the stage gate on hold-to-level
     if mode == "outfit":
         profile["actor"]["level"] = 15
         profile["cards"].append(dict(cardUid=5, cardId=10000223, level=1, grade=0, quality=0,

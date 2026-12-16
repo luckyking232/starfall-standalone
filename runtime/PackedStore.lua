@@ -332,7 +332,7 @@ function PackedStore.new(root, json, seed, makeDirectory, validateProfile, migra
     return true
   end, true)
 
-  -- Compatibility path for initial login and navigation migration only.
+  -- Compatibility path for the initial login timestamp.
   store.save = serialized(function(profile, expectedRevision)
     if type(profile) ~= "table" or not isCounter(expectedRevision) then return nil, "INVALID_PROFILE" end
     local current, failure, previousMain, ledger = readCurrent()

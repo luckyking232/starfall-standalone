@@ -14,6 +14,7 @@ parser:load(Proto.Schema)
 pb.option("use_default_values")
 local file = assert(io.open("config/local-seed.json", "rb"))
 local seed = json.decode(file:read("a"))
+seed.actor.level = 3 -- unlocked market fixture
 file:close()
 if package.config:sub(1,1) == "\\" then
   local rename, serial = os.rename, 0
