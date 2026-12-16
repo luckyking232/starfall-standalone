@@ -146,7 +146,8 @@ def test_home_after_lua_process_restart(tmp_path):
     run_case("restart", tmp_path)
 
 
-@pytest.mark.parametrize("case", ("navigation-first", "navigation-legacy", "navigation-conflict",
+@pytest.mark.parametrize("case", ("navigation-first", "navigation-legacy", "navigation-level2",
+                                  "navigation-level3", "navigation-conflict",
                                   "navigation-invalid-schema", "navigation-higher"))
 def test_original_navigation_from_local_login(case, tmp_path):
     stage_runtime(tmp_path)

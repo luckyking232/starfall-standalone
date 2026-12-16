@@ -40,6 +40,7 @@ package.loaded.Passport_PassportWindowByName, package.loaded.Passport_BuyLevelDe
 local window, buy = require("PassportWindow"), require("PassportBuyLevelWindow")
 local file = assert(io.open("config/local-seed.json", "rb"))
 local seed = json.decode(file:read("a"))
+seed.actor.level = 3 -- unlocked passport fixture
 file:close()
 if package.config:sub(1,1) == "\\" then
   local rename, serial = os.rename, 0

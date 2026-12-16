@@ -126,7 +126,17 @@ assert(#records(2)==0 and read(main)==before)
 if case=="packed-gacha-fresh" then
   assert(count(normal)==0 and count(limited)==0 and count(opal)==1500)
   draw(24001012,true)
-  for i=1,5 do assert(#draw(24001021).drops==1 and count(opal)==1500-300*i) end
+  local seq=Net.msgSequence
+  local opening=draw(24001021)
+  assert(opening.drops[1].item.itemId==10000153 and opening.drops[1].isNew)
+  assert(count(opal)==1200 and opening.poolInfo[1].poolId==regular and opening.poolInfo[1].floorCount==1)
+  draw(24001021,false,seq)
+  assert(#records(regular)==1 and count(opal)==1200)
+  for i=2,5 do
+    local nextDraw=draw(24001021)
+    assert(#nextDraw.drops==1 and count(opal)==1500-300*i)
+    assert(nextDraw.drops[1].item.itemId~=10000153)
+  end
   draw(24001021,true)
   assert(#records(regular)==5)
   math.random=rng

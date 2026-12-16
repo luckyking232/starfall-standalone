@@ -1,6 +1,6 @@
 # 主页集市与凭证
 
-[Issue #54](https://github.com/luckyking232/starfall-standalone/issues/54) 覆盖 T18 主页集市和刻印兑换服务、T23 常规凭证、T43 与这两处相连的购买和领取。正式新档 3 级可进入两个页面。高等级货架仍按原门槛开放。
+[Issue #54](https://github.com/luckyking232/starfall-standalone/issues/54) 覆盖 T18 主页集市和刻印兑换服务、T23 常规凭证、T43 与这两处相连的购买和领取。新档从 1 级起步，沿[主线](mainline.md)通关 1-5 达到 3 级后可进入两个页面。高等级货架仍按原门槛开放。
 
 ## 两类购买
 

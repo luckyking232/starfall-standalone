@@ -32,7 +32,7 @@
 
 `101102 GetActorInfoRsp.actor` 和 `101002 EnterGameRsp.actor` 使用 `ActorInfo`。其中 2 为 `uin`，3 为 `exp`，4 为 `level`，6 为 `name`，8 为 `faceId`，9 为 `createStamp`，18、19 分别为 `actorHead` 和 `showFashionIds`。本地账号数据来自 `profile.actor`。
 
-账号等级决定导航等功能门槛，成员等级决定角色成长。比如[当前新档](../config/local-seed.json)的账号为 3 级，四名初始成员各为 1 级。普通队伍按 `cardId` 引用成员，关卡阵位按 `cardUid` 引用实例，详见[成员与普通编队](members-teams.md)。
+账号等级决定导航等功能门槛，成员等级决定角色成长。比如[当前新档](../config/local-seed.json)的账号为 1 级，四名初始成员各为 1 级。普通队伍按 `cardId` 引用成员，关卡阵位按 `cardUid` 引用实例，详见[成员与普通编队](members-teams.md)。
 
 ## 三、内部等级、显示等级与增量键
 

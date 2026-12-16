@@ -1,6 +1,6 @@
 # 启程助力
 
-[#70](https://github.com/luckyking232/starfall-standalone/issues/70) 接入 T21 的新手九日签到。原版功能 11101 要求通关主线 1-6，刚到 1-6 还不能领。单机版保留此条件，当前普通 3 级新档仍需等主线推进接通。可用[独立进度档](progress-slot.md)验收，正式包不预置通关记录。
+[#70](https://github.com/luckyking232/starfall-standalone/issues/70) 接入新手九日签到。原版功能 11101 要求通关主线 1-6，刚到 1-6 还不能领。普通档可从[旅程](mainline.md)推进到该节点，正式包不预置通关记录。
 
 ## 入口与奖励
 

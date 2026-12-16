@@ -229,11 +229,22 @@ function View.render(state, send)
   if state.dialog then dialog(panel, state, send) end
 end
 
+-- HomeWindow reuses its controls when returning from a stage. At the first
+-- stage of a new chapter, UpdateAdventureInfo finds no (currentStage - 1)
+-- row and leaves the previous chapter's subtitle untouched. Restore the
+-- empty subtitle used on cold entry without keeping a closed view alive.
+local home = setmetatable({}, {__mode="v"})
+function View.clearHomeStage()
+  local controls = home[1]
+  if controls then controls.Main.MiddleZone.AdventureBtn:GetChild("PlotNameTxt").text = "" end
+end
+
 function View.bindHome(open, trace, slots)
   require("Home_HomeWindowByName")
   local original = GetHome_HomeWindowUis
   GetHome_HomeWindowUis = function(parent)
     local controls = original(parent)
+    home[1] = controls
     local ok, message = pcall(function()
       if not parent:GetChild("manage-saves") then
         local item = container(parent, "manage-saves", 333, 19, 171, 48)

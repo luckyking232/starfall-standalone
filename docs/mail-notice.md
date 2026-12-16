@@ -1,6 +1,6 @@
 # 邮件、公告与兑换码
 
-T19 对应 [Issue #45](https://github.com/luckyking232/starfall-standalone/issues/45) 和 [PR #47](https://github.com/luckyking232/starfall-standalone/pull/47)。邮件与兑换记录跟随当前存档，公告使用包内文字。正式新档保留 3 级、1,500 欧泊和 80 理性，不预发样例邮件。旧档首次打开空邮箱不会补发物品。
+T19 对应 [Issue #45](https://github.com/luckyking232/starfall-standalone/issues/45) 和 [PR #47](https://github.com/luckyking232/starfall-standalone/pull/47)。邮件与兑换记录跟随当前存档，公告使用包内文字。正式新档起始为 1 级、1,500 欧泊和 80 理性，不预发样例邮件。旧档首次打开空邮箱不会补发物品。
 
 ## 玩家入口
 

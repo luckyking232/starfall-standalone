@@ -22,6 +22,7 @@ def test_gacha_across_original_services(tmp_path, scenario):
     seed = ROOT / "config/local-seed.json"
     (tmp_path / "o").write_bytes(compose(ROOT / "runtime", seed))
     profile = json.loads(seed.read_text(encoding="utf-8"))
+    profile["actor"]["level"] = 3  # first eligible level, including the zero-ticket case
     phases = ["fresh"]
     supplies = []
     if scenario == "funded":

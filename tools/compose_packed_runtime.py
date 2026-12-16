@@ -128,10 +128,10 @@ local ok, failure = xpcall(function()
   -- T04: one calendar shared by every system: the instance answers "what time
   -- is it" and the module turns that single reading into the period keys.
   local shared = {items=Items, wallet=Wallet, energy=Energy, clock=clock, clockModule=Clock,
-    mail=Mail, notices=Notices, json=json,
+    mail=Mail, notices=Notices, json=json, clearHomeStage=View.clearHomeStage,
     rewards=Rewards, shop=Shop, passport=Passport, purchase=Purchase, marketView=MarketView, trace=trace,
     gachaCatalog=GachaCatalog, supply=Supply, initialSign=InitialSign, stagePassed=Bootstrap.stagePassed,
-    refreshActivity=Supply.refreshHome, player=Player, dailyTasks=Daily, battle=GuildBattle,
+    refreshActivity=Supply.refreshHome, player=Player, dailyTasks=Daily, battle=GuildBattle, mainline=Mainline,
     growth=Growth, members=Members, teams=Teams, badges=Badges, badgeRules=Badges.localRules,
     story=Story, guild=Guild, seals=Seals, sealSynthesis=Synthesis, sealRules=Synthesis.localRules,
     limits={[Energy.ENERGY_ITEM]=Energy.overflow}}
