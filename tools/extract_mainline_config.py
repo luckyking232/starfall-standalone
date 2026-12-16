@@ -17,6 +17,12 @@ TOWER_TABLES = ["BaseTowerMap"]
 SELECTORS = {
     "badges": BADGE_TABLES,
     "tower": TOWER_TABLES,
+    "manor": [
+        "BaseActivityGameMap", "BaseActivityGameMonster", "BaseManorEvent",
+        "BaseManorGoTo", "BaseManorGrid", "BaseManorLevelUp",
+        "BaseManorMap", "BaseManorMapSub", "BaseManorNode",
+        "BaseManorReward",
+    ],
     "rogue": [
         "BaseRogueCardAttribEnhance", "BaseRogueChapter", "BaseRogueDifficulty",
         "BaseRogueEnding", "BaseRogueEvent", "BaseRogueLevel",
