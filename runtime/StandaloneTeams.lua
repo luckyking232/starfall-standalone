@@ -122,7 +122,7 @@ local function prepare(profile, request, session)
   if not session or request.prepareStoreSceneType ~= scene.PREPARE_STORE_COMMON
       or request.sceneType ~= scene.MAIN_LINE or not stage or not stage.map_id
       or stage.chapter_type ~= request.sceneType then return nil, "INVALID_FORMATION" end
-  session.prepareMap = stage.map_id
+  session.prepareMap, session.prepareStage = stage.map_id, stage.id
   local saved = profile.commonFormation
   if not saved then return {} end
   local info = {uin=profile.actor.uin, sceneType=request.sceneType, stageId=request.stageId,
@@ -173,7 +173,7 @@ function Teams.bind(replies, profile, write, json)
   end)
   replies.ExitStagePrepareReq = function(request, context)
     if request.sceneType ~= ProtoEnum.SCENE_TYPE.MAIN_LINE then return nil, "INVALID_FORMATION" end
-    context.session.prepareMap = nil
+    context.session.prepareMap, context.session.prepareStage = nil, nil
     return {}
   end
 end

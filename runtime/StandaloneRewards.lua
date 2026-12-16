@@ -142,6 +142,44 @@ function Rewards.apply(draft, costs, grants, shared, allocate, now)
   return goods
 end
 
+function Rewards.append(rows,output)
+  output=output or {}
+  for _,spec in ipairs(rows) do
+    local kind,id,n=spec:match("^(%d+):(%d+):(%d+)$")
+    output[#output+1]={tupleType=tonumber(kind),itemId=tonumber(id),count=tonumber(n)}
+  end
+  return output
+end
+
+-- Team XP belongs to the actor only for explicit progression rewards.
+-- Keep unrelated inventory stacks (e.g. development mail) untouched.
+local XP = 21000005
+function Rewards.applyTeam(p,costs,specs,shared,allocate,now)
+  local grants,amount={},0
+  for _,r in ipairs(specs) do
+    if r.tupleType==ProtoEnum.TUPLE_TYPE.ITEM and r.itemId==XP then amount=amount+r.count
+    else grants[#grants+1]=r end
+  end
+  local actor=p.actor
+  if amount>0 then
+    local exp=actor.exp+amount
+    while actor.level<60 do
+      local level=config("BasePlayerLevelUp",actor.level)
+      if exp<level.next_exp then break end
+      exp=exp-level.next_exp
+      actor.level=actor.level+1
+      Rewards.append(level.reward,grants)
+    end
+    actor.exp=actor.level==60 and 0 or exp
+  end
+  local items,reason=Rewards.apply(p,costs,grants,shared,allocate,now)
+  if not items then return nil,reason end
+  if amount>0 then
+    items[#items+1]={tupleType=ProtoEnum.TUPLE_TYPE.ITEM,itemId=XP,count=amount}
+  end
+  return items
+end
+
 function Rewards.bind(replies, profile, write, json, shared)
   write("FashionBuyReq", function(draft, request, _, allocate, now)
     local row = Rewards.fashionProduct(request.buyFashionId)

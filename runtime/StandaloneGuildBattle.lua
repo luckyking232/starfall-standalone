@@ -1,5 +1,6 @@
 -- The original Unity battle scene owns simulation and presentation. This bridge
--- supplies guild-only start data, validates the live scene and stores its result.
+-- shares initialization and live-result checks with mainline battles.
+-- Guild-specific routing, records, scores and replays stay here.
 local Battle = {}
 local INVALID = "GUILD_BATTLE_INVALID"
 
@@ -123,6 +124,21 @@ local function prepareWar(init, req, data, view, json)
   return true
 end
 
+function Battle.initialize(p, cards, saved, stage, scene, simulate, allocate, shared, json)
+  local own = units(p, cards, saved.cardUid2Pos, shared, json)
+  if not own or #own == 0 then return nil, INVALID end
+  local init = {seqId=allocate(), stageId=stage.id, sceneType=scene, limitFrame=stage.limit_frame or 0,
+    mapId=stage.map_id, quickBattle=false, simulate=simulate, specialBattleIndex=0,
+    actorLeft={uin=p.actor.uin, unitList=own, leaderCardId=saved.leaderCardId,
+      attrItemIds=p.actor.attrItemIds, handBookGrowId=p.actor.activeHandBookGrowId or 0,
+      burstOrderSetting=saved.burstOrderSetting},
+    actorRight={uin=0, monsterGroupId=stage.monster_group_list[1], unitList=json.array()}}
+  if shared.seals then
+    init.actorLeft.allSealIds, init.actorLeft.sealBigAttrs = shared.seals.combat(p)
+  end
+  return init
+end
+
 local function start(p, req, session, allocate, now, shared, json, view)
   local data = session.guildPrepare
   local stage = data and TableData.GetConfig(data.stage, "BaseStage", true)
@@ -148,17 +164,8 @@ local function start(p, req, session, allocate, now, shared, json, view)
   local valid, code = shared.teams.formation(form, input, {prepareMap=data.map}, json)
   if not valid then return nil, code end
   local saved = form.commonFormation
-  local own = units(p, form.cards, saved.cardUid2Pos, shared, json)
-  if not own or #own == 0 then return nil, INVALID end
-  local init = {seqId=allocate(), stageId=stage.id, sceneType=data.scene, limitFrame=stage.limit_frame,
-    mapId=stage.map_id, quickBattle=false, simulate=data.simulate, specialBattleIndex=0,
-    actorLeft={uin=p.actor.uin, unitList=own, leaderCardId=saved.leaderCardId,
-      attrItemIds=p.actor.attrItemIds, handBookGrowId=p.actor.activeHandBookGrowId or 0,
-      burstOrderSetting=saved.burstOrderSetting},
-    actorRight={uin=0, monsterGroupId=stage.monster_group_list[1], unitList=json.array()}}
-  if shared.seals then
-    init.actorLeft.allSealIds, init.actorLeft.sealBigAttrs = shared.seals.combat(p)
-  end
+  local init, reason = Battle.initialize(p, form.cards, saved, stage, data.scene, data.simulate, allocate, shared, json)
+  if not init then return nil, reason end
   if war and not prepareWar(init, req, data, view({}, {now=now}), json) then return nil, INVALID end
   if war then p.guild.formation=saved else p.commonFormation=saved end
   -- Simulated runs finish entirely in BattleMgr. Starting a new run retires
@@ -345,4 +352,5 @@ function Battle.valid(p, json)
   return true
 end
 
+Battle.expand, Battle.resolve, Battle.complete = expand, resolve, complete
 return Battle

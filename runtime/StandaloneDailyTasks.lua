@@ -1,7 +1,7 @@
 -- D415 daily training. The five slots are stable for the client, which
 -- merges task updates by index. Replacing a slot starts a new counter.
 local Daily = {}
-local MERIT, TOTAL, XP = 21000015, 21000012, 21000005
+local MERIT, TOTAL = 21000015, 21000012
 local GOLD, FEATURE = 21000003, 11102
 local function config(name,id) return TableData.GetConfig(id,name,true) end
 local function int(n,min,max) return math.type(n)=="integer" and n>=min and n<=max end
@@ -149,41 +149,12 @@ local function replace(p,r,now)
   return nil,"DAILY_BUSY"
 end
 
-local function append(rows,output)
-  for _,spec in ipairs(rows) do
-    local kind,id,n=spec:match("^(%d+):(%d+):(%d+)$")
-    output[#output+1]={tupleType=tonumber(kind),itemId=tonumber(id),count=tonumber(n)}
-  end
-end
-
--- Only XP earned from these task rewards advances the team. A legacy
--- inventory stack (e.g. from development mail) never triggers a level-up.
 local function apply(p,specs,shared,allocate,now)
-  local grants,amount={},0
   for _,r in ipairs(specs) do
-    if r.itemId==XP then amount=amount+r.count
-    else
-      if r.itemId==MERIT then r.expireStamp=shared.clock:dayStartForKey(p.dailyTasks.day+1) end
-      grants[#grants+1]=r
-    end
+    if r.itemId==MERIT then r.expireStamp=shared.clock:dayStartForKey(p.dailyTasks.day+1) end
   end
-  local actor=p.actor
-  if amount>0 then
-    local exp=actor.exp+amount
-    while actor.level<60 do
-      local level=config("BasePlayerLevelUp",actor.level)
-      if exp<level.next_exp then break end
-      exp=exp-level.next_exp
-      actor.level=actor.level+1
-      append(level.reward,grants)
-    end
-    actor.exp=actor.level==60 and 0 or exp
-  end
-  local items,reason=shared.rewards.apply(p,{},grants,shared,allocate,now)
+  local items,reason=shared.rewards.applyTeam(p,{},specs,shared,allocate,now)
   if not items then return nil,reason end
-  if amount>0 then
-    items[#items+1]={tupleType=ProtoEnum.TUPLE_TYPE.ITEM,itemId=XP,count=amount}
-  end
   local goods=shared.json.array()
   for i,item in ipairs(items) do goods[i]={item=item,changeItem=shared.json.array()} end
   return {goods=goods}
@@ -202,7 +173,7 @@ local function claim(p,r,shared,allocate,now)
   if kind==0 then
     local t=s.slots[id]
     if not t or t.claimed or t.value<task(t.id).task_parameter[1] then return nil,"DAILY_EMPTY" end
-    append(definition(id).reward,grants)
+    shared.rewards.append(definition(id).reward,grants)
     t.claimed=true
   elseif kind==3 and id==0 then
     local amount=0
@@ -211,7 +182,7 @@ local function claim(p,r,shared,allocate,now)
     for index=1,5 do
       local target=config("BaseTaskTarget",70071000+index)
       if points>=target.unlock_points and not has(s.daily,target.id) then
-        append(target.reward,grants)
+        shared.rewards.append(target.reward,grants)
         s.daily[#s.daily+1]=target.id
       end
     end
@@ -220,7 +191,7 @@ local function claim(p,r,shared,allocate,now)
     local target=config("BaseTaskTarget",id)
     if not target or target.type~=2 or has(s.total,id) or not availablePhase(s,target.phase)
         or shared.items.count(p.items,TOTAL,now)<target.unlock_points then return nil,"DAILY_EMPTY" end
-    append(target.reward,grants)
+    shared.rewards.append(target.reward,grants)
     s.total[#s.total+1]=id
     table.sort(s.total)
   else return nil,"DAILY_EMPTY" end
