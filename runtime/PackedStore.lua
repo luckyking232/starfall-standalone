@@ -172,7 +172,7 @@ local function copyObject(json, value)
   if json.isObject(copy) then return copy end
 end
 
-function PackedStore.new(root, json, seed, makeDirectory, validateProfile, migrateLegacy, slot)
+function PackedStore.new(root, json, seed, makeDirectory, validateProfile, migrateLegacy, slot, onCreate)
   json = json or require("StandaloneJson")
   local store = {}
   local directory = root .. "/StarfallStandalone"
@@ -291,7 +291,12 @@ function PackedStore.new(root, json, seed, makeDirectory, validateProfile, migra
     if failure ~= "PROFILE_UNINITIALIZED" then return nil, failure or "SLOT_EXISTS" end
     local ledger = newLedger()
     ledger.slotName = name
-    return commit(1, 0, seed, ledger, nil, "SEED_INVALID", true)
+    local profile=seed
+    if onCreate then
+      profile=assert(copyObject(json, seed))
+      onCreate(profile,json)
+    end
+    return commit(1, 0, profile, ledger, nil, "SEED_INVALID", true)
   end)
 
   store.rename = serialized(function(name, expectedRevision)

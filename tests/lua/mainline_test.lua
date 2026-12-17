@@ -55,10 +55,31 @@ local function progress(n)
   assert(ActorData.GetItemCount(21010001)==5000+500*n)
 end
 login.OnShowAnimationEnd()
+if case:match("^packed%-mainline%-towers") then
+  return assert(loadfile("tests/lua/towers_services.lua"))(case,send,flush,windows,menu)
+end
 if case=="packed-mainline-play" then menu.create("Opening") end
+if case:match("^packed%-mainline%-material") then
+  require("DailyTaskData")
+  require("DailyTaskService")
+  require("RedDot_Task")
+  RED_DOT_DATA_TYPE.TASK=777
+  WindowMsgEnum.Common.E_MSG_DAILY_TASK_UPDATE=777
+  menu.click("slot-1")
+end
 menu.choose()
 flush()
 assert(ActorMgr.necessaryInfoSuccess)
+if case=="packed-mainline-play" then
+  Time.timeScale=0
+  local r=send("FinishGuideReq",{guideId=70720000,step=70710000})
+  assert(r.guideId==70720000 and r.step==70710000)
+  assert(send("GetGuideProgressReq",{}).finishedGuides[1].steps[1]==70710000)
+  Time.timeScale=1
+end
+if case:match("^packed%-mainline%-material") then
+  return assert(loadfile("tests/lua/material_services.lua"))(case,send,flush,windows)
+end
 EnterClampUtil.WhetherToEnter=function() return true end
 local plot={stageId=50110101,sceneType=1,win=true}
 local req={stageId=50110102,sceneType=1,prepareStoreSceneType=10000,cardUid2Pos={[1]=303},

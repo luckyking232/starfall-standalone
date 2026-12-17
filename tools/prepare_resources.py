@@ -22,8 +22,9 @@ EnterClampUtil ErrorCode GlobalConst Handler LoginData LoginMgr LoginService Log
 MusicPlaybackData MusicPlaybackService Net TeamData TeamService FormationData FormationService BattleService
 PlotPlayData PlotPlayService Proto Protoc SealService SignData SignService StoryMgr StoryService TableData
 BadgeService BadgeData BagService GuildData GuildService GuildWarData GuildWarService
-BagData BagWindow ItemTipsWindow
-BattleData BattleScene BattleMgr FormationMgr AdventureMgr PlotDungeonWindow PlotPlayMgr
+BagData BagWindow ItemTipsWindow FriendData FriendService ChatData ChatService RedDot_Friend RedDot_Chat RanklistData
+SettingUtil PlayerPrefsUtil
+BattleData BattleScene BattleMgr FormationMgr AdventureMgr PlotDungeonWindow PlotPlayMgr SweepService SweepData
 SealData SealMgr SealWindow RedDot_Seal SealSynthesisWindow SealSynthesisItemTipsWindow GetItemTips
 RedDot_Story MusicPlaybackMgr SoundUtil
 LoadModule NoticeScriptList NoticeService NoticeData NoticeWindow RedDot_Notice StringUtil HomeWindow FunctionQueueUtil
@@ -48,14 +49,19 @@ BaseBadge BaseBadgeAttribute BaseBadgeLevelUp BaseBadgeSuit BaseBadgeSuitGroup
 BaseSeal BaseSealBigLevelUp BaseSealBigQualityUp BaseSealBigAddUp BaseSealJob
 BaseGuildLevelUp BaseGuildHeadIcon BaseGuildPolicy BaseActivitySignIn BaseGuildWar BaseChapter BaseTask
 BaseTaskCommon BaseTaskPool BaseTaskTarget
-BaseMonsterGroup BaseBuilding BaseMonster BaseMonsterPart4000 BaseMonsterPart11005 BaseBurst
+BaseMonsterGroup BaseBuilding BaseMonster BaseMonsterPart1505 BaseMonsterPart4000 BaseMonsterPart11005 BaseBurst
+BaseDailyDungeon BaseMonsterPart4050
+BaseArenaLevel BaseArenaMap BaseArenaRankReward BaseRaidBossReward
+BaseWorldBoss BaseWorldBossPhase BaseWorldBossSpawn BaseWorldBossReward
+BaseMonsterPart4060 BaseMonsterPart4061 BaseMonsterPart4062 BaseMonsterPart4063 BaseMonsterPart4064 BaseMonsterPart4070
+BaseEmoji BaseEmojiGroup
 BaseShop BaseShopGrid BaseShopPool BasePayProduct BaseGift BaseGiftPage BaseGiftReward
 BaseActivityAgreement BaseActivityAgreementReward BaseActivityPayWeek
 BaseBattlePass BaseBattlePassport BaseBattlePassLevel BaseBattlePassReward
 BaseActivity BaseGacha BaseGachaMode BaseGachaBottomPool BaseGachaBottomUp
 BaseActivityVitGet
-BaseActivityCheckIn
-""".split() + [f"BaseMonsterPart{part}" for part in range(505, 626, 5)]
+BaseActivityCheckIn BaseActivityCarnival BaseActivityCarnivalTarget BaseGuideProcess BaseGuideStep BaseGuideCaption
+""".split() + [f"BaseMonsterPart{part}" for part in (*range(505, 626, 5), *range(1005, 1201, 5))]
 SHA256 = re.compile(r"[0-9a-f]{64}")
 PART_NAME = re.compile(r"part-[0-9]{5,}\.bin")
 
