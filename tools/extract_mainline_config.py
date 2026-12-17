@@ -51,7 +51,7 @@ SELECTORS = {
 }
 TOOLS = project_inputs.ROOT / "tools"
 
-# Keep Lua's one-based indices as JSON keys. Only the recorded T arguments
+# Keep Lua's one-based indices as JSON keys. Only the recorded text arguments
 # form a JSON array. Calling each accessor also preserves literal return values.
 EXPORT = b"""
 assert(_VERSION == "Lua 5.4")
@@ -60,6 +60,7 @@ local json = require("StandaloneJson")
 TableData = require("TableData")
 Proto = require("Proto")
 function T(...) return {__fn__ = {"T", ...}} end
+function T_S(...) return {__fn__ = {"T_S", ...}} end
 
 local function project(value)
   if type(value) == "function" then return value() end

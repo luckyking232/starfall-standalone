@@ -1,5 +1,7 @@
 # T17 剧情回放与 T24 事迹图鉴
 
+对话原文、词条编号和分支的查法见[剧情文本复验](story-text.md)。
+
 协议与数据由 Lenfoled 提供。本文按固定版 A162.D415.O170.V6 的 `Proto.Schema`、`ActorService`、`StoryMgr` 和配置表核对。已接入的范围与复测见[事迹、图鉴与剧情回看](story.md)。
 
 ## 从通关条件到回看

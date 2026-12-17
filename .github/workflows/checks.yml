@@ -55,6 +55,7 @@ jobs:
           tests/test_apk_directory.py tests/test_progress_site.py
           tests/test_mainline_config.py tests/test_badge_config.py tests/test_tower_config.py
           tests/test_story_modes_config.py
+          tests/test_story_text.py
           tests/test_raidboss_config.py
           tests/test_tide_config.py
           tests/test_dispatch_config.py
