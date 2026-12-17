@@ -58,6 +58,7 @@ jobs:
           tests/test_raidboss_config.py
           tests/test_tide_config.py
           tests/test_dispatch_config.py
+          tests/test_shop_config.py
           tests/test_expedition_config.py
           tests/test_manor_config.py
           tests/test_rogue_config.py
