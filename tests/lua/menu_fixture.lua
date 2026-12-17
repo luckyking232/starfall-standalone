@@ -45,10 +45,28 @@ return function(directory)
     GetHome_HomeWindowUis = function(parent) return {root = parent} end
     return true
   end
+  local settings = {}
+  package.preload.ActorInfoWindow = function()
+    return {UpdateSetTips=function(button,row)
+      button.text,button.title,button.tips = row.btnTxt,row.name,row.tips
+      button.onClick:Set(row.clickFunc)
+    end}
+  end
   function ui.attach()
     home = newObject("home")
     GetHome_HomeWindowUis(home)
-    assert(ui.get("active-slot"), "home must identify the active save")
+    assert(not home:GetChild("manage-saves") and not home:GetChild("open-books"))
+    local win = require("ActorInfoWindow")
+    for i,name in ipairs({"center","manage-saves","open-books","game-option"}) do
+      local button = newObject("setting")
+      local row = {iconName=i==4 and "Game_1" or "Account_"..i,name=name,btnTxt=name}
+      win.UpdateSetTips(button,row)
+      assert(row.name==name, "recycled row modified")
+      if i==2 then
+        assert(button.title=="存档管理" and button.text=="存档管理" and button.tips:find("当前存档"))
+      elseif i==1 or i==4 then assert(button.text==name) end
+      settings[name]=button
+    end
   end
   local function search(node, name)
     if node.disposed then return end
@@ -58,7 +76,7 @@ return function(directory)
       if found then return found end
     end
   end
-  function ui.get(name) return search(root, name) or search(home, name) end
+  function ui.get(name) return search(root, name) or search(home, name) or settings[name] end
   function ui.click(name)
     local button = assert(ui.get(name), "missing control: " .. name)
     assert(button.onClick.handler, "no click for " .. name)()

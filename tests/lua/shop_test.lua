@@ -247,7 +247,7 @@ end
 local seen,count = {},0
 for i=0,29 do
   local year,month = 2024+(7+i)//12,1+(7+i)%12
-  local all = bind().GetShopInfoReq({types={1,2,7,5,6}},{now=stamp(year,month,15)})
+  local all = bind().GetShopInfoReq({types={1,2,7,5,6,3,4}},{now=stamp(year,month,15)})
   for _,view in ipairs(all.shopList) do
     assert(view.isOpen)
     for _,row in ipairs(view.goods) do
@@ -261,7 +261,17 @@ for i=0,29 do
     end
   end
 end
-assert(count==158,count)
+assert(count==170,count)
+local manor=bind().GetShopInfoReq({types={3,4}},{now=now}).shopList
+assert(#manor[1].goods==5 and #manor[2].goods==7 and manor[2].nextRefreshTime==0)
+assert(manor[1].nextRefreshTime==shared.clock:nextBoundary("week",now))
+local trial=json.decode(json.encode(snapshot.profile))
+local order={gridId=23010501,num=50}
+assert(direct(trial,order,nil,nil,now))
+assert(not direct(trial,order,nil,nil,now))
+assert(direct(trial,order,nil,nil,manor[1].nextRefreshTime))
+trial.actor.level=9
+assert(not direct(trial,{gridId=23010601,num=1},nil,nil,now))
 local views = read()
 assert(#views[1].goods==17 and #views[2].goods==40 and #views[7].goods==21)
 assert(#window.GetTokenData()==3 and window.GetLimitNum(one.gridId)==5)

@@ -24,7 +24,7 @@ def literal(text: str) -> str:
     return "[" + equals + "[" + text + "]" + equals + "]"
 
 
-def compose(runtime: Path, seed: Path) -> bytes:
+def compose(runtime: Path, seed: Path, story_text: Path | None = None) -> bytes:
     seed_text = seed.read_text(encoding="utf-8")
     def integer(token: str) -> int:
         value = int(token)
@@ -52,7 +52,7 @@ def compose(runtime: Path, seed: Path) -> bytes:
                 "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop",
                 "StandalonePassport", "StandalonePurchase", "StandaloneMarketView",
                 "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign",
-                "StandalonePlayer", "StandalonePackages", "StandaloneDailyTasks")}
+                "StandalonePlayer", "StandalonePackages", "StandaloneDailyTasks", "StandaloneTrials", "StandaloneActivities", "StandaloneFestivals", "StandaloneRogue", "StandaloneDepths")}
     def module(name: str) -> str:
         return "(function()\n" + sources[name] + "\nend)()"
     source = '''local root = CS.UnityEngine.Application.persistentDataPath
@@ -84,11 +84,22 @@ local ok, failure = xpcall(function()
     source += "  local Player = " + module("StandalonePlayer") + "\n"
     source += "  local Packages = " + module("StandalonePackages") + "\n"
     source += "  local Daily = " + module("StandaloneDailyTasks") + "\n"
+    source += "  local Trials = " + module("StandaloneTrials") + "\n"
+    source += "  local Rogue = " + module("StandaloneRogue") + "\n  local Depths = " + module("StandaloneDepths") + "\n"
+    source += "  local Festivals = " + module("StandaloneFestivals") + "\n"
+    source += "  local Activities = " + module("StandaloneActivities") + "\n"
     source += "  local Clock = " + module("StandaloneClock") + "\n"
     source += "  local Bootstrap = " + module("StandaloneBootstrap") + "\n"
     source += "  local Slots = " + module("StandaloneSlots") + "\n"
     source += "  local Menu = " + module("StandaloneSaveMenu") + "\n"
-    source += "  local View = " + module("StandaloneSaveView") + "\n"
+    source += "  local View = " + module("StandaloneSaveView") + "\n  View.festivals=Festivals\n"
+    if story_text is not None:
+        from tools.story_reader import chapters
+        source += "  View.parsePages = json.decode\n  View.books = {\n"
+        for chapter in chapters(story_text):
+            data = json.dumps(chapter["pages"], ensure_ascii=False, separators=(",", ":"))
+            source += "    {" + literal(chapter["name"]) + "," + literal(data) + "},\n"
+        source += "  }\n"
     source += "  local Members = " + module("StandaloneMembers") + "\n"
     source += "  local Teams = " + module("StandaloneTeams") + "\n"
     source += "  local Mail = " + module("StandaloneMail") + "\n"
@@ -131,14 +142,14 @@ local ok, failure = xpcall(function()
     mail=Mail, notices=Notices, json=json,
     rewards=Rewards, shop=Shop, passport=Passport, purchase=Purchase, marketView=MarketView, trace=trace,
     gachaCatalog=GachaCatalog, supply=Supply, initialSign=InitialSign, stagePassed=Bootstrap.stagePassed,
-    refreshActivity=Supply.refreshHome, player=Player, dailyTasks=Daily, battle=GuildBattle,
+    refreshActivity=Supply.refreshHome, player=Player, dailyTasks=Daily, activities=Activities, festivals=Festivals, rogue=Rogue, depths=Depths, trials=Trials, battle=GuildBattle,
     growth=Growth, members=Members, teams=Teams, badges=Badges, badgeRules=Badges.localRules,
     story=Story, guild=Guild, seals=Seals, sealSynthesis=Synthesis, sealRules=Synthesis.localRules,
     limits={[Energy.ENERGY_ITEM]=Energy.overflow}}
   shared.card = function(profile, id) return Growth.card(profile, id, shared) end
   Bootstrap.install(factory(1), trace, Menu.new(slots, View, trace), json,
     {Members, Teams, Wallet, Energy, Growth, Badges, Story, Guild, Mainline, GuildBattle, Seals, Mail,
-      Rewards, Shop, Passport, Purchase, Gacha, Supply, InitialSign, Player, Packages, Daily}, shared)
+      Rewards, Shop, Passport, Purchase, Gacha, Supply, InitialSign, Player, Packages, Daily, Activities, Festivals, Rogue, Depths}, shared)
 end, debug.traceback)
 if not ok then
   trace("entry-error " .. tostring(failure))
@@ -152,6 +163,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", type=Path, default=ROOT / "runtime")
     parser.add_argument("--seed", type=Path, default=ROOT / "config/local-seed.json")
+    parser.add_argument("--story-text", type=Path, help="Optional local 30-chapter Chinese transcription")
     parser.add_argument("--output", type=Path, default=ROOT / ".local/packed-build/standalone.lua")
     args = parser.parse_args()
     roots = (project_inputs.base_root(), project_inputs.BASE_ROOT,
@@ -164,7 +176,7 @@ def main() -> None:
 
     try:
         output = runtime_output(args.output)
-        payload = compose(args.runtime, args.seed)
+        payload = compose(args.runtime, args.seed, args.story_text)
         output = runtime_output(output)
         output.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".runtime-", dir=output.parent) as directory:

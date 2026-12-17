@@ -245,20 +245,26 @@ end
 -- Only the current story stage, its completed predecessors in the part chain
 -- and the configured prologue can start a normal local playthrough. Fixed
 -- replays use forcePlay and never need this endpoint.
-local function currentPart(profile, wanted)
+local function currentPart(profile, wanted, shared)
   local intro = config(70010018, "BaseFixed")
   if intro and wanted == intro.int_value then return config(wanted, "BasePlotPart") end
   local scene = profile.scenes[1]
   local stage = config(scene.currentStage, "BaseStage")
-  if not stage or stage.chapter_type ~= 1 or stage.chapter_id ~= scene.currentChapter
-      or scene.currentStageOpen == false or scene.unlocked == false then return nil end
-  local key, seen = stage.story_id, {}
-  while key and not seen[key] do
-    local part = config(key, "BasePlotPart")
-    if key == wanted then return part end
-    if not part or not index(profile.plotIdLst, key) then return nil end
-    seen[key], key = true, part.next_part
+  local function findPart(node)
+    local key,seen=node and node.story_id,{}
+    while key and not seen[key] do
+      local part=config(key,"BasePlotPart")
+      if key==wanted then return part end
+      if not part or not index(profile.plotIdLst,key) then return nil end
+      seen[key],key=true,part.next_part
+    end
   end
+  if stage and stage.chapter_type==1 and stage.chapter_id==scene.currentChapter
+      and scene.currentStageOpen~=false and scene.unlocked~=false then
+    local part=findPart(stage)
+    if part then return part end
+  end
+  if shared and shared.festivals then return findPart(shared.festivals.plot(profile)) end
 end
 
 local function hasDialog(part, value)
@@ -277,7 +283,7 @@ local function finish(draft, request, shared, allocate, now)
     return nil, "INVALID_PLOT"
   end
   if id(partId) then
-    if skip or (steps and #steps ~= 0) or not currentPart(draft, partId) then return nil, "INVALID_PLOT" end
+    if skip or (steps and #steps ~= 0) or not currentPart(draft, partId, shared) then return nil, "INVALID_PLOT" end
     local added = append(draft, "plotIdLst", partId)
     return {plotId=added and partId or 0, rewards={}}
   end
@@ -290,7 +296,7 @@ local function finish(draft, request, shared, allocate, now)
     -- Check actual section membership, not only the numeric prefix.
     local key = step // 100000
     local row = config(step, "BasePlotReward")
-    if not row or not hasDialog(currentPart(draft, key), step) then return nil, "INVALID_PLOT" end
+    if not row or not hasDialog(currentPart(draft, key, shared), step) then return nil, "INVALID_PLOT" end
     if not index(draft.plotRewardSteps, step) and not index(draft.plotIdLst, key)
         and not addRewards(grants, row.reward) then return nil, "INVALID_PLOT" end
   end
@@ -400,7 +406,7 @@ function Story.bind(replies, profile, write, json, shared)
   -- Ordinary per-line telemetry must not generate a full save and a permanent
   -- receipt per subtitle. A skip request is distinct from finishing the part.
   write("StoryOperateReportReq", function(draft, request)
-    if request.storyType ~= 1 or not hasDialog(currentPart(draft, request.storyId), request.dialogId) then
+    if request.storyType ~= 1 or not hasDialog(currentPart(draft, request.storyId, shared), request.dialogId) then
       return nil, "INVALID_PLOT"
     end
     append(draft, "plotSkipRequests", request.storyId)
@@ -410,7 +416,7 @@ function Story.bind(replies, profile, write, json, shared)
   replies.StoryOperateReportReq = function(request, context)
     if request.jump == 1 then return skip(request, context) end
     if (request.jump ~= nil and request.jump ~= 0) or request.storyType ~= 1
-        or not hasDialog(currentPart(profile, request.storyId), request.dialogId) then return nil, "INVALID_PLOT" end
+        or not hasDialog(currentPart(profile, request.storyId, shared), request.dialogId) then return nil, "INVALID_PLOT" end
     return {}
   end
 end

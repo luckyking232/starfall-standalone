@@ -241,7 +241,11 @@ function PackedStore.new(root, json, seed, makeDirectory, validateProfile, migra
   local function commit(revision, session, profile, ledger, previousMain, invalidCode, initialize)
     if type(profile) ~= "table" or profile._store ~= nil then return nil, invalidCode end
     local ok, content = pcall(function()
-      local persisted = assert(copyObject(json, profile))
+      -- Only attach the ledger to the outer object. Encoding and validating
+      -- the final envelope below already creates an isolated deep snapshot.
+      assert(not json.isArray(profile) and profile~=json.null)
+      local persisted = {}
+      for k,v in pairs(profile) do persisted[k]=v end
       ledger.lastUid = math.max(ledger.lastUid, highestUid(persisted))
       persisted._store = ledger
       return json.encode({schema = schema, revision = revision, session = session, profile = persisted})

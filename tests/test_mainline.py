@@ -12,7 +12,7 @@ from tools.toolchain import lua_command
 
 def test_mainline_rules_without_resources():
     tables = {}
-    for name, ids in (("BaseStage", [50110101, 50110102]), ("BaseChapter", [50000101])):
+    for name, ids in (("BaseStage", [50110101, 50110102]), ("BaseChapter", [*range(50000101, 50000126), *range(50000201, 50000241)])):
         source = json.loads((ROOT / "tools" / f"{name}.json").read_bytes())
         tables[name] = {str(i): source[str(i)] for i in ids}
     subprocess.run([lua_command(), "-E", "tests/lua/mainline_rules.lua"], cwd=ROOT,

@@ -77,7 +77,8 @@ local function formation(draft, request, session, json)
   local map = session.prepareMap and TableData.GetConfig(session.prepareMap, "BaseMap", true)
   local level = TableData.GetConfig(draft.actor.level, "BasePlayerLevelUp", true)
   local positions = request.cardUid2Pos
-  if request.prepareStoreSceneType ~= common or not map or not level or type(positions) ~= "table"
+  local store=request.prepareStoreSceneType
+  if (store~=common and not (store==session.prepareScene and (store==5 or store==7 or store==9))) or not map or not level or type(positions) ~= "table"
       or (request.buildUid2Pos ~= nil and (type(request.buildUid2Pos) ~= "table" or next(request.buildUid2Pos)))
       or request.specialArray ~= nil then return nil, "INVALID_FORMATION" end
   local _, byUid = owned(draft)
@@ -112,23 +113,37 @@ local function formation(draft, request, session, json)
       table.insert(result.burstOrderSetting, {job=group.job, cardList=group.cardList})
     end
   end
-  draft.commonFormation = result
+  if session.prepareScene==9 and draft.rogue and draft.rogue.run then
+    draft.rogue.run.formation=result
+  else draft.commonFormation = result end
   return {}
+end
+
+local function dungeon(kind)
+  return kind==8 or kind==9 or kind and (kind>=41 and kind<=43 or kind>=61 and kind<=63 or kind==71 or kind==72)
+end
+
+local function ordinary(kind)
+  return dungeon(kind) or kind==1 or kind==2 or kind==5 or kind==31 or kind==7 or kind==21 or kind==22 or kind==23 or kind and kind>=11 and kind<=15
 end
 
 local function prepare(profile, request, session)
   local scene = ProtoEnum.SCENE_TYPE
   local stage = positive(request.stageId) and TableData.GetConfig(request.stageId, "BaseStage", true)
-  if not session or request.prepareStoreSceneType ~= scene.PREPARE_STORE_COMMON
-      or request.sceneType ~= scene.MAIN_LINE or not stage or not stage.map_id
+  local store=request.prepareStoreSceneType
+  if not session or (store~=scene.PREPARE_STORE_COMMON and not ((dungeon(request.sceneType) or request.sceneType==7 or request.sceneType==21 or request.sceneType==22 or request.sceneType==23) and store==request.sceneType))
+      or not ordinary(request.sceneType) or not stage or not stage.map_id
       or stage.chapter_type ~= request.sceneType then return nil, "INVALID_FORMATION" end
   session.prepareMap, session.prepareStage = stage.map_id, stage.id
+  session.prepareScene=request.sceneType
+  session.mainBattle=nil
   local saved = profile.commonFormation
-  if not saved then return {} end
+  if request.sceneType==9 then saved=profile.rogue and profile.rogue.run and profile.rogue.run.formation end
+  if not saved then return {extData=request.extData} end
   local info = {uin=profile.actor.uin, sceneType=request.sceneType, stageId=request.stageId,
     cardUid2Pos={}, buildUid2Pos={}, leaderCardId=saved.leaderCardId, burstOrderSetting=saved.burstOrderSetting}
   for uid, pos in pairs(saved.cardUid2Pos) do info.cardUid2Pos[tonumber(uid)] = pos end
-  return {info=info}
+  return {info=info,extData=request.extData}
 end
 
 function Teams.valid(profile, json)
@@ -172,8 +187,8 @@ function Teams.bind(replies, profile, write, json)
     return formation(draft, request, session, json)
   end)
   replies.ExitStagePrepareReq = function(request, context)
-    if request.sceneType ~= ProtoEnum.SCENE_TYPE.MAIN_LINE then return nil, "INVALID_FORMATION" end
-    context.session.prepareMap, context.session.prepareStage = nil, nil
+    if not ordinary(request.sceneType) then return nil, "INVALID_FORMATION" end
+    context.session.prepareMap, context.session.prepareStage, context.session.mainBattle = nil, nil, nil
     return {}
   end
 end

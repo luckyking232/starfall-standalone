@@ -163,10 +163,11 @@ local function buildReplies(profile, cards, fashions, dayBoundary)
           local info = scene.curChapterInfo
           if info and info.chapterId == id then
             result[#result+1] = info
-          elseif scene == main or (info and scene.currentStage == 0) then
+          elseif scene == main or id < scene.currentChapter or (info and scene.currentStage == 0) then
             local row = {chapterId=id, stages={}, stageOpenProgress=0}
             for _, sid in ipairs(chapter.stages) do
               if scene == main and not passed(sid) then break end
+              if scene.parallel and not (profile.supplyClears and profile.supplyClears[tostring(sid)]) then break end
               row.stages[#row.stages+1] = {uin=actor.uin, stageId=sid, sceneType=scene.sceneType, chapterId=id}
               row.stageOpenProgress = sid
             end
@@ -229,6 +230,8 @@ local function settle(draft, allocate, shared, now)
     local events, reason = shared.clockModule.settle(draft, shared.clock, now, energy and energy.buyDay)
     if not events then return nil, reason end
   end
+  if shared.depths then shared.depths.settle(draft,shared.clock,now) end
+  if shared.activities then shared.activities.settle(draft,shared.clock,now) end
   if shared.guild then shared.guild.settle(draft, now) end
   if shared.player then shared.player.settle(draft, shared, now) end
   if shared.dailyTasks then shared.dailyTasks.settle(draft, shared, now) end
@@ -388,9 +391,12 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     if shared and shared.seals and not pcall(shared.seals.rejected, name, menu and menu.slots.session) then
       trace("seal-refresh-error " .. tostring(name))
     end
+    if shared and shared.activities and shared.activities.recover then
+      pcall(shared.activities.recover,name,menu and menu.slots.session)
+    end
     -- The small mail/code toast clips the actionable part after a long
     -- protocol name. Retain the full context in the local diagnostic log.
-    local short = name == "UseItemReq" or name == "UseExchangeCodeReq" or name == "DeleteMailReq"
+    local short = name == "FetchSceneChapterRewardReq" or name == "UseItemReq" or name == "UseExchangeCodeReq" or name == "DeleteMailReq"
         or name == "ChangeNameReq" or name == "SetBirthdayReq" or name == "ChangeHeadReq"
         or name == "SetProfileDisplayCardsReq" or name == "SetProfileShowResourceReq"
         or name == "FetchMailAttachmentReq" or name == "MarkMailReadReq"
@@ -401,7 +407,8 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
         or name == "BuyShopGoodsReq" or name == "BuySealShopGoodsReq" or name == "BuyGiftReq"
         or name == "GetGiftRewardReq" or name == "FetchWeekPayRewardReq" or name == "RewardAgreementReq"
         or (type(name) == "string" and (name:find("BattlePass", 1, true) or name:find("Gacha", 1, true)))
-    warn(tostring(name) .. " (" .. reason .. ")", short and reason)
+    local tip = code == codes.RC_NO_MSG_HANDLER and "单机版暂未开放此操作，请返回上一页" or short and reason
+    warn(tostring(name) .. " (" .. reason .. ")", tip)
     if onError then onError(code) end
   end
 
@@ -461,10 +468,16 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
   -- Send the committed item changes before delivering either success response.
   local function publish(saved, name)
     local previousExpiry, previousUid, oldStamp = mailDue, nextMailUid, dailyStamp
-    local cards, fashions = project(saved)
+    local cards, fashions
+    if (name=="SealBigLevelupReq" or name=="SealBigQualityUpReq") and not saved.replayed
+        and shared.growth and projectedRevision and saved.revision==projectedRevision+1 then
+      cards,fashions=shared.growth.project(saved.profile,shared,saved.receipt.result.job)
+    end
+    cards,fashions=project(saved,cards,fashions)
     local trainingChanged = shared.dailyTasks and dailyStamp and oldStamp ~= dailyStamp
     local firstClear = name == "ChallengeStageReq" and saved.receipt.result.firstPass
-    local teamChanged = (trainingChanged and name == "CommonTaskRewardReq" or firstClear)
+    local stageWin = name == "ChallengeStageReq" and saved.receipt.result.win
+    local teamChanged = (trainingChanged and name == "CommonTaskRewardReq" or stageWin or name=='SweepStageReq')
         and (ActorData.GetLevel() ~= saved.profile.actor.level or ActorData.GetExp() ~= saved.profile.actor.exp)
     -- HomeWindow reads the level cap during the item-change broadcast.
     -- The later actor-info event alone would leave the old limit visible.
@@ -476,6 +489,12 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
       shared.syncKey = saved.revision
       change.syncKey = shared.syncKey
       push("SyncItemsRsp", change)
+    end
+    if not saved.replayed and shared.activities and shared.activities.notify then
+      shared.activities.notify(name,saved,push,shared)
+      if saved.receipt.result.refreshFestival then
+        push("GetActivityAllRsp",replies.GetActivityAllReq(nil,{now=saved.profile.clock.seen}))
+      end
     end
     if shared.seals then shared.seals.publish(saved.profile, name, change) end
     if shared.growth then shared.growth.sync(saved, cards, fashions, shared, push) end
@@ -557,6 +576,8 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     COUNTER_EXHAUSTED = "存档计数已达上限，无法保存",
     INVALID_MEMBER = "请检查当前存档的成员和已解锁内容",
     INVALID_TEAM = "请检查编队名称和成员",
+    ROGUE_INVALID = "请检查当前远途的节点、成员和可用资源",
+    DEPTHS_INVALID = "请检查深渊关卡进度和奖励领取状态",
     INVALID_FORMATION = "请检查当前关卡的站位、队长和总攻顺序",
     INVALID_ITEM = "物品不可用",
     PACKAGE_DROP_UNKNOWN = "该礼包的随机掉落暂未开放",
@@ -604,6 +625,15 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     EXCHANGE_CODE_USED = "兑换码已使用",
     INVALID_GROWTH = "请检查成员等级、消耗与开放条件",
     INVALID_GACHA = "招募未开放或次数已用完",
+    HOOK_EMPTY = "收益还在积累，或今日快速采集次数已用完",
+    SWEEP_LOCKED = "请先通关当前开放的物资关卡",
+    ACTIVITY_LOCKED = "团队等级尚未达到开放条件",
+    CHAPTER_REWARD_LOCKED = "请按顺序领取已通关的章节奖励",
+    TRIAL_LIMIT = "今日挑战次数已用完",
+    DISPATCH_INVALID = "请检查派遣的职业、等级和所选时长",
+    DISPATCH_EARLY = "派遣尚未结束",
+    ARENA_INVALID = "请刷新对手或等待明日恢复次数",
+    ACTIVITY_MAP = "此区域尚未开放",
     GACHA_CHOICE = "请先选择本次招募的目标",
     GACHA_EXTRA = "启程奖励未满足条件或已领取",
     MEMBER_CAP = "已达当前阶段上限",
@@ -651,6 +681,7 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     GUILD_MEMBER_MAX = "该探险队人数已满",
     GUILD_HAS_IN = "已经加入探险队",
     GUILD_NO_RECORD = "本机没有这场战斗记录",
+    FESTIVAL_INVALID = "请核对当前活动、领取进度和兑换次数",
     BATTLE_UNAVAILABLE = "单机版暂未开放此关卡",
     MAINLINE_INVALID = "请从当前主线关卡重新进入",
   }
@@ -678,6 +709,19 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
     local function active()
       return current == generation and (not menu or session == menu.slots.session)
     end
+    local seals=shared and shared.seals
+    if seals and session and not resend then
+      local function refreshSeal()
+        if active() and not session.sealHold then seals.redraw() end
+      end
+      if name=="SealBigLevelupReq" and type(request)=="table" then
+        if not sequence and seals.hold(session,request,onResponse,function(job,level)
+          if active() then localSend(name,{job=job,toLevel=level},refreshSeal,onError) end
+        end) then return end
+        if seals.needsRefresh(onResponse,request) then onResponse=refreshSeal end
+      end
+      if session.sealHold and name~="HeartBeatReq" then seals.flushHold(session) end
+    end
     local command = rawget(Proto.MsgIdByName, name)
     local responseName = command and rawget(Proto.MsgNameByID, command + 100000)
     local responseId = responseName and command + 100000
@@ -691,7 +735,12 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
         localSend(name, request, onResponse, onError, sequence, true)
       end, sequence, onResponse, onError)
     end
-    LeanTween.delayedCall(0.001, function()
+    local walking=name=="ManorReportPositionReq" and session and type(request)=="table"
+    if walking then
+      session.pendingPosition=sequence
+      request={mapId=request.mapId,coordinate=request.coordinate}
+    end
+    LeanTween.delayedCall(walking and 0.22 or 0.001, function()
       if not active() then return end
       if not (responseName and replies and replies[name]) then
         refuse(name, responseId, sequence, codes.RC_NO_MSG_HANDLER, "当前版本未实现此功能", onError)
@@ -714,7 +763,11 @@ function Bootstrap.install(store, trace, menu, json, modules, shared)
           if not settled then return nil, reason end
           if not active() then return nil, "SESSION_CLOSED" end
         end
-        local result, reason, complete, saved = replies[name](request or {}, {
+        -- Walking reports arrive once per tile. Acknowledge queued intermediate
+        -- tiles, keeping one durable transaction for the most recent position.
+        local handler=replies[name]
+        if walking and session.pendingPosition~=sequence then handler=function() return {} end end
+        local result, reason, complete, saved = handler(request or {}, {
           session = session, sequence = sequence, resend = resend, now = now,
         })
         if result == nil then return nil, reason end

@@ -61,7 +61,7 @@ def fixture(tmp_path, bootstrap):
                  "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop",
                  "StandalonePassport", "StandalonePurchase", "StandaloneMarketView",
                  "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign",
-                 "StandalonePlayer", "StandalonePackages", "StandaloneDailyTasks"):
+                 "StandalonePlayer", "StandalonePackages", "StandaloneDailyTasks", "StandaloneTrials", "StandaloneActivities", "StandaloneFestivals", "StandaloneRogue", "StandaloneDepths"):
         (modules / f"{name}.lua").write_bytes((ROOT / f"runtime/{name}.lua").read_bytes())
     (modules / "PackedStore.lua").write_text('''
 return {new=function(root, json, seed, mkdir, validate)

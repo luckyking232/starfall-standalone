@@ -144,7 +144,7 @@ end
 
 function Rewards.append(rows,output)
   output=output or {}
-  for _,spec in ipairs(rows) do
+  for _,spec in ipairs(rows or {}) do
     local kind,id,n=spec:match("^(%d+):(%d+):(%d+)$")
     output[#output+1]={tupleType=tonumber(kind),itemId=tonumber(id),count=tonumber(n)}
   end
@@ -181,6 +181,21 @@ function Rewards.applyTeam(p,costs,specs,shared,allocate,now)
 end
 
 function Rewards.bind(replies, profile, write, json, shared)
+  write("ExchangeCardFragmentReq",function(draft,req,_,allocate,now)
+    local source=config("BaseItem",req.itemId)
+    local target=config("BaseItem",req.targetItemId)
+    if not source or source.type~=103 or not target or target.type~=104 or not positive(req.count) then
+      return nil,"INVALID_GROWTH"
+    end
+    local card=config("BaseCard",tonumber(target.effect_value:match("^%d+")))
+    if not card or card.convert_item~=target.id or not ("|"..source.effect_value.."|"):find("|"..card.star.."|",1,true) then
+      return nil,"INVALID_GROWTH"
+    end
+    local function stack(id) return {tupleType=ProtoEnum.TUPLE_TYPE.ITEM,itemId=id,count=req.count} end
+    local result,reason=Rewards.apply(draft,{stack(source.id)},{stack(target.id)},shared,allocate,now)
+    if not result then return nil,reason end
+    return {item=result[1]}
+  end)
   write("FashionBuyReq", function(draft, request, _, allocate, now)
     local row = Rewards.fashionProduct(request.buyFashionId)
     if not row or row.shop_type ~= 1 or draft.actor.level < config("BaseFeature",10107).level then

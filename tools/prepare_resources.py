@@ -54,7 +54,13 @@ BaseActivityAgreement BaseActivityAgreementReward BaseActivityPayWeek
 BaseBattlePass BaseBattlePassport BaseBattlePassLevel BaseBattlePassReward
 BaseActivity BaseGacha BaseGachaMode BaseGachaBottomPool BaseGachaBottomUp
 BaseActivityVitGet
-BaseActivityCheckIn
+BaseManorMap BaseManorGrid BaseManorLevelUp BaseManorEvent BaseManorReward
+BaseDispatchTeam BaseDispatchLevel BaseDispatchReward BaseSealOnHookLevel
+BaseStageChallenge BaseStageScore BaseStorySimple
+BaseRogueTheme BaseRogueLevel BaseRogueTalent BaseRogueNode BaseRogueChapter BaseRogueDifficulty
+BaseRogueTreasure BaseRogueTreasureDrop BaseRogueNodeReward BaseRoguePool BaseRogueEvent
+BaseRogueScore BaseRogueEndingPool BaseRogueTrends BaseRogueCardAttribEnhance BaseRogueHoly
+BaseActivityCheckIn BaseActivityStageConfig BaseActivityShopGrid BaseActivityShop BaseActivityStageGame
 """.split()
 SHA256 = re.compile(r"[0-9a-f]{64}")
 PART_NAME = re.compile(r"part-[0-9]{5,}\.bin")

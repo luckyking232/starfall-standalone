@@ -145,12 +145,20 @@ function Growth.card(profile, id, shared)
   if row then return projectOne(profile, row, shared, combatParams(profile, shared)) end
 end
 
-function Growth.project(profile, shared)
+function Growth.project(profile, shared, sealJob)
   local cards, all = {}, {}
   for id, stamp in pairs(profile.unboundFashions or {}) do all[tonumber(id)] = stamp end
   local params = combatParams(profile, shared)
   for i, row in ipairs(profile.cards) do
-    local card = projectOne(profile, row, shared, params)
+    -- Only a main-seal level/rank changed. The other jobs still use their
+    -- last projected card, which is separate from the mutable Unity cache.
+    local old = sealJob and shared.lastCards and shared.lastCards[row.cardUid]
+    local card
+    if old and old.cardId==row.cardId and cfg("BaseCard",row.cardId).type~=sealJob then
+      card=old
+    else
+      card=projectOne(profile, row, shared, params)
+    end
     cards[i] = card
     for id, stamp in pairs(card.ownFashionIds) do all[id] = stamp end
   end

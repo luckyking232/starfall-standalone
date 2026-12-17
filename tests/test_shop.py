@@ -12,7 +12,7 @@ from tools.toolchain import lua_command
 def shop_profile(level=40):
     profile = json.loads((ROOT / "config/local-seed.json").read_text(encoding="utf-8"))
     profile["actor"]["level"] = level
-    for i, item in enumerate((21000201, 21000202, 21000060, 21000064, 21000025, 21000031, 21000023)):
+    for i, item in enumerate((21000201, 21000202, 21000060, 21000064, 21000025, 21000031, 21000023, 21000301, 21000302)):
         profile["items"].append(dict(itemUid=501+i, uin=10001, itemId=item, count=600, expireStamp=0))
     return dict(schema=1, revision=1, session=0, profile=profile)
 

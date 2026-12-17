@@ -149,11 +149,11 @@ local function replace(p,r,now)
   return nil,"DAILY_BUSY"
 end
 
-local function apply(p,specs,shared,allocate,now)
+function Daily.grant(p,specs,shared,allocate,now,costs)
   for _,r in ipairs(specs) do
     if r.itemId==MERIT then r.expireStamp=shared.clock:dayStartForKey(p.dailyTasks.day+1) end
   end
-  local items,reason=shared.rewards.applyTeam(p,{},specs,shared,allocate,now)
+  local items,reason=shared.rewards.applyTeam(p,costs or {},specs,shared,allocate,now)
   if not items then return nil,reason end
   local goods=shared.json.array()
   for i,item in ipairs(items) do goods[i]={item=item,changeItem=shared.json.array()} end
@@ -196,7 +196,7 @@ local function claim(p,r,shared,allocate,now)
     table.sort(s.total)
   else return nil,"DAILY_EMPTY" end
   touch(s,now)
-  return apply(p,grants,shared,allocate,now)
+  return Daily.grant(p,grants,shared,allocate,now)
 end
 
 function Daily.bind(replies,p,write,json,shared)
