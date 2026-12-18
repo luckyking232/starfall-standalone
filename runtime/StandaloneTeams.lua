@@ -78,7 +78,7 @@ local function formation(draft, request, session, json)
   local level = TableData.GetConfig(draft.actor.level, "BasePlayerLevelUp", true)
   local positions = request.cardUid2Pos
   local store=request.prepareStoreSceneType
-  if (store~=common and not (store==session.prepareScene and (store==5 or store==7 or store==9))) or not map or not level or type(positions) ~= "table"
+  if (store~=common and not (session.activityStore and store==session.prepareScene)) or not map or not level or type(positions) ~= "table"
       or (request.buildUid2Pos ~= nil and (type(request.buildUid2Pos) ~= "table" or next(request.buildUid2Pos)))
       or request.specialArray ~= nil then return nil, "INVALID_FORMATION" end
   local _, byUid = owned(draft)
@@ -119,23 +119,23 @@ local function formation(draft, request, session, json)
   return {}
 end
 
-local function dungeon(kind)
-  return kind==8 or kind==9 or kind and (kind>=41 and kind<=43 or kind>=61 and kind<=63 or kind==71 or kind==72)
-end
-
-local function ordinary(kind)
-  return dungeon(kind) or kind==1 or kind==2 or kind==5 or kind==31 or kind==7 or kind==21 or kind==22 or kind==23 or kind and kind>=11 and kind<=15
-end
-
-local function prepare(profile, request, session)
+local function prepare(profile, request, session, shared, now)
   local scene = ProtoEnum.SCENE_TYPE
   local stage = positive(request.stageId) and TableData.GetConfig(request.stageId, "BaseStage", true)
-  local store=request.prepareStoreSceneType
-  if not session or (store~=scene.PREPARE_STORE_COMMON and not ((dungeon(request.sceneType) or request.sceneType==7 or request.sceneType==21 or request.sceneType==22 or request.sceneType==23) and store==request.sceneType))
-      or not ordinary(request.sceneType) or not stage or not stage.map_id
+  local activity=shared and shared.activities and shared.activities.supports(request.sceneType)
+  local ownStore=activity and request.sceneType~=31 and request.prepareStoreSceneType==request.sceneType
+  if not session or (request.prepareStoreSceneType ~= scene.PREPARE_STORE_COMMON and not ownStore)
+      or not stage or not stage.map_id
       or stage.chapter_type ~= request.sceneType then return nil, "INVALID_FORMATION" end
+  if request.sceneType ~= scene.MAIN_LINE and not activity then
+    local dungeons=shared and (request.sceneType==2 and shared.towers or shared.dungeons)
+    if not dungeons or not dungeons.supports(request.sceneType) then return nil,"INVALID_FORMATION" end
+    local allowed,reason=dungeons.current(profile,request,now,shared)
+    if not allowed then return nil,reason end
+  end
   session.prepareMap, session.prepareStage = stage.map_id, stage.id
   session.prepareScene=request.sceneType
+  session.activityStore=activity and request.sceneType~=31
   session.mainBattle=nil
   local saved = profile.commonFormation
   if request.sceneType==9 then saved=profile.rogue and profile.rogue.run and profile.rogue.run.formation end
@@ -176,19 +176,25 @@ function Teams.valid(profile, json)
   return next(used) ~= nil and (saved.leaderCardId == 0 or deployed[saved.leaderCardId] == true)
 end
 
-function Teams.bind(replies, profile, write, json)
+function Teams.bind(replies, profile, write, json, shared)
   replies.GetCardAllTeamReq = function() return {teams=profile.teams} end
   write("SetCardTeamReq", function(draft, request) return update(draft, request, false, json) end)
   write("ChangeCardTeamNameReq", function(draft, request) return update(draft, request, true, json) end)
   replies.GetStagePrepareInfoReq = function(request, context)
-    return prepare(profile, request, context.session)
+    return prepare(profile, request, context.session, shared, context.now)
   end
   write("SaveStagePrepareInfoReq", function(draft, request, session)
     return formation(draft, request, session, json)
   end)
   replies.ExitStagePrepareReq = function(request, context)
-    if not ordinary(request.sceneType) then return nil, "INVALID_FORMATION" end
-    context.session.prepareMap, context.session.prepareStage, context.session.mainBattle = nil, nil, nil
+    if request.sceneType ~= ProtoEnum.SCENE_TYPE.MAIN_LINE and not
+        (shared and shared.activities and shared.activities.supports(request.sceneType)) and not
+        (shared and shared.towers and request.sceneType==2) and not
+        (shared and shared.dungeons and shared.dungeons.supports(request.sceneType)) then
+      return nil, "INVALID_FORMATION"
+    end
+    context.session.prepareMap, context.session.prepareStage, context.session.prepareScene = nil, nil, nil
+    context.session.mainBattle,context.session.manorEvent,context.session.activityStore=nil,nil,nil
     return {}
   end
 end

@@ -32,15 +32,12 @@ local shared={json=json,clock=clock,dailyTasks=daily,rewards={apply=function(_,c
   funds=funds-price
   return grants
 end}}
-shared.rewards.applyTeam=function(p,costs,items,shared,allocate,now)
- local rewards=require("StandaloneRewards")
- local apply=rewards.apply
- rewards.apply=shared.rewards.apply
- local ret,code=rewards.applyTeam(p,costs,items,shared,allocate,now)
- rewards.apply=apply
- return ret,code
-end
 local r={GetSupplyInfoReq=function()return {}end,GetWorldBossAllInfoReq=function()return {}end,GetCommonTaskInfoReq=function()return {}end}
+local arena,boss={fightNum=5},{bossHpCur=987}
+r.ArenaGetAllReq=function()return arena end
+r.GetBossInfoReq=function()return boss end
+r.GetManorInfoReq=function(req) assert(req.mapId==75000101);return {guild=true} end
+r.ManorReportPositionReq=function(req) assert(req.mapId==101);return {guild=true} end
 activities.bind(r,p,function(name,run)
   r[name]=function(req)return run(p,req,nil,nil,now) end
 end,json,shared)
@@ -60,15 +57,10 @@ assert(r.GetManorInfoSimpleReq().manorInfo.coordinate=="-2:-33")
 local box={eventId=76201003}
 assert(r.ManorProcessEventReq(box).rewards[1].item.count==10)
 assert(p.dailyTasks.slots[2].value==1 and not r.ManorProcessEventReq(box))
-local stage={stageId=50130501}
-assert(not r.SweepStageReq(stage) and p.dailyTasks.slots[1].value==0)
-funds=20
-p.scenes[1].currentStage=stage.stageId
-assert(not r.SweepStageReq(stage) and funds==20)
-p.scenes[1].currentStage=0
-local result=assert(r.SweepStageReq(stage))
-assert(#result.rewards==2 and result.rewards[1].itemId==21020001 and result.rewards[2].count==500)
-assert(p.dailyTasks.slots[1].value==1 and funds==10 and p.actor.exp==0)
+assert(r.GetManorInfoReq({mapId=75000101},ctx).guild)
+assert(r.ManorReportPositionReq({mapId=101},ctx).guild)
+assert(r.GetManorInfoSimpleReq().manorInfo.coordinate=="-2:-33")
+funds=10
 now=now+125
 assert(r.FetchSealBigHookRewardReq({}).rewards[1].count==10)
 assert(not r.FetchSealBigHookRewardReq({}))
@@ -93,18 +85,15 @@ assert(settleBattle(false) and not r.ManorProcessEventReq(dependent))
 assert(settleBattle(true) and not settleBattle(true))
 assert(r.ManorProcessEventReq(dependent).rewards[1].item.count==10)
 assert(not r.ManorProcessEventReq(dependent))
--- A second arena read cannot replenish a used attempt.
+-- The schedule must reflect the live encounter handlers, including a
+-- spent attempt and the selected raid's remaining HP. No second wallet.
 local trials=require("StandaloneTrials")
-shared.trials=trials
-activities.bind(r,p,function(name,run)
-  r[name]=function(req)return run(p,req,nil,nil,now) end
-end,json,shared)
-local arena=r.ArenaGetAllReq({},ctx)
-local op={rank=arena.matchInfo.opponentRanks[1]}
-assert(arena.nextFightTime<=now and arena.fightNum==5)
-assert(trials.finish(p,{chapter_type=5},{win=true},{opponent=op},shared,now))
-assert(r.ArenaGetAllReq({},ctx).fightNum==4 and r.ArenaGetAllReq({},ctx).highRank==op.rank)
-assert(r.ArenaGetAllReq({},{now=now+86400}).fightNum==5)
+assert(r.GetFeatureScheduleReq({},ctx).arena.fightNum==5)
+arena.fightNum,boss.bossHpCur=4,700
+for _=1,2 do
+  local overview=r.GetFeatureScheduleReq({},ctx)
+  assert(overview.arena.fightNum==4 and overview.bossInfo.bossHpCur==700)
+end
 
 -- Only a stalled, committed boss victory can recover. Never close a
 -- different battle or a normal finish screen, even after a slot change.

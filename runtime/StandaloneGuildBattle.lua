@@ -199,6 +199,8 @@ local function resolve(active, req, json)
   for i, unit in ipairs(init.actorLeft.unitList) do
     left[sceneUid(init.actorLeft, unit, i)] = unit
   end
+  -- Only guild wars reconcile these rows as shared boss HP. In the timed
+  -- tower they describe the survivors of a previous attempt instead.
   if init.sceneType==32 then
     for _, row in ipairs(init.actorRight.unitList) do right[row.pos]=row end
   end

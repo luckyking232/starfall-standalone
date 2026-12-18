@@ -11,7 +11,7 @@ return function(case, slots, login, bytes)
     },
     BaseFashion = {[12001011]={card_id=first}, [12001041]={card_id=other}},
     BaseCardSound = {[85021011]={grade_level=1}},
-    BasePlayerLevelUp = {[3]={arrange_num=2}},
+    BasePlayerLevelUp = {[1]={arrange_num=2}},
     BaseStage = {[50110102]={map_id=42,chapter_type=1}, [50110108]={map_id=42,chapter_type=1}},
     BaseMap = {[42]={role_site={101,103,304}, role_site_type={30,30,30}}},
   }

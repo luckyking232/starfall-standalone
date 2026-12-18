@@ -13,6 +13,7 @@ local data=read("gacha_pools_extracted.json")
 data.BaseGachaBottomPool=read("bottom_pool_extracted.json")
 data.BaseCardStar["10000154"]=3 -- D415 playable, not in the old regular roster
 local tables={BaseActivity={},BaseFeature={[10103]={level=3}},BaseCard={}}
+tables.BaseFixed={[70010005]={array_value="24001021:10000153"}}
 -- Minimal pass fixture. Packed tests separately check all 28 D415 phases.
 tables.BaseFeature[10111]={level=3}
 tables.BaseBattlePassport={{id=70040120,group_id=1,day_task={},week_task={},period_task={70050351,70050352}}}

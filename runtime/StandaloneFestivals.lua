@@ -297,7 +297,7 @@ end
 
 function Festivals.bind(r,p,write,json,shared)
   -- D415 reports opening event pages for analytics. No upload in offline play.
-  r.ReportOperateRecordReq=function() return {} end
+  r.ReportOperateRecordReq=r.ReportOperateRecordReq or function() return {} end
   local all,schedule=r.GetActivityAllReq,r.GetFeatureScheduleReq
   r.GetActivityAllReq=function(q,ctx)
     local base=all(q,ctx)

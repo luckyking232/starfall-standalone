@@ -2,6 +2,7 @@ package.path = "runtime/?.lua;" .. package.path
 local json = require("StandaloneJson")
 local file = assert(io.open("config/local-seed.json", "rb"))
 local profile = json.decode(file:read("a"))
+profile.actor.level = 3 -- match the isolated level table below
 file:close()
 local a, b = profile.cards[1], profile.cards[2]
 local pb

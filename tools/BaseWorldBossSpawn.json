@@ -1,0 +1,22 @@
+{
+  "50730001": {"group_id":1001,"id":50730001,"summon_group_id":10001,"time":0},
+  "50730002": {"group_id":1001,"id":50730002,"summon_group_id":10002,"time":3},
+  "50730003": {"group_id":1001,"id":50730003,"summon_group_id":10003,"time":3},
+  "50730004": {"group_id":1001,"id":50730004,"summon_group_id":10004,"time":6},
+  "50730005": {"group_id":1001,"id":50730005,"summon_group_id":10005,"time":9},
+  "50730006": {"group_id":1001,"id":50730006,"summon_group_id":10006,"time":9},
+  "50730011": {"group_id":1002,"id":50730011,"summon_group_id":10011,"time":0},
+  "50730012": {"group_id":1002,"id":50730012,"summon_group_id":10012,"time":0},
+  "50730013": {"group_id":1002,"id":50730013,"summon_group_id":10013,"time":3},
+  "50730014": {"group_id":1002,"id":50730014,"summon_group_id":10014,"time":3},
+  "50730015": {"group_id":1002,"id":50730015,"summon_group_id":10015,"time":6},
+  "50730016": {"group_id":1002,"id":50730016,"summon_group_id":10016,"time":6},
+  "50730017": {"group_id":1002,"id":50730017,"summon_group_id":10017,"time":9},
+  "50730018": {"group_id":1002,"id":50730018,"summon_group_id":10018,"time":9},
+  "50730021": {"group_id":1003,"id":50730021,"summon_group_id":10021,"time":0},
+  "50730022": {"group_id":1003,"id":50730022,"summon_group_id":10022,"time":3},
+  "50730023": {"group_id":1003,"id":50730023,"summon_group_id":10023,"time":3},
+  "50730024": {"group_id":1003,"id":50730024,"summon_group_id":10024,"time":6},
+  "50730025": {"group_id":1003,"id":50730025,"summon_group_id":10025,"time":9},
+  "50730026": {"group_id":1003,"id":50730026,"summon_group_id":10026,"time":9}
+}

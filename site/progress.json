@@ -2,12 +2,159 @@
   "schema_version": 1,
   "as_of": "2026-12-16",
   "milestone": {
-    "summary": "普通新档可在「绝境救援」完成 1-1 剧情、1-2 首战，随后可在「事迹 → 正章」回看剧情。招募开放启程、常驻和 46 选一典藏。",
-    "boundary": "主线首通推进至 1-3 标记。普通新档仍从 3 级开始，暂不能自然升到每日历练要求的 8 级。探险队、徽章、刻印和主刻印分别需 12、15、30、40 级。",
+    "summary": "从 1 级开始推进 25 章旅程，逐步开放物资补给与每日历练。新接入序章与引导、双塔、公会委托、首领挑战、竞技、社交和设置。",
+    "boundary": "宿主核对主线 287 关、物资补给 61 关与双塔 450 关。战斗测试使用受控胜负，设备按节点另验。聊天、对手与排名均为本地模拟。",
     "resource_version": "A162.D415.O170.V6",
     "package_name": "dev.fallstar.standalone"
   },
   "evidence": [
+    {
+      "id": "tower-play-device", "kind": "device", "result": "verified",
+      "title": "断网验收 · 无底裂隙", "date": "2026-12-16",
+      "summary": "第 25 关实战胜利。推进到风暴之眼，领取一份章奖，灾兆断层同时开放。",
+      "details": ["从已通关 24 关的独立档上阵八人，核对首通的 120 欧泊、1,000 映像符石与 1,500 金币。"],
+      "links": [{"label": "操作和证据范围", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/qa-113-118.md"}]
+    },
+    {
+      "id": "limit-play-device", "kind": "device", "result": "verified",
+      "title": "断网验收 · 限时挑战塔", "date": "2026-12-16",
+      "summary": "断网实测失败换队、重战结算、首关胜利、领奖与重置。",
+      "details": ["独立高等级档首胜后第二关可选。重置清空本轮状态，最高进度仍为 1，首档领奖记录保留，常驻进度仍为 25。"],
+      "links": [{"label": "操作和证据范围", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/qa-113-118.md"}]
+    },
+    {
+      "id": "carnival-play-device", "kind": "device", "result": "verified",
+      "title": "断网验收 · 公会委托与新手成长", "date": "2026-12-16",
+      "summary": "新手档检查第一组 6 项。高等级档交付 3 项，领取 30 积分档。",
+      "details": ["在活动页逐项提交，领取第一档 30,000 映像符石。多日任务和其余奖励由宿主回归。"],
+      "links": [{"label": "操作和证据范围", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/qa-113-118.md"}]
+    },
+    {
+      "id": "raid-play-device", "kind": "device", "result": "verified",
+      "title": "断网验收 · 幻象禁地", "date": "2026-12-16",
+      "summary": "完成前两档，领取首档奖励，第三难度已开放。",
+      "details": ["第二难度单人打掉 195,304 生命，另八人打掉余下 177,903。两轮只消耗一次挑战。"],
+      "links": [{"label": "操作和证据范围", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/qa-113-118.md"}]
+    },
+    {
+      "id": "world-play-device", "kind": "device", "result": "verified",
+      "title": "断网验收 · 噩梦投影", "date": "2026-12-16",
+      "summary": "对混沌行者实战，个人最佳伤害 160,342，已领第一档日奖。",
+      "details": ["第三阶段能看到召唤物。结算页、榜单和存档数据一致，领取 10,000 金币。"],
+      "links": [{"label": "操作和证据范围", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/qa-113-118.md"}]
+    },
+    {
+      "id": "arena-play-device", "kind": "device", "result": "verified",
+      "title": "断网验收 · 荣耀之地与好友切磋", "date": "2026-12-16",
+      "summary": "从 301 名升到 246 名，回看战斗并重新打开八人防守，领取 125 欧泊。",
+      "details": ["从私聊打开灯塔资料并完成好友战，留下独立战报。竞技名次与剩余 4 次不变。"],
+      "links": [{"label": "操作和证据范围", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/qa-113-118.md"}]
+    },
+    {
+      "id": "social-play-device", "kind": "device", "result": "verified",
+      "title": "断网验收 · 好友、港口聊天与场景排行", "date": "2026-12-16",
+      "summary": "从港口切到二号线，私聊灯塔并切磋，同意远帆的申请，查看四个榜单。",
+      "details": ["好友数从 1 变为 2。榜单读回竞技和两类首领成绩。档案没有会战成绩，强敌来袭显示暂无。"],
+      "links": [{"label": "操作和证据范围", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/qa-113-118.md"}]
+    },
+    {
+      "id": "box-play-device", "kind": "device", "result": "verified",
+      "title": "断网验收 · 背包随机礼包与定量合成", "date": "2026-12-16",
+      "summary": "定量合成消耗 60 枚精粹。批量打开 8 匣得到 8 枚 Lv.1 刻印。",
+      "details": ["检查背包与弹窗，7 种一级刻印合计 8 枚，同种奖励合并为一项。多候选按单机等概率抽取。"],
+      "links": [{"label": "操作和证据范围", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/qa-113-118.md"}]
+    },
+    {
+      "id": "options-play-device", "kind": "device", "result": "verified",
+      "title": "断网验收 · 音画与战斗设置、看板摆拍", "date": "2026-12-16",
+      "summary": "调整音乐音量、伤害数字和天气，重启恢复。看板拖动、缩放后生成 1600 × 900 PNG。",
+      "details": ["直接读取应用保存的照片，角色与天气场景完整，没有操作控件。保留原版版本号及本地 UID。退出编辑后可打开其他入口。"],
+      "links": [{"label": "操作和证据范围", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/qa-113-118.md"}]
+    },
+    {
+      "id": "onboarding-play-device", "kind": "device", "result": "verified",
+      "title": "断网验收 · 新档序章与原版强制引导", "date": "2026-12-16",
+      "summary": "新档独立播片。另一普通档实打到 1-7，含强制布阵、总攻、升级、首抽、签到。",
+      "details": ["独立开场自动过渡到 1-1。流程档在 1-4 中断后恢复，1-5 后团队 3 级，按引导提升尼莉莎、抽取希尔并完成 1-6。","序章档与流程档分别验收，未用高等级预置档代替新手流程。"],
+      "links": [{"label": "操作和证据范围", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/qa-113-118.md"}]
+    },
+    {
+      "id": "towers-host", "kind": "host", "result": "verified",
+      "title": "双塔配置、战斗与重进", "date": "2026-12-16",
+      "summary": "D415 原战斗初始化覆盖常驻 200 关和限时 25 期共 250 关。胜负与血量由宿主受控提供。",
+      "details": ["从已通过 24 关的存档打通第 25 关，获得 10 资历，领取章奖并解锁限时塔。","核对限时塔独立编队、残血与换人、模拟和撤退。首关领奖后重置，冷启动再次领取被拒绝。"],
+      "links": [{"label": "双塔规则与验收", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/towers.md"}]
+    },
+    {
+      "id": "carnival-host", "kind": "host", "result": "verified",
+      "title": "公会委托与积分档", "date": "2026-12-16",
+      "summary": "逐日核对 10 组共 60 项委托和 20 档积分奖励。",
+      "details": ["打包联测中提交常驻塔委托。物资补给首胜和两次派遣推进挑战及改派任务，提交后累计 30 积分。","领取首档 30,000 映像符石并验证重复请求不再入账。深渊探索本身尚未接入。"],
+      "links": [{"label": "委托条件与单机改派", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/carnival.md"}]
+    },
+    {
+      "id": "encounters-host", "kind": "host", "result": "verified",
+      "title": "两类首领、竞技与好友切磋", "date": "2026-12-16",
+      "summary": "使用原版服务、编队和战斗初始化，以受控战场对象验证胜负与伤害结算。",
+      "details": ["核对幻象禁地 66 期各 9 个难度的配置，检查残血续战、模拟隔离与换期邮件。","检查噩梦投影的最佳伤害与日奖上限，核对竞技匹配失效、防守、战报、好友切磋和重启。"],
+      "links": [{"label": "战斗规则与宿主验证", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/encounters.md"}]
+    },
+    {
+      "id": "social-host", "kind": "host", "result": "verified",
+      "title": "好友、频道与场景排行", "date": "2026-12-16",
+      "summary": "核对原版好友与聊天服务的缓存、未读提示及榜单数据。",
+      "details": ["使用独立存档，在两个进程中验证写入、重复请求和重新打开。","港口、探险队、私聊均为本地消息。举报只显示说明。"],
+      "links": [{"label": "本地互动规则", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/social.md"}]
+    },
+    {
+      "id": "random-packages-host", "kind": "host", "result": "verified",
+      "title": "随机开包与定量合成", "date": "2026-12-16",
+      "summary": "按 D415 说明、刻印表及预览核对 23 种随机包与 4 种定量合成。",
+      "details": ["验证候选发放、重复成员转化、数量限制和理性上限。","原背包发起使用请求，重发及重启后核对消耗和奖励。"],
+      "links": [{"label": "背包与合成规则", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/options.md"}]
+    },
+    {
+      "id": "options-host", "kind": "host", "result": "verified",
+      "title": "设置恢复与单机摆拍", "date": "2026-12-16",
+      "summary": "核对原版设置读写、切档与旧值兼容。摆拍使用模拟控件和文件测试。",
+      "details": ["验证保存时隐藏控件、结束后恢复、文件重名处理和失败提示。","实际画面、声音及照片内容需在设备上确认。"],
+      "links": [{"label": "设置与摆拍说明", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/options.md"}]
+    },
+    {
+      "id": "onboarding-host", "kind": "host", "result": "verified",
+      "title": "新档序章与引导记录", "date": "2026-12-16",
+      "summary": "核对新旧档分流、序章完成标记、原版不可跳过的开场动画配置和引导步骤归属。",
+      "details": ["测试重复步骤去重、同秒完成的先后顺序、重新读档和操作记录清空。","宿主只核对配置、回包与状态，画面播放和强制点击流程须在设备上确认。"],
+      "links": [{"label": "引导宿主用例", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/tests/lua/onboarding.lua"}]
+    },
+    {
+      "id": "materials-device", "kind": "device", "result": "verified",
+      "title": "断网物资补给实战", "date": "2026-12-16",
+      "summary": "独立 9 级档手动打通五类首关，完成单次和五次派遣，再用所得物资提升成员并提交每日历练。",
+      "details": ["战术演练Ⅰ首通获得 1 源晶、2,000 映像符石和 20 资历，五次派遣再得 10,000 映像符石。", "菲尼斯突破Ⅰ、升一级、普攻升到 2 级。补给委托增加 80 资历，主线仍在 2-4。"],
+      "links": [{"label": "设备验收", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/material-dungeons.md"}]
+    },
+    {
+      "id": "materials-host", "kind": "host", "result": "verified",
+      "title": "物资补给与成员养成", "date": "2026-12-16",
+      "summary": "原版配置核对 12 张地图、61 关和 421 个敌人。受控测试逐关检查首次结算、重复收益与扫荡。",
+      "details": ["原服务核对前置、战败、撤退、重复回执和冷启。", "五类关卡的产物可用于升级、突破和技能提升，完成物资补给也推进每日历练。"],
+      "links": [{"label": "条件与单机规则", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/material-dungeons.md"}]
+    },
+    {
+      "id": "journey-host", "kind": "host", "result": "verified",
+      "title": "25 章主线与自然升级", "date": "2026-12-16",
+      "summary": "从 1 级新档通过 287 关，领取 25 份章节奖励并取得 22 张 CG。仅用首通和每日登录、首档活跃资历达到 46 级。",
+      "details": ["控制时间与战斗胜负。另用原剧情管理器和战斗数据核对 141 个剧情段及 1,176 个敌人和位置。", "原服务连续测试到 2-3 的失败和重试，重启仍停在 2-4，旧章不能重复领奖。"],
+      "links": [{"label": "主线流程和验收", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/mainline.md"}]
+    },
+    {
+      "id": "journey-device", "kind": "device", "result": "verified",
+      "title": "断网普通档从 1 级出发", "date": "2026-12-16",
+      "summary": "断网新建 1 级档完成第一章。1-3、1-5、1-8 后依次达到 2、3、4 级。1-9 后进入第二章，补领第一章奖励，重启后从 2-1 继续，2-3 胜利升到 5 级余 5 资历。",
+      "details": ["1-6 战败未扣理性。消耗 300 欧泊常驻单抽获得希尔，五人布阵，手动总攻后取胜。", "回主页领首日启程助力。一次长按将菲尼斯从 1 级升至 13 级。旧档保留原等级和进度。", "新章第一关的主页副标题清理另有宿主回归。后续关卡的完整覆盖以受控测试为准。"],
+      "links": [{"label": "验收记录", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/mainline.md"}]
+    },
     {
       "id": "opening-host", "kind": "host", "result": "verified",
       "title": "主线首通和存档回归", "date": "2026-12-16",
@@ -18,7 +165,7 @@
     {
       "id": "opening-device", "kind": "device", "result": "verified",
       "title": "MuMu · 普通新档剧情与首战", "date": "2026-12-16",
-      "summary": "断网新建 3 级存档，推进「学员遇险」后使用三人默认阵容打赢「极速前进」，地图定位到「意料之外」。",
+      "summary": "早期版本断网新建 3 级存档，推进「学员遇险」后使用三人默认阵容打赢「极速前进」，地图定位到「意料之外」。",
       "details": ["首通两关共获 400 欧泊、2,000 金币、1,000 映像符石和 10 资历。正章回看与冷启未重复发奖。", "另一档实战中强停，重进保留 75 理性和三人阵容。改为单人重试并获胜。"],
       "links": [{"label": "实测记录", "url": "https://github.com/luckyking232/starfall-standalone/blob/test/docs/mainline-opening.md"}]
     },
@@ -187,7 +334,7 @@
       "summary": "旧档改名后用一份莹草精华，理性从 21 增至 81，再花 60 欧泊增至 181，返回主页数值一致。",
       "details": [
         "独立计时档离线累计从 20 补至 22，窗口倒计时过零后变为 23，返回主页仍为 23。",
-        "新建存档实际有 80/90 理性。另一个超额档打开窗口时仍为 120/90。"
+        "本次早期验收使用 3 级档，初始有 80/90 理性。另一个超额档打开窗口时仍为 120/90。"
       ],
       "links": [
         {
@@ -701,7 +848,7 @@
         "返回",
         "Castle"
       ],
-      "boundary": "可操作范围是原主页、成员浏览、普通详情及上述导航。进入主页时初始账号 3 级，初始角色 1 级。",
+      "boundary": "新档团队 1 级，成员 1 级，原返回、主页和快捷导航均可用。历史验收中的 3 级对应旧版本。",
       "host": {
         "outcome": "verified",
         "summary": "完整回归覆盖原界面的账号等级门槛、导航回调与旧档迁移。",
@@ -772,7 +919,7 @@
         "改名",
         "回执"
       ],
-      "boundary": "目前支持本机管理。文件导入导出、跨设备同步和具体玩法的写入仍待接入。",
+      "boundary": "目前支持本机管理。文件导入导出、跨设备同步仍待接入。",
       "host": {
         "outcome": "verified",
         "summary": "验证主备版本、操作重送、切换隔离、回收恢复、删除中断和误操作保护。",
@@ -944,7 +1091,7 @@
       "title": "钱包与理性恢复",
       "summary": "点击理性加号查看恢复时间、用药或购买理性。主页「莫妮卡的支援」每天分四个时段开放，每份 60 理性。",
       "keywords": ["钱包", "理性", "体力", "计时", "莹草", "欧泊", "莫妮卡的支援", "补给", "T03", "T04", "T21", "T22"],
-      "boundary": "时段补给每日 05:00 重置。主线前两关在首通时扣费。新档初始物品里没有恢复道具。",
+      "boundary": "时段补给每日 05:00 重置。主线在首通时扣费。新档初始物品里没有恢复道具。",
       "host": {
         "outcome": "verified",
         "summary": "原版服务、余额、时钟和旧档迁移回归通过。",
@@ -960,8 +1107,8 @@
       "id": "GAME-01",
       "area": "combat",
       "implementation": "available",
-      "title": "主线 1-1 剧情和 1-2 首战",
-      "summary": "从旅程进入「绝境救援」。两关各在首次通关时扣 5 理性并发放物资和团队资历。",
+      "title": "主线 25 章与团队成长",
+      "summary": "从「绝境救援」开始。按表推进剧情与战斗，按顺序领章奖。等级不够时保留通章记录，达标自动开章。",
       "keywords": [
         "T08",
         "T09",
@@ -971,16 +1118,16 @@
         "结算",
         "奖励"
       ],
-      "boundary": "只支持前两关。1-3 及后续结算、章节奖励和多波次尚未接通。失败和中断按单机规则免扣理性。",
+      "boundary": "287 关中，剧情 127 关、战斗 160 关。失败或中断按单机规则免扣理性。未逐关实机验证。",
       "host": {
         "outcome": "verified",
-        "summary": "原服务验证进度、布阵、拒绝越关和重复结算，受控场景覆盖失败和撤退。",
-        "records": ["opening-host"]
+        "summary": "原服务验证进度、布阵、奖励和解锁。受控场景覆盖 287 关、跨日成长、退出和重试。",
+        "records": ["journey-host", "opening-host"]
       },
       "device": {
         "outcome": "verified",
-        "summary": "普通档三人实战胜利，已回看正章并冷启核对两次首通。",
-        "records": ["opening-device"]
+        "summary": "1 级新档通过 2-3，验证首通升级、失败免扣、养成、再战、换章、补领和冷启动。",
+        "records": ["journey-device", "opening-device"]
       }
     },
     {
@@ -1086,7 +1233,7 @@
       "title": "启程助力 · 新手九日签到",
       "summary": "通关 1-6 后从主页弹窗或活动页领取。按实际领取次数推进，每天 05:00 刷新。",
       "keywords": ["T21", "启程助力", "新手签到", "命运留影", "每日奖励"],
-      "boundary": "普通 3 级新档尚不能自然通关 1-6，实机使用独立进度档。回归签到及其他活动另行接入。",
+      "boundary": "需通过主线 1-6，回归签到及其他活动另行接入。",
       "host": {"outcome":"verified","summary":"完整九次、领取门槛、时钟回拨及重复领取通过。","records":["initial-sign-host"]},
       "device": {"outcome":"verified","summary":"实测第一天领取、预览、切档和入口限制。","records":["initial-sign-device"]}
     },
@@ -1104,7 +1251,7 @@
       "title": "背包自选礼包与邀请函",
       "summary": "使用邀请函招募成员，按需选择信物、物资或整组职业材料。内层箱子需单独打开。",
       "keywords": ["T03", "背包", "自选礼包", "邀请函", "信物", "职业礼包", "刻印"],
-      "boundary": "超出觉醒缺口的自选信物按单机规则转化。缺少掉落表的随机箱和定量掉落箱暂不消耗。",
+      "boundary": "超出觉醒缺口的自选信物按单机规则转化。随机礼包和定量合成的验证范围另列。",
       "host": {"outcome":"verified","summary":"核对 287 个选择、重送、拒绝与重启。","records":["packages-host"]},
       "device": {"outcome":"verified","summary":"实测邀请、转化、嵌套开箱、批量使用及冷启。","records":["packages-device"]}
     },
@@ -1113,24 +1260,123 @@
       "title": "每日历练与团队资历",
       "summary": "团队 8 级开放。登录、消耗金币和成员升级可完成委托。按当日活跃和累计勋绩领奖，获得团队资历和升级物资。",
       "keywords": ["T20", "每日历练", "今日活跃", "团队等级", "勋绩", "资历", "任务"],
-      "boundary": "普通 3 级新档尚不能自然到达 8 级。未接入的战斗与探索委托可按单机规则更换。",
+      "boundary": "主线推进至 3-3 即可达到 8 级。物资补给可用手战胜利或扫荡完成，未接入的探索委托可按单机规则更换。",
       "host": {"outcome":"verified","summary":"核对每天五个位置、换题、勋绩、团队升级、重启和跨日。","records":["training-host"]},
       "device": {"outcome":"verified","summary":"从委托进入成员页，升级后回到历练，核对进度、当日和累计奖励。","records":["training-device"]}
+    },
+    {
+      "id": "GAME-15", "area": "combat", "implementation": "available",
+      "title": "物资补给与扫荡",
+      "summary": "5 级开放货币和经验关，7 级开放素材和职阶突破，9 级开放技能修行。首次获胜可解锁扫荡。",
+      "keywords": ["T13", "战术演练", "货币试炼", "素材收集", "技能修行", "职阶突破", "扫荡"],
+      "boundary": "五类 61 关。普通收益和资历采用单机规则，不模拟限时倍率。",
+      "host": {"outcome":"verified","summary":"验证全部关卡的掉落、前置、扫荡、编队及原服务的养成扣料。","records":["materials-host"]},
+      "device": {"outcome":"verified","summary":"五类各实战一关，验证派遣、成员养成和每日委托。","records":["materials-device"]}
+    },
+    {
+      "id": "GAME-16", "area": "combat", "implementation": "available",
+      "title": "无底裂隙",
+      "summary": "7 级开放。常驻塔共 8 层、40 章、200 关。每关首通可获资历和物资，通章后可按顺序补领奖励。",
+      "keywords": ["T14","常驻塔","爬塔","首通","章奖"],
+      "boundary": "需满足等级和前置关卡。单机版不扣理性，已通关的关卡不能重刷或派遣。",
+      "host": {"outcome":"verified","summary":"逐关检查前置、等级、首通与章奖，核对第 25 关解锁限时塔。","records":["towers-host"]},
+      "device": {"outcome":"verified","summary":"第 25 关实战胜利。推进到风暴之眼，领取一份章奖，灾兆断层同时开放。","records":["tower-play-device"]}
+    },
+    {
+      "id": "GAME-17", "area": "combat", "implementation": "available",
+      "title": "限时挑战塔",
+      "summary": "通过无底裂隙第 25 关后开放。每期 10 关，按时间和通关进度逐步解锁，可换人续战。",
+      "keywords": ["T34","限时塔","残血","重置","换期"],
+      "boundary": "单机版每周一 05:00 换期，25 期循环。免费重置保留本期最好成绩与领奖记录，不影响常驻塔。",
+      "host": {"outcome":"verified","summary":"核对 250 关、分时开放、独立阵容、失败与重置、领奖和跨期。","records":["towers-host"]},
+      "device": {"outcome":"verified","summary":"断网实测失败换队、重战结算、首关胜利、领奖与重置。","records":["limit-play-device"]}
+    },
+    {
+      "id": "GAME-18", "area": "other", "implementation": "available",
+      "title": "公会委托与新手成长",
+      "summary": "从 1 级开始，每天开放 6 项，共 10 天。主线、无底裂隙、补给和养成都能推进任务。每 30 积分可领一档。",
+      "keywords": ["T20","嘉年华","积分","徽章","突破","任务"],
+      "boundary": "已开放任务长期保留。深渊收集任务显示「单机改派」，改为在物资补给中收集指定数量的突破或技能材料。",
+      "host": {"outcome":"verified","summary":"核对 60 项任务、20 档奖励和首档实际入账。","records":["carnival-host"]},
+      "device": {"outcome":"verified","summary":"新手档检查第一组 6 项。高等级档交付 3 项，领取 30 积分档。","records":["carnival-play-device"]}
+    },
+    {
+      "id": "GAME-19", "area": "combat", "implementation": "available",
+      "title": "幻象禁地",
+      "summary": "20 级开放。按难度依次挑战首领，分轮布阵，敌方保留剩余血量。可模拟练习、领首通奖和查看伤害榜。",
+      "keywords": ["T36","首领","多轮","快战","RaidBoss"],
+      "boundary": "单机版每周换期，模拟不消耗次数或计入成绩。榜单对手为本地 NPC。",
+      "host": {"outcome":"verified","summary":"检查 66 期难度配置、残血续战、模拟和换期结算。","records":["encounters-host"]},
+      "device": {"outcome":"verified","summary":"完成前两档，领取首档奖励，第三难度已开放。","records":["raid-play-device"]}
+    },
+    {
+      "id": "GAME-20", "area": "combat", "implementation": "available",
+      "title": "噩梦投影",
+      "summary": "12 级从主页活动轮播进入。记录最高伤害和当场阵容，每天前 3 次完成挑战可解锁日奖。",
+      "keywords": ["T39","世界首领","日奖","伤害榜","WorldBoss"],
+      "boundary": "每周换期。第 7 至 9 期缺少单独的排名奖励表，单机版沿用第 6 组。",
+      "host": {"outcome":"verified","summary":"核对伤害、阵容、日奖上限和换期邮件。","records":["encounters-host"]},
+      "device": {"outcome":"verified","summary":"对混沌行者实战，个人最佳伤害 160,342，已领第一档日奖。","records":["world-play-device"]}
+    },
+    {
+      "id": "GAME-21", "area": "combat", "implementation": "available",
+      "title": "荣耀之地与好友切磋",
+      "summary": "17 级开放。可选择竞技对手、调整防守阵容、查看战报，或从好友资料进入切磋。",
+      "keywords": ["T40","竞技场","赛季","防守","回放"],
+      "boundary": "对手均为本地 NPC，竞技每四周换季。切磋不占竞技次数，也不改变名次。",
+      "host": {"outcome":"verified","summary":"核对过期对手、防守阵容、受控胜负、战报和切磋隔离。","records":["encounters-host"]},
+      "device": {"outcome":"verified","summary":"从 301 名升到 246 名，回看战斗并重新打开八人防守，领取 125 欧泊。","records":["arena-play-device"]}
+    },
+    {
+      "id": "GAME-22", "area": "other", "implementation": "available",
+      "title": "好友、港口聊天与场景排行",
+      "summary": "3 级开放港口，14 级开放好友。可搜索 NPC、处理申请、备注、私聊和拉黑。入队后可使用探险队频道。",
+      "keywords": ["T42","社交","表情","黑名单","排行榜"],
+      "boundary": "消息仅存本档，不联系真人或提交举报。主线和常驻塔排行按通关进度与 6 名模拟伙伴比较，不发奖励。",
+      "host": {"outcome":"verified","summary":"核对好友、消息、已读状态、模拟排行、重发与重启。","records":["social-host"]},
+      "device": {"outcome":"verified","summary":"从港口切到二号线，私聊灯塔并切磋，同意远帆的申请，查看四个榜单。","records":["social-play-device"]}
+    },
+    {
+      "id": "GAME-23", "area": "profile", "implementation": "available",
+      "title": "背包随机礼包与定量合成",
+      "summary": "可开启随机邀约函、物资和理性礼包。每 50 枚同类情报可合成一次，每 60 枚华丽信物的精粹可合成 1 个华丽的信物。",
+      "keywords": ["T03","随机箱","邀约函","精粹","物品出售"],
+      "boundary": "多候选等概率抽取。普通刻印石匣遵循说明，限定 12 种一级刻印。当前 D415 背包物品均未配置售价，不开放出售。",
+      "host": {"outcome":"verified","summary":"核对 23 种随机包、4 种合成、数量限制和重复请求。","records":["random-packages-host"]},
+      "device": {"outcome":"verified","summary":"定量合成消耗 60 枚精粹。批量打开 8 匣得到 8 枚 Lv.1 刻印。","records":["box-play-device"]}
+    },
+    {
+      "id": "GAME-24", "area": "client", "implementation": "available",
+      "title": "音画与战斗设置、看板摆拍",
+      "summary": "游戏、战斗和声音偏好随档保存。可在看板「位置」页调整取景，尝试保存照片。",
+      "keywords": ["T15","T25","音量","天气","帧率","照片","摆拍屋"],
+      "boundary": "屏幕适配和语音语言沿用设备设置。单机摆拍复用看板位置页，照片保存在应用目录。",
+      "host": {"outcome":"verified","summary":"验证设置读写和切档，以模拟控件和文件检查摆拍流程。","records":["options-host"]},
+      "device": {"outcome":"verified","summary":"调整音乐音量、伤害数字和天气，重启恢复。看板拖动、缩放后生成 1600 × 900 PNG。","records":["options-play-device"]}
+    },
+    {
+      "id": "GAME-25", "area": "client", "implementation": "available",
+      "title": "新档序章与原版强制引导",
+      "summary": "新建存档接入开场动画和原版引导，分别保存序章完成标记、教学步骤与操作记录。",
+      "keywords": ["T16","CG","新手教程","新手引导","恢复"],
+      "boundary": "旧档继续原进度，不强制重播。宿主验证范围只包含配置、登录分流和进度保存。",
+      "host": {"outcome":"verified","summary":"核对新旧档、开场配置、进度去重和重读。","records":["onboarding-host"]},
+      "device": {"outcome":"verified","summary":"新档独立播片。另一普通档实打到 1-7，含强制布阵、总攻、升级、首抽、签到。","records":["onboarding-play-device"]}
     },
     {
       "id": "GAME-04",
       "area": "other",
       "implementation": "planned",
-      "title": "其他背包功能、任务与活动",
-      "summary": "待补齐随机礼包、物品出售、战斗与探索任务、嘉年华和活动专属商店等业务。",
+      "title": "深渊探索与其他限时活动",
+      "summary": "待接入深渊探索地图、事件和原探索委托，继续补充活动剧情、小游戏和专属商店。",
       "keywords": [
-        "背包",
+        "深渊探索",
         "任务",
         "商店",
         "活动",
-        "换装"
+        "小游戏"
       ],
-      "boundary": "主页初始化中的空读和初态只服务于已验收场景。后续按每项业务更新状态、失败路径、导航和重启情况验收。",
+      "boundary": "公会委托中的单机改派只记录补给所得材料，不代表已完成深渊探索。",
       "host": {
         "outcome": "pending",
         "summary": "待按各系统补齐宿主回归。",

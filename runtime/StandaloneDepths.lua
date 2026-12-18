@@ -235,7 +235,7 @@ function Depths.bind(api,p,write,json,shared)
   local get,chapters=api.GetSceneInfoReq,api.GetChapterStageReq
   api.GetSceneInfoReq=function(q,ctx)
     local result=get(q,ctx)
-    local d=data(p,clock,ctx.now)
+    local d=data(p,clock,ctx and ctx.now or clock:now())
     local seen={}
     for _,s in ipairs(result.sceneInfos) do seen[s.sceneType]=true end
     for _,kind in ipairs(q.sceneTypes or {}) do
@@ -248,7 +248,7 @@ function Depths.bind(api,p,write,json,shared)
   end
   api.GetChapterStageReq=function(q,ctx)
     local result=chapters(q,ctx)
-    local d=data(p,clock,ctx.now)
+    local d=data(p,clock,ctx and ctx.now or clock:now())
     for _,id in ipairs(q.chapterIds or {}) do
       local c=cfg("BaseChapter",id)
       if c and base[c.type] then

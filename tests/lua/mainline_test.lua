@@ -47,18 +47,39 @@ local function progress(n)
   assert(not rows[scene.currentStage] and not AdventureData.IsStagePassed(scene.currentStage))
   for i=1,n do
     local row=assert(rows[50110100+i])
-    assert(row.challengeCount==1 and AdventureData.IsStagePassed(row.stageId))
+    assert(row.challengeCount==0 and AdventureData.IsStagePassed(row.stageId))
   end
-  assert(ActorData.GetLevel()==3 and ActorData.GetExp()==5*n)
+  assert(ActorData.GetLevel()==1 and ActorData.GetExp()==5*n)
   assert(ActorData.GetItemCount(21000005)==0 and ActorData.GetItemCount(21000004)==80-5*n)
   assert(ActorData.GetItemCount(21000001)==1500+200*n and ActorData.GetItemCount(21000003)==5000+1000*n)
   assert(ActorData.GetItemCount(21010001)==5000+500*n)
 end
 login.OnShowAnimationEnd()
+if case:match("^packed%-mainline%-towers") then
+  return assert(loadfile("tests/lua/towers_services.lua"))(case,send,flush,windows,menu)
+end
 if case=="packed-mainline-play" then menu.create("Opening") end
+if case:match("^packed%-mainline%-material") then
+  require("DailyTaskData")
+  require("DailyTaskService")
+  require("RedDot_Task")
+  RED_DOT_DATA_TYPE.TASK=777
+  WindowMsgEnum.Common.E_MSG_DAILY_TASK_UPDATE=777
+  menu.click("slot-1")
+end
 menu.choose()
 flush()
 assert(ActorMgr.necessaryInfoSuccess)
+if case=="packed-mainline-play" then
+  Time.timeScale=0
+  local r=send("FinishGuideReq",{guideId=70720000,step=70710000})
+  assert(r.guideId==70720000 and r.step==70710000)
+  assert(send("GetGuideProgressReq",{}).finishedGuides[1].steps[1]==70710000)
+  Time.timeScale=1
+end
+if case:match("^packed%-mainline%-material") then
+  return assert(loadfile("tests/lua/material_services.lua"))(case,send,flush,windows)
+end
 EnterClampUtil.WhetherToEnter=function() return true end
 local plot={stageId=50110101,sceneType=1,win=true}
 local req={stageId=50110102,sceneType=1,prepareStoreSceneType=10000,cardUid2Pos={[1]=303},
@@ -66,6 +87,7 @@ local req={stageId=50110102,sceneType=1,prepareStoreSceneType=10000,cardUid2Pos=
 local function map() send("GetStagePrepareInfoReq",{stageId=50110102,sceneType=1,prepareStoreSceneType=10000}) end
 local function start()
   local init=send("PrepareBattleReq",req).initData
+  assert(init.actorLeft.burstId==1001 and BattleData.burstLeft==1001)
   assert(#init.randomSeeds==4096 and init.mapId==10402 and BattleData.stageId==50110102)
   assert(init.actorLeft.burstId==TableData.GetConfig(70010029,"BaseFixed").int_value)
   assert(BattleData.burstLeft==1001,"missing usable burst gauge")
@@ -94,7 +116,7 @@ if case=="packed-mainline-play" or case=="packed-mainline-poor" then
   local result
   BattleMgr.SendBattleOverMsg(plot,function(msg)result=msg end)
   flush()
-  assert(result and result.firstPass and #result.FirstItemDrops==4)
+  assert(result and result.firstPass and #result.FirstItemDrops==3)
   send("ChallengeStageReq",plot,true)
   progress(1)
   req.cardUid2Pos={[3333]=303}
@@ -111,13 +133,29 @@ if case=="packed-mainline-play" or case=="packed-mainline-poor" then
   return
 end
 send("ChallengeStageReq",plot,true)
+if case=="packed-mainline-continue" then
+  local scene=AdventureData.GetSceneData(1)
+  assert(scene.currentChapter==50000102 and scene.currentStage==50110204)
+  assert(scene.rewardedChapter==50000101 and ActorData.GetLevel()==5 and ActorData.GetExp()==5)
+  send("FetchSceneChapterRewardReq",{chapterId=50000101,sceneType=1},true)
+  assert(#send("GetChapterStageReq",{chapterIds={50000101,50000102}}).sceneChapters==2)
+  assert(AdventureData.GetPassedStageInfo(50110109) and AdventureData.GetPassedStageInfo(50110203))
+  return
+end
 if case=="packed-mainline-restart" then
   progress(2)
   map()
   send("PrepareBattleReq",req,true)
   send("ChallengeStageReq",{sceneType=1,stageId=50110103,win=true},true)
   assert(PlotPlayData.IsPlotFinished(10103))
-  return
+  BattleControl={curFixedFrame=10}
+  BattleScene={IsBattleOver=function() return true end,GetAllUnit=function()
+    local left=BattleData.GetAllUnitData()[1]
+    return {{uid=left.uid,originId=left.id,camp=left.camp,damageRecord=333}}
+  end}
+  menu.attach()
+  local label=menu.controls.Main.MiddleZone.AdventureBtn:GetChild("PlotNameTxt")
+  return assert(loadfile("tests/lua/campaign_services.lua"))(send,flush,windows,req,label)
 end
 progress(1)
 map()
@@ -163,7 +201,7 @@ send("ChallengeStageReq",attempt,true)
 attempt.seqId=active
 local result,seq=send("ChallengeStageReq",attempt)
 assert(result.win and result.firstPass and result.battleData.initData.seqId==active)
-assert(#result.FirstItemDrops==4 and result.info.stageId==50110102)
+assert(#result.FirstItemDrops==3 and result.info.stageId==50110102)
 send("ChallengeStageReq",attempt,false,seq)
 send("ChallengeStageReq",attempt,true)
 progress(2)

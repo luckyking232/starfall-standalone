@@ -1,0 +1,8 @@
+{
+  "70170001": {"icon":"StoryMonsterPic:StoryMonsterPic_1000","id":70170001,"name":{"__fn__":["T",80840001]},"name_english":{"__fn__":["T",80841001]},"sort":1},
+  "70170002": {"icon":"StoryMonsterPic:StoryMonsterPic_1001","id":70170002,"name":{"__fn__":["T",80840002]},"name_english":{"__fn__":["T",80841002]},"sort":2},
+  "70170003": {"icon":"StoryMonsterPic:StoryMonsterPic_1002","id":70170003,"name":{"__fn__":["T",80840003]},"name_english":{"__fn__":["T",80841003]},"sort":3},
+  "70170004": {"icon":"StoryMonsterPic:StoryMonsterPic_1003","id":70170004,"name":{"__fn__":["T",80840004]},"name_english":{"__fn__":["T",80841004]},"sort":4},
+  "70170005": {"icon":"StoryMonsterPic:StoryMonsterPic_1004","id":70170005,"name":{"__fn__":["T",80840005]},"name_english":{"__fn__":["T",80841005]},"sort":5},
+  "70170006": {"icon":"StoryMonsterPic:StoryMonsterPic_1005","id":70170006,"name":{"__fn__":["T",80840006]},"name_english":{"__fn__":["T",80841006]},"sort":6}
+}

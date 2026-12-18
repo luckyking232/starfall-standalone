@@ -490,7 +490,7 @@ assert(count(21000001) == 3000 and count(21000003) == 5000 and read(main) == sav
 assert(profile(second).mail.usedCodes[1] == "STARFALL")
 if not first then
   showPlayer()
-  assert(shown[21000003] == 5000 and shown[21000004] == "80/90")
+  assert(shown[21000003] == 5000 and shown[21000004] == "80/80")
   rejected(function() submit("unknown") end, "EXCHANGE_CODE_INVALID")
   assert(codeOpen and warnings[#warnings] == "兑换码无效")
   assert(shown[21000003] == 5000 and renders == 1)
@@ -498,11 +498,11 @@ if not first then
   submit("girlcafe")
   reward(1, {102, 21000003, 5000})
   assert(not codeOpen and count(21000003) == 10000 and count(21000004) == 80)
-  assert(playerOpen and shown[21000003] == 10000 and shown[21000004] == "80/90")
+  assert(playerOpen and shown[21000003] == 10000 and shown[21000004] == "80/80")
   submit("cafe2026")
   reward(2, {104, 21000004, 60})
   assert(not codeOpen and count(21000004) == 140 and read(main) == saved)
-  assert(playerOpen and shown[21000004] == "140/90" and shown[21000003] == 10000)
+  assert(playerOpen and shown[21000004] == "140/80" and shown[21000003] == 10000)
   panel.CloseBtn.onClick.Call()
   assert(#profile(second).mail.usedCodes == 3)
 end

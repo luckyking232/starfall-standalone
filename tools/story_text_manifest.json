@@ -1,0 +1,24 @@
+{
+  "choices": 280,
+  "dialog_texts": 47918,
+  "key_tags": 113,
+  "missing_next": {
+    "77000102": 77000203,
+    "77000103": 77000204,
+    "77000105": 77000011
+  },
+  "remarks": 34496,
+  "rows": {
+    "BasePlotDialog": 48176,
+    "BasePlotWord_cn": 70874,
+    "BaseStorySimple": 34776,
+    "BaseWord_cn": 64625
+  },
+  "sha256": {
+    "BasePlotDialog.json": "715283c0f8a8c9037ebb39c48dfa404e25666aa77156c48356a181de4105fac2",
+    "BasePlotWord_cn.lua.txt": "35068eb6b67360507b7f67c138d414e772c2696d101121cacbaa87900a67ae3f",
+    "BaseStorySimple.json": "b2f3c45db6a17115e5baa15ab9ee355562d79171838aba0c47bfcbe5ec00b64e",
+    "BaseWord_cn.lua.txt": "5b7bf671f432a00f96230c45c70fb2b1ec0df3b0193009d9b0679df0ec442369"
+  },
+  "version": "134405862109014364"
+}

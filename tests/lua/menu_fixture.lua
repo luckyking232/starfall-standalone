@@ -41,22 +41,30 @@ return function(directory)
   -- The target IL2CPP build can create directories but listing them through
   -- System.IO is unavailable. Do not model an API the device cannot use.
   CS.System.IO.Directory.GetDirectories = nil
+  -- Load the original account settings controller with the generated
+  -- FairyGUI component dependency stubbed in the host environment.
+  package.preload.ActorInfo_ActorInfoWindowByName = function() return {} end
   package.preload.Home_HomeWindowByName = function()
-    GetHome_HomeWindowUis = function(parent) return {root = parent} end
+    GetHome_HomeWindowUis = function(parent)
+      local adventure = newObject("button")
+      adventure:AddChild(newObject("label")).name = "PlotNameTxt"
+      return {root = parent, Main = {MiddleZone = {AdventureBtn = adventure}}}
+    end
     return true
   end
   local settings = {}
-  package.preload.ActorInfoWindow = function()
-    return {UpdateSetTips=function(button,row)
-      button.text,button.title,button.tips = row.btnTxt,row.name,row.tips
-      button.onClick:Set(row.clickFunc)
-    end}
+  -- Stand in for the native row renderer only. The real controller and
+  -- both the account and workshop wrappers are loaded by bindHome.
+  local function draw(button,row)
+    button.text,button.title,button.tips = row.btnTxt,row.name,row.tips
+    button.onClick:Set(row.clickFunc)
   end
   function ui.attach()
     home = newObject("home")
-    GetHome_HomeWindowUis(home)
-    assert(not home:GetChild("manage-saves") and not home:GetChild("open-books"))
     local win = require("ActorInfoWindow")
+    if not settings.center then win.UpdateSetTips=draw end
+    ui.controls = GetHome_HomeWindowUis(home)
+    assert(not home:GetChild("manage-saves") and not home:GetChild("open-books"))
     for i,name in ipairs({"center","manage-saves","open-books","game-option"}) do
       local button = newObject("setting")
       local row = {iconName=i==4 and "Game_1" or "Account_"..i,name=name,btnTxt=name}
