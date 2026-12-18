@@ -122,7 +122,7 @@ function Wallet.apply(draft, costs, grants, shared, allocate, now)
     shared.guild.onSpend(draft, spent, now, shared.clock)
   end
   if shared.passport then
-    local ok, reason = shared.passport.track(draft, now, spent, granted)
+    local ok, reason = shared.passport.track(draft, now, spent, granted, shared)
     if not ok then return nil, reason end
   end
   return {spent=spent, granted=granted}

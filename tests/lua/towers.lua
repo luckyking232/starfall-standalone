@@ -198,6 +198,35 @@ restart()
 assert(p.towers.run.left["11"].hp==60 and not next(p.towers.run.right))
 assert(reset() and season().tasks[1].state==1)
 assert(collect(season().tasks[1].uid))
+-- All 25 manual variants preserve independent weekly clears and claims.
+local auto=season().activityId
+local beforeSwitch=json.encode(p)
+assert(#t.rotationView(p,shared,now).rows==25)
+assert(not t.choose(p,70060826))
+local previous
+for i=1,25 do
+  local choice=70060800+i
+  assert(t.choose(p,choice))
+  restart()
+  local view=season()
+  assert(view.activityId==choice and view.tasks[1].uid~=previous)
+  if previous then assert(not collect(previous)) end
+  previous=view.tasks[1].uid
+  if choice~=auto then
+    assert(#view.passStages==0)
+    local first=get(view.tasks[1].taskId,"BaseTask").task_parameter[2]
+    assert(t.win(p,assert(current(10,first)),{},allocate,now,shared))
+    assert(collect(previous) and not collect(previous))
+  end
+end
+for i=1,25 do
+  assert(t.choose(p,70060800+i))
+  restart()
+  assert(season().tasks[1].state==2 and not collect(season().tasks[1].uid))
+end
+assert(t.choose(p,0) and season().activityId==auto and season().tasks[1].state==2)
+p=json.decode(beforeSwitch)
+restart()
 local bad=json.decode(json.encode(p))
 bad.towers.stamps["50124005"]=-1
 assert(not t.valid(bad,json))

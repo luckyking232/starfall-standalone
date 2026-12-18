@@ -290,13 +290,15 @@ function PackedStore.new(root, json, seed, makeDirectory, validateProfile, migra
     return row
   end, true)
 
-  store.create = serialized(function(name)
+  store.create = serialized(function(name, preset)
     local _, failure = readCurrent()
     if failure ~= "PROFILE_UNINITIALIZED" then return nil, failure or "SLOT_EXISTS" end
     local ledger = newLedger()
     ledger.slotName = name
     local profile=seed
-    if onCreate then
+    if preset then
+      profile=preset()
+    elseif onCreate then
       profile=assert(copyObject(json, seed))
       onCreate(profile,json)
     end

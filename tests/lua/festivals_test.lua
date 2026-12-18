@@ -37,6 +37,10 @@ local function write(name,apply,_,project)
   end
 end
 events.bind(r,p,write,json,shared)
+shared.passport=require("StandalonePassport")
+shared.passport.bind(r,p,write,json,shared)
+require("PassportData")
+ActivityDungeonData={GetShowId=function() return events.current(p).show end}
 local function check(name,q)
   local result,code=r[name.."Req"](q or {},ctx)
   assert(result,name.." "..tostring(code).." "..p.festivalId)
@@ -48,6 +52,11 @@ local seen,stages,games,signs={},0,0,0
 for _,e in ipairs(catalog) do
   assert(not seen[e.show]);seen[e.show]=true
   p.festivalId=e.id
+  local infos=check("GetBattlePassInfo").info
+  assert(#infos==2 and infos[2].passPortId==e.config.pass_port_id)
+  PassportData.infoArr=infos
+  assert(PassportData.GetActivityPassport()==infos[2])
+  assert(#infos[2].dailyTask==5 and #infos[2].openList==2 and infos[2].lv==0)
   local a=check("GetActivityAll")
   local s=check("GetFeatureSchedule")
   assert(#a.stageAct==1 and #original.stageAct==0)
@@ -93,11 +102,36 @@ local mini={activityId=p.festivalId,gameId=70441002,records={counts={[42]=2},poi
 assert(not r.ActivityRewardMiniGameReq(mini,ctx))
 check("ActivityPlayMiniGame",mini)
 check("ActivityPlayMiniGame",mini)
+-- Complete the five event tasks using real minigame, stage and wallet hooks.
+local pass=events.current(p).config.pass_port_id
+local q={phaseId=pass,taskUid=0}
+local earned=check("BattlePassTaskReward",q)
+assert(earned.exp==200 and earned.info.passPortId==pass)
+assert(not r.BattlePassTaskRewardReq(q))
+local chapter=events.current(p).config.cream_chapter_ids
+local ch=TableData.GetConfig(tonumber(chapter:match("^%d+")),"BaseChapter")
+local stage=TableData.GetConfig(ch.stages[1],"BaseStage")
+assert(events.finish(p,stage,{win=true},shared,allocate,now))
+shared.passport.track(p,now,{{itemId=21000004,count=100}},{},shared)
+local level=check("BattlePassTaskReward",q)
+assert(level.exp==300 and level.info.lv==1 and level.info.exp==0)
+local claim={phaseId=pass,rewardAll=true}
+local rewards=check("BattlePassGetReward",claim)
+assert(#rewards.goods>0 and rewards.info.rewards[1].rewardLvs[1]==1 and rewards.info.rewards[2].rewardLvs[1]==1)
+assert(not r.BattlePassGetRewardReq(claim))
+p.festivalId=70060501
+assert(check("GetBattlePassInfo").info[2].lv==0 and not r.BattlePassTaskRewardReq(q))
+p.festivalId=70060502
+local saved=json.decode(json.encode(p))
+assert(shared.passport.valid(saved,json) and check("GetBattlePassInfo").info[2].lv==1)
+assert(not r.BattlePassGetRewardReq(claim))
 local after=check("ActivityGetMiniGame",mini)
 assert(after.miniDailyNum==2 and after.miniHighScore==75 and after.records[1].counts[42]==2)
 assert(check("ActivityRewardMiniGame",mini).miniDailyStat==ProtoEnum.TASK_STATE.REWARD)
 assert(not r.ActivityRewardMiniGameReq(mini,ctx))
 ctx.now=now+86400
+assert(check("BattlePassTaskReward",q).exp==100)
+assert(not r.BattlePassGetRewardReq(claim))
 assert(check("ActivityGetMiniGame",mini).miniDailyNum==0)
 assert(not r.ActivityRewardMiniGameReq(mini,ctx))
 local other=seed()

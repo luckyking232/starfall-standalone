@@ -104,6 +104,8 @@ python -m tools.compose_packed_runtime
 python -m tools.build_packed --build --runtime-source-file .local/packed-build/standalone.lua
 ```
 
+如需内置满配测试存档，第一条命令改用 `python -m tools.compose_packed_runtime --include-test-slot`。它从仓库初始配置和已准备的国服表格生成独立模板，不读取设备存档。首次安装时会在空存档列表中创建一份。已有进度可用「满配测试」另建，普通「新建存档」仍从序章开始。满配档不穿徽章，保留活动通行证任务和奖励供测试。
+
 核心输出为 `.local/packed-build/starfall-packed-unsigned.apk` 和同目录的 `inventory.json`。复现时用相同源码、资源和工具版本构建，核对未签名包清单中的资源卷、APK 条目、原六个 DEX 和 38 个原生库的压缩载荷散列。原官方底包仍在缓存目录。以下用本机开发证书和 Android 工具生成 `dist/starfall-standalone-home.apk`。
 
 PowerShell 示例使用第 1 节配置的 SDK 和 JDK。`keytool` 仅在首次创建开发密钥时运行，交互读取口令。后续本地升级继续使用同一把开发密钥。

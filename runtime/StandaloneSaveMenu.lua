@@ -46,7 +46,11 @@ function Menu.new(slots, view, trace)
   end
 
   local function refresh(selected, deleted, reason)
-    local rows, failure = slots:list()
+    local rows, failure, highest = slots:list()
+    if slots.testProfile and highest == 0 and not failure and not deleted and not reason then
+      local initial, why = slots:create("全流程满配", true)
+      if initial then rows = {initial} else reason = why end
+    end
     local items, index, last = {}, 1, -1
     local binCount = 0
     for _, row in ipairs(rows or {}) do
@@ -60,7 +64,7 @@ function Menu.new(slots, view, trace)
         end
       end
     end
-    state = {items = items, row = items[index], active = slots.active, bin = deleted,
+    state = {preset = slots.testProfile ~= nil, items = items, row = items[index], active = slots.active, bin = deleted,
       failure = failure, binCount = binCount, pageSize = pageSize, page = (index - 1) // pageSize + 1,
       pages = math.max(1, (#items + pageSize - 1) // pageSize),
       error = messages[reason or failure] or ((reason or failure) and "操作失败，请重试")}
@@ -128,6 +132,8 @@ function Menu.new(slots, view, trace)
       local result, reason
       if op == "create" then
         result, reason = slots:create(value ~= "" and value or nil)
+      elseif op == "preset" then
+        result, reason = slots:create("全流程满配", true)
       elseif op == "rename" then
         result, reason = slots:rename(row, value)
       elseif op == "delete" then

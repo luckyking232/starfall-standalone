@@ -6,6 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 
@@ -24,7 +25,21 @@ def literal(text: str) -> str:
     return "[" + equals + "[" + text + "]" + equals + "]"
 
 
-def compose(runtime: Path, seed: Path, story_text: Path | None = None) -> bytes:
+def test_slot_seed() -> str:
+    """Build from the repository seed and frozen tables only, never from device saves."""
+    from tools.toolchain import lua_command
+    data = b""
+    for script, *args in (("max_roster", "max"), ("progress_slot", "keep"), ("full_test_slot",)):
+        result = subprocess.run([lua_command(), "-E", f"tools/{script}.lua", *args],
+                                cwd=ROOT, input=data, stdout=subprocess.PIPE)
+        if result.returncode:
+            raise ValueError(f"{script} failed. Check the prepared D415 reference tables.")
+        data = result.stdout
+    return data.decode("utf-8")
+
+
+def compose(runtime: Path, seed: Path, story_text: Path | None = None, *,
+            include_test_slot: bool = False) -> bytes:
     seed_text = seed.read_text(encoding="utf-8")
     def integer(token: str) -> int:
         value = int(token)
@@ -145,6 +160,21 @@ local ok, failure = xpcall(function()
   end
   local slots = Slots.new(factory)
   local clock = Clock.new()
+'''
+    if include_test_slot:
+        source += "  slots.testProfile = function()\n    local p = json.decode(" + literal(test_slot_seed()) + ")\n"
+        source += '''    local now = clock:now()
+    p.actor.createStamp = now - 30 * 86400
+    p.mountain.since, p.mountain.up = now - 14400, now - 15000
+    p.mountain.reset = clock:start("day", now) + 86400
+    Encounters.settle(p, {clock=clock, json=json}, now)
+    p.encounters.raid.difficulty = 9
+    local week = clock:start("week", now)
+    p.abyssWeek.start, p.depths.period.start, p.rogue.week = week, week, week
+    return p
+  end
+'''
+    source += '''
   -- T04: one calendar shared by every system: the instance answers "what time
   -- is it" and the module turns that single reading into the period keys.
   local shared = {items=Items, wallet=Wallet, energy=Energy, clock=clock, clockModule=Clock,
@@ -177,6 +207,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", type=Path, default=ROOT / "runtime")
     parser.add_argument("--seed", type=Path, default=ROOT / "config/local-seed.json")
+    parser.add_argument("--include-test-slot", action="store_true",
+                        help="Include a separate full-progress QA slot (requires prepared D415 tables)")
     parser.add_argument("--story-text", type=Path, help="Optional local 30-chapter Chinese transcription")
     parser.add_argument("--output", type=Path, default=ROOT / ".local/packed-build/standalone.lua")
     args = parser.parse_args()
@@ -190,7 +222,7 @@ def main() -> None:
 
     try:
         output = runtime_output(args.output)
-        payload = compose(args.runtime, args.seed, args.story_text)
+        payload = compose(args.runtime, args.seed, args.story_text, include_test_slot=args.include_test_slot)
         output = runtime_output(output)
         output.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".runtime-", dir=output.parent) as directory:
