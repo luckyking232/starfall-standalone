@@ -52,7 +52,8 @@ def compose(runtime: Path, seed: Path, story_text: Path | None = None) -> bytes:
                 "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop",
                 "StandalonePassport", "StandalonePurchase", "StandaloneMarketView",
                 "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign",
-                "StandalonePlayer", "StandalonePackages", "StandaloneDailyTasks", "StandaloneTrials", "StandaloneActivities", "StandaloneFestivals", "StandaloneRogue", "StandaloneDepths")}
+                "StandalonePlayer", "StandalonePackages", "StandaloneDailyTasks", "StandaloneTrials", "StandaloneActivities", "StandaloneFestivals", "StandaloneRogue", "StandaloneDepths",
+                "StandaloneLocalization", "StandaloneJpScripts", "StandaloneActivityStage")}
     def module(name: str) -> str:
         return "(function()\n" + sources[name] + "\nend)()"
     source = '''local root = CS.UnityEngine.Application.persistentDataPath
@@ -69,6 +70,8 @@ trace("entry packed")
 local ok, failure = xpcall(function()
   CS.xasset.Assets.Updatable = false
   CS.SDKManager.Instance.UseSDK = false
+  local JpScripts = ''' + module("StandaloneJpScripts") + '''
+  JpScripts.install(trace)
   require("LoginMgr")
   require("LoginData")
   require("LoginService")
@@ -110,6 +113,7 @@ local ok, failure = xpcall(function()
     source += "  local Purchase = " + module("StandalonePurchase") + "\n"
     source += "  local MarketView = " + module("StandaloneMarketView") + "\n"
     source += "  local Growth = " + module("StandaloneGrowth") + "\n"
+    source += "  local Localization = " + module("StandaloneLocalization") + "\n"
     source += "  local GachaCatalog = " + module("StandaloneGachaCatalog") + "\n"
     source += "  local Gacha = " + module("StandaloneGacha") + "\n"
     source += "  local Badges = " + module("StandaloneBadges") + "\n"
@@ -126,6 +130,7 @@ local ok, failure = xpcall(function()
     source += "  local Social = " + module("StandaloneSocial") + "\n"
     source += "  local Seals = " + module("StandaloneSeals") + "\n"
     source += "  local Synthesis = " + module("StandaloneSealSynthesis") + "\n"
+    source += "  local ActivityStage = " + module("StandaloneActivityStage") + "\n"
     source += '''  local function validate(profile)
     return Bootstrap.validProfile(profile, json) and Members.valid(profile, json) and Teams.valid(profile, json)
       and Items.valid(profile, json) and Energy.valid(profile, json)
@@ -139,6 +144,7 @@ local ok, failure = xpcall(function()
       and Tutorial.valid(profile, json) and Towers.valid(profile, json) and Social.valid(profile, json)
       and Carnival.valid(profile, json) and Encounters.valid(profile, json) and Options.valid(profile, json)
       and Supply.valid(profile, json) and InitialSign.valid(profile, json) and Player.valid(profile, json)
+      and ActivityStage.valid(profile, json)
   end
   local function factory(id)
     return Store.new(root, json, seed, mkdir, validate, Bootstrap.migrateLegacy, id, Tutorial.create)
@@ -157,13 +163,14 @@ local ok, failure = xpcall(function()
     activities=Activities, festivals=Festivals, rogue=Rogue, depths=Depths, trials=Trials,
     growth=Growth, members=Members, teams=Teams, badges=Badges, badgeRules=Badges.localRules,
     story=Story, guild=Guild, seals=Seals, sealSynthesis=Synthesis, sealRules=Synthesis.localRules,
+    activityStage=ActivityStage, localization=Localization,
     limits={[Energy.ENERGY_ITEM]=Energy.overflow}}
   shared.card = function(profile, id) return Growth.card(profile, id, shared) end
   Bootstrap.install(factory(1), trace, Menu.new(slots, View, trace), json,
     {Members, Teams, Wallet, Energy, Growth, Badges, Story, Guild, Mainline, Dungeons, GuildBattle, Seals, Mail,
       Rewards, Shop, Passport, Purchase, Gacha, Supply, InitialSign, Player, Packages, Daily,
       Activities, Festivals, Rogue, Depths, Tutorial, Towers,
-      Carnival, Encounters, Social, Options}, shared)
+      Carnival, Encounters, Social, Options, ActivityStage}, shared)
 end, debug.traceback)
 if not ok then
   trace("entry-error " .. tostring(failure))

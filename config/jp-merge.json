@@ -1,0 +1,1508 @@
+{
+  "schema": 1,
+  "source": "starfall-standalone CN D415 frozen resources plus JP-only bundles",
+  "resourceVersion": 134405862109014364,
+  "baselineManifest": {
+    "bundles": 7523,
+    "files": 7539
+  },
+  "mergedManifest": {
+    "bundles": 7626,
+    "files": 7642
+  },
+  "jpScriptBundle": {
+    "hash": "557cde0e7ee77127a45ae205d32157d4",
+    "size": 7190690,
+    "scriptCount": 278,
+    "sourceName": "assets_lualogic_jp"
+  },
+  "extraBundles": [
+    {
+      "hash": "01bff3b384c002cf430ef5462b286e87",
+      "md5": "01bff3b384c002cf430ef5462b286e87",
+      "size": 37650,
+      "name": "effects_prefab_10099_1_fx_10099_1_skill2_prefab.bundle"
+    },
+    {
+      "hash": "0398aa5cbceb56363f8ac6b829dadb48",
+      "md5": "0398aa5cbceb56363f8ac6b829dadb48",
+      "size": 894428,
+      "name": "models_npcspine_npcspine_90110049.bundle"
+    },
+    {
+      "hash": "0834cb45d7b27c2723b9d5e082443858",
+      "md5": "0834cb45d7b27c2723b9d5e082443858",
+      "size": 633926,
+      "name": "art_texturesingle_lotterybg_lotterybg_105_png.bundle"
+    },
+    {
+      "hash": "09f35c3c3e73353a10712c7e2c47dbb0",
+      "md5": "09f35c3c3e73353a10712c7e2c47dbb0",
+      "size": 32183,
+      "name": "effects_prefab_10099_1_fx_10099_1_skill1_1_hit_prefab.bundle"
+    },
+    {
+      "hash": "0da9cfd72caba7381ef801ddeb30426b",
+      "md5": "0da9cfd72caba7381ef801ddeb30426b",
+      "size": 32751,
+      "name": "effects_prefab_10100_1_fx_10100_1_skill1_1_bullet_prefab.bundle"
+    },
+    {
+      "hash": "0eb8fa86db90fb6b9284f33a0a833551",
+      "md5": "0eb8fa86db90fb6b9284f33a0a833551",
+      "size": 28639,
+      "name": "effects_prefab_ui_prefab_specialskin_fx_spskin_button_prefab.bundle"
+    },
+    {
+      "hash": "0fa7ae38b504529ae8d15fbc747ce0dc",
+      "md5": "0fa7ae38b504529ae8d15fbc747ce0dc",
+      "size": 4165,
+      "name": "auto_effects_material_hym_lhl_noise_10100_01_mat.bundle"
+    },
+    {
+      "hash": "10d2466d1fd97caad146a467998414ee",
+      "md5": "10d2466d1fd97caad146a467998414ee",
+      "size": 4199,
+      "name": "auto_effects_material_hym_ycq_wenli_10100_1_mat.bundle"
+    },
+    {
+      "hash": "127574c035f6940613051b07d7d6fd85",
+      "md5": "127574c035f6940613051b07d7d6fd85",
+      "size": 32495,
+      "name": "effects_prefab_10100_fx_10100_skill1_1_hit_prefab.bundle"
+    },
+    {
+      "hash": "14324c416e18d802beb7d90ced63c482",
+      "md5": "14324c416e18d802beb7d90ced63c482",
+      "size": 1522233,
+      "name": "cardspine_prefab_cardspine_10100_2_prefab.bundle"
+    },
+    {
+      "hash": "143b602d98c55c401cf28de186285f8b",
+      "md5": "143b602d98c55c401cf28de186285f8b",
+      "size": 3885,
+      "name": "auto_material_charname_sfx_fx_charname_icon_8_backeff_mat.bundle"
+    },
+    {
+      "hash": "152947af0b13043d722dc348f8aebe33",
+      "md5": "152947af0b13043d722dc348f8aebe33",
+      "size": 35176,
+      "name": "effects_prefab_10100_fx_10100_skill3_prefab.bundle"
+    },
+    {
+      "hash": "15d208f9c65ddbf6fa400d80e1eb1186",
+      "md5": "15d208f9c65ddbf6fa400d80e1eb1186",
+      "size": 32073,
+      "name": "effects_prefab_10099_1_fx_10099_1_skill1_1_prefab.bundle"
+    },
+    {
+      "hash": "16f3aa943b49a51d6f67fc0b8be50622",
+      "md5": "16f3aa943b49a51d6f67fc0b8be50622",
+      "size": 27580,
+      "name": "auto_effects_texture_sfx_noise_20115_02_png.bundle"
+    },
+    {
+      "hash": "17c607da582d13e5d893789ebd86ab79",
+      "md5": "17c607da582d13e5d893789ebd86ab79",
+      "size": 42389,
+      "name": "effects_prefab_10100_1_fx_10100_1_skill3_target_prefab.bundle"
+    },
+    {
+      "hash": "183f9ce41c38858412ca4acaddd37f2a",
+      "md5": "183f9ce41c38858412ca4acaddd37f2a",
+      "size": 38886,
+      "name": "npcspine_prefab_npcspine_90110049_prefab.bundle"
+    },
+    {
+      "hash": "1c1988c282e82d8f73eb07579bc4cf6c",
+      "md5": "1c1988c282e82d8f73eb07579bc4cf6c",
+      "size": 7912,
+      "name": "auto_effects_texture_fx_bg_lightbeam_falloff_01_grayscale_png.bundle"
+    },
+    {
+      "hash": "22275c023c89d378393b60e0833b98d2",
+      "md5": "22275c023c89d378393b60e0833b98d2",
+      "size": 33732,
+      "name": "effects_prefab_10099_fx_10099_skill3_prepare_prefab.bundle"
+    },
+    {
+      "hash": "2384e077e2b64eeac3f160e65e940f00",
+      "md5": "2384e077e2b64eeac3f160e65e940f00",
+      "size": 29764,
+      "name": "effects_prefab_10099_1_fx_10099_1_skill1_1_bullet_prefab.bundle"
+    },
+    {
+      "hash": "2524f0eced8eee18da80ddf93a8e9dfa",
+      "md5": "2524f0eced8eee18da80ddf93a8e9dfa",
+      "size": 4723,
+      "name": "auto_texture_maincharsystem_fx_mainchar_mainscene_mask01_png.bundle"
+    },
+    {
+      "hash": "273cef59afe67a3fb88a8988ec4643d1",
+      "md5": "273cef59afe67a3fb88a8988ec4643d1",
+      "size": 1436196,
+      "name": "fairygui_ui_activitydungeon0001_atlas0_8_png.bundle"
+    },
+    {
+      "hash": "2a7fc0818e6fedd246388518b139f430",
+      "md5": "2a7fc0818e6fedd246388518b139f430",
+      "size": 1599919,
+      "name": "cardspine_prefab_cardspine_10099_5_prefab.bundle"
+    },
+    {
+      "hash": "2b519678631c73d1032eada9567b6a68",
+      "md5": "2b519678631c73d1032eada9567b6a68",
+      "size": 55117,
+      "name": "fairygui_ui_activitydungeon0001_fui_bytes.bundle"
+    },
+    {
+      "hash": "2b68a7d9bf8005c55fee51dfa9e3cabb",
+      "md5": "2b68a7d9bf8005c55fee51dfa9e3cabb",
+      "size": 31954,
+      "name": "effects_prefab_10099_fx_10099_skill1_1_prefab.bundle"
+    },
+    {
+      "hash": "2bb198c524c76f32cdfe096346cf0fa5",
+      "md5": "2bb198c524c76f32cdfe096346cf0fa5",
+      "size": 650126,
+      "name": "art_texturesingle_lotterybg_lotterybg_106_png.bundle"
+    },
+    {
+      "hash": "2e13d1f7695d2a7fdad2fd084a2c4cb0",
+      "md5": "2e13d1f7695d2a7fdad2fd084a2c4cb0",
+      "size": 29705,
+      "name": "effects_prefab_ui_prefab_mainchar_uieff_fx_maincs_reflash_skillplanchange_prefab.bundle"
+    },
+    {
+      "hash": "2e34ca69c662ed1826db3abfdb01ea1a",
+      "md5": "2e34ca69c662ed1826db3abfdb01ea1a",
+      "size": 3039,
+      "name": "auto_effects_material_sfx_10004_skill3_bullet_01_mat.bundle"
+    },
+    {
+      "hash": "2ea02e9687b4385cab0a4b9de6771e1c",
+      "md5": "2ea02e9687b4385cab0a4b9de6771e1c",
+      "size": 33954,
+      "name": "effects_prefab_10100_fx_10100_skill2_prefab.bundle"
+    },
+    {
+      "hash": "34f3ea01f3a8d19ed390cc27da35bb99",
+      "md5": "34f3ea01f3a8d19ed390cc27da35bb99",
+      "size": 32152,
+      "name": "effects_prefab_10100_fx_10100_skill1_1_prefab.bundle"
+    },
+    {
+      "hash": "36b24f6372821e2463ff6bb1d6aad8f3",
+      "md5": "36b24f6372821e2463ff6bb1d6aad8f3",
+      "size": 33538,
+      "name": "effects_prefab_ui_prefab_mainchar_uieff_fx_maincs_levelup_eff_sanjiao_prefab.bundle"
+    },
+    {
+      "hash": "382eee63c704d6ae1ee1630140ba283a",
+      "md5": "382eee63c704d6ae1ee1630140ba283a",
+      "size": 724884,
+      "name": "art_texturesingle_lotterybg_lotterybg_101_png.bundle"
+    },
+    {
+      "hash": "3ae8609949b76e3f1d6e8e809f98fdc7",
+      "md5": "3ae8609949b76e3f1d6e8e809f98fdc7",
+      "size": 288540,
+      "name": "fairygui_ui_activitydungeon0001_atlas0_png.bundle"
+    },
+    {
+      "hash": "3c384ec4aeeb37d95505fbadc66928f9",
+      "md5": "3c384ec4aeeb37d95505fbadc66928f9",
+      "size": 1004615,
+      "name": "cardspine_prefab_cardspine_10099_1_prefab.bundle"
+    },
+    {
+      "hash": "3d2db7daa17591a008ab0cfee8d44637",
+      "md5": "3d2db7daa17591a008ab0cfee8d44637",
+      "size": 31084,
+      "name": "effects_prefab_10099_1_fx_10099_1_skill2_bullet_prefab.bundle"
+    },
+    {
+      "hash": "3d35e05273cdb018cbff0a1062692516",
+      "md5": "3d35e05273cdb018cbff0a1062692516",
+      "size": 32978,
+      "name": "effects_prefab_10100_1_fx_10100_1_skill1_1_hit_prefab.bundle"
+    },
+    {
+      "hash": "3d937029225744ed6c3af05e9e576302",
+      "md5": "3d937029225744ed6c3af05e9e576302",
+      "size": 658196,
+      "name": "art_texturesingle_lotterybg_lotterybg_103_png.bundle"
+    },
+    {
+      "hash": "3da8ddc0e0da41314dd58e0797e6cd30",
+      "md5": "3da8ddc0e0da41314dd58e0797e6cd30",
+      "size": 21746,
+      "name": "art_texturesingle_bursthead_bursthead_10099_1_png.bundle"
+    },
+    {
+      "hash": "409bb31447a43a34abdb8e06dd847a7c",
+      "md5": "409bb31447a43a34abdb8e06dd847a7c",
+      "size": 442396,
+      "name": "battlespine_prefab_battlespine_10099_prefab.bundle"
+    },
+    {
+      "hash": "4145d4e52e4f54b45ccacf6875e9ca47",
+      "md5": "4145d4e52e4f54b45ccacf6875e9ca47",
+      "size": 31294,
+      "name": "effects_prefab_10099_fx_10099_skill1_1_bullet_prefab.bundle"
+    },
+    {
+      "hash": "43084aa58650376b9be712fd3d4c66b6",
+      "md5": "43084aa58650376b9be712fd3d4c66b6",
+      "size": 1650779,
+      "name": "cardspine_prefab_cardspine_10099_2_prefab.bundle"
+    },
+    {
+      "hash": "453cf8c739f6795315cde8a2de4a5ee3",
+      "md5": "453cf8c739f6795315cde8a2de4a5ee3",
+      "size": 31216,
+      "name": "effects_prefab_10099_fx_10099_skill2_bullet_prefab.bundle"
+    },
+    {
+      "hash": "45540ad303332bccc36d67f5069d5008",
+      "md5": "45540ad303332bccc36d67f5069d5008",
+      "size": 1044789,
+      "name": "models_npcspine_npcspine_90110048.bundle"
+    },
+    {
+      "hash": "45e54a87e671a341980279ca34acc4e7",
+      "md5": "45e54a87e671a341980279ca34acc4e7",
+      "size": 176704
+    },
+    {
+      "hash": "4742d4511382758de87aa7e5e41d533e",
+      "md5": "4742d4511382758de87aa7e5e41d533e",
+      "size": 33628,
+      "name": "effects_prefab_10099_1_fx_10099_1_skill3_bullet_prefab.bundle"
+    },
+    {
+      "hash": "4ca0f4999dc953c286d995d04557d165",
+      "md5": "4ca0f4999dc953c286d995d04557d165",
+      "size": 4234,
+      "name": "auto_effects_texture_hym_gxy_ground_004_png.bundle"
+    },
+    {
+      "hash": "4f85da35811fced29d3c1bb1fed6fca4",
+      "md5": "4f85da35811fced29d3c1bb1fed6fca4",
+      "size": 20798,
+      "name": "art_texturesingle_bursthead_bursthead_10100_1_png.bundle"
+    },
+    {
+      "hash": "4fdf35af43681858d9fb5a7e6d664e2d",
+      "md5": "4fdf35af43681858d9fb5a7e6d664e2d",
+      "size": 646678,
+      "name": "art_texturesingle_lotterybg_lotterybg_501_1_png.bundle"
+    },
+    {
+      "hash": "54231653643e31e6989b9bf3ab4060b9",
+      "md5": "54231653643e31e6989b9bf3ab4060b9",
+      "size": 1384772,
+      "name": "cardspine_prefab_cardspine_10100_3_prefab.bundle"
+    },
+    {
+      "hash": "557cde0e7ee77127a45ae205d32157d4",
+      "md5": "557cde0e7ee77127a45ae205d32157d4",
+      "size": 7190690
+    },
+    {
+      "hash": "636da851e7da6afd5599785a1f034308",
+      "md5": "636da851e7da6afd5599785a1f034308",
+      "size": 8220,
+      "name": "auto_effects_texture_hym_fsw_decal_002_png.bundle"
+    },
+    {
+      "hash": "63f8f1eebf9ffa5c077078863821699b",
+      "md5": "63f8f1eebf9ffa5c077078863821699b",
+      "size": 35672,
+      "name": "effects_prefab_ui_prefab_mapadventure_charname_fx_charname_icon_8_prefab.bundle"
+    },
+    {
+      "hash": "6d028e25a93e4951097d500409e68ec9",
+      "md5": "6d028e25a93e4951097d500409e68ec9",
+      "size": 31884,
+      "name": "effects_prefab_10100_1_fx_10100_1_skill1_1_prefab.bundle"
+    },
+    {
+      "hash": "6d29692108cf72f1a22dbdd8854d38b0",
+      "md5": "6d29692108cf72f1a22dbdd8854d38b0",
+      "size": 1798557,
+      "name": "ui_spine_prefab_eventcovers_eventcovers_0101_prefab.bundle"
+    },
+    {
+      "hash": "6d8e78464fe8193c745fa612e608649a",
+      "md5": "6d8e78464fe8193c745fa612e608649a",
+      "size": 32207,
+      "name": "effects_prefab_10100_fx_10100_skill1_2_prefab.bundle"
+    },
+    {
+      "hash": "70750cdfb27410af20771be37fe3754c",
+      "md5": "70750cdfb27410af20771be37fe3754c",
+      "size": 32131,
+      "name": "effects_prefab_10100_1_fx_10100_1_skill2_prefab.bundle"
+    },
+    {
+      "hash": "712637c580eaf5cc2031d1ad2f35fbcd",
+      "md5": "712637c580eaf5cc2031d1ad2f35fbcd",
+      "size": 444060,
+      "name": "battlespine_prefab_battlespine_10100_1_prefab.bundle"
+    },
+    {
+      "hash": "712801b6338aaa28502652a5b1bc8363",
+      "md5": "712801b6338aaa28502652a5b1bc8363",
+      "size": 1202312,
+      "name": "fairygui_ui_activitydungeon0001_atlas0_2_png.bundle"
+    },
+    {
+      "hash": "7391dde3ec5129ff5398d863b6a613b6",
+      "md5": "7391dde3ec5129ff5398d863b6a613b6",
+      "size": 935202,
+      "name": "fairygui_ui_activitydungeon0001_atlas0_1_png.bundle"
+    },
+    {
+      "hash": "75b57545e39ed3a0c681f8216da8af30",
+      "md5": "75b57545e39ed3a0c681f8216da8af30",
+      "size": 1261450,
+      "name": "fairygui_ui_activitydungeon0001_atlas0_5_png.bundle"
+    },
+    {
+      "hash": "8418ff003c764f70a9aa5f7b97f57644",
+      "md5": "8418ff003c764f70a9aa5f7b97f57644",
+      "size": 44413,
+      "name": "effects_prefab_10099_1_fx_10099_1_skill3_prefab.bundle"
+    },
+    {
+      "hash": "85cb7cdbb5bf066ab0dbe047a5d56834",
+      "md5": "85cb7cdbb5bf066ab0dbe047a5d56834",
+      "size": 31918,
+      "name": "effects_prefab_10100_1_fx_10100_1_skill1_2_prefab.bundle"
+    },
+    {
+      "hash": "87944cc62b9bb11945aea75a2781dc8e",
+      "md5": "87944cc62b9bb11945aea75a2781dc8e",
+      "size": 21745,
+      "name": "art_texturesingle_bursthead_bursthead_10099_3_png.bundle"
+    },
+    {
+      "hash": "8855cdec493d4de2014fcd4ffabbea20",
+      "md5": "8855cdec493d4de2014fcd4ffabbea20",
+      "size": 33438,
+      "name": "effects_prefab_ui_prefab_mainchar_uieff_fx_maincs_levelup_eff_yuan_prefab.bundle"
+    },
+    {
+      "hash": "886c5dcd9fb001490db40a9e7d019dc7",
+      "md5": "886c5dcd9fb001490db40a9e7d019dc7",
+      "size": 32686,
+      "name": "effects_prefab_10100_1_fx_10100_1_skill2_hit_prefab.bundle"
+    },
+    {
+      "hash": "89c462da603faf5ca63bdbd2912cdf96",
+      "md5": "89c462da603faf5ca63bdbd2912cdf96",
+      "size": 21915,
+      "name": "art_texturesingle_bursthead_bursthead_10100_3_png.bundle"
+    },
+    {
+      "hash": "92cce3a08c2cf024595df93e47f3dac8",
+      "md5": "92cce3a08c2cf024595df93e47f3dac8",
+      "size": 522882,
+      "name": "battlespine_prefab_battlespine_10099_1_prefab.bundle"
+    },
+    {
+      "hash": "933aea911a3b0a3b696ec630ab31a4f3",
+      "md5": "933aea911a3b0a3b696ec630ab31a4f3",
+      "size": 31338,
+      "name": "effects_prefab_10100_fx_10100_skill3_prepare_prefab.bundle"
+    },
+    {
+      "hash": "96d0c5a29a2b05e0133f39f47f006a9e",
+      "md5": "96d0c5a29a2b05e0133f39f47f006a9e",
+      "size": 3924,
+      "name": "auto_effects_material_sfx_daoguang_10043_03_mat.bundle"
+    },
+    {
+      "hash": "9a7f989dfec1d8f00837421eea4aaf19",
+      "md5": "9a7f989dfec1d8f00837421eea4aaf19",
+      "size": 29798,
+      "name": "effects_prefab_ui_prefab_mainchar_uieff_fx_maincs_reflash_eff_prefab.bundle"
+    },
+    {
+      "hash": "a2433b53248a944c26dfa0d77f4625b7",
+      "md5": "a2433b53248a944c26dfa0d77f4625b7",
+      "size": 833109,
+      "name": "fairygui_ui_activitydungeon0001_atlas0_10_png.bundle"
+    },
+    {
+      "hash": "a8f509141efc18113e028f69648e1426",
+      "md5": "a8f509141efc18113e028f69648e1426",
+      "size": 33247,
+      "name": "effects_prefab_10099_fx_10099_skill3_bullet_prefab.bundle"
+    },
+    {
+      "hash": "b870d09fef04a67bdfb4f517f190937e",
+      "md5": "b870d09fef04a67bdfb4f517f190937e",
+      "size": 1437398,
+      "name": "cardspine_prefab_cardspine_10099_3_prefab.bundle"
+    },
+    {
+      "hash": "bd73fcc5d1a758321ae3a1b334d56626",
+      "md5": "bd73fcc5d1a758321ae3a1b334d56626",
+      "size": 435863,
+      "name": "battlespine_prefab_battlespine_10100_prefab.bundle"
+    },
+    {
+      "hash": "bd8353b609d65f3c79344e0106a81a95",
+      "md5": "bd8353b609d65f3c79344e0106a81a95",
+      "size": 29841,
+      "name": "effects_prefab_10100_fx_10100_skill1_1_bullet_prefab.bundle"
+    },
+    {
+      "hash": "bf04ddccc8587e4da6cbfde2b24a0928",
+      "md5": "bf04ddccc8587e4da6cbfde2b24a0928",
+      "size": 628871,
+      "name": "art_texturesingle_lotterybg_lotterybg_104_png.bundle"
+    },
+    {
+      "hash": "bfc30522fd33cd2b601ca66641198807",
+      "md5": "bfc30522fd33cd2b601ca66641198807",
+      "size": 642009,
+      "name": "art_texturesingle_lotterybg_lotterybg_501_2_png.bundle"
+    },
+    {
+      "hash": "c42def4e67e8dfaf9904508b4aff24b9",
+      "md5": "c42def4e67e8dfaf9904508b4aff24b9",
+      "size": 1221794,
+      "name": "fairygui_ui_activitydungeon0001_atlas0_9_png.bundle"
+    },
+    {
+      "hash": "cc11f1da196319554ca1a92c4fe8033d",
+      "md5": "cc11f1da196319554ca1a92c4fe8033d",
+      "size": 3045,
+      "name": "auto_effects_material_sfx_10004_skill3_trail_02_mat.bundle"
+    },
+    {
+      "hash": "cfdcfd742d0e19cc382ba44d7d93002d",
+      "md5": "cfdcfd742d0e19cc382ba44d7d93002d",
+      "size": 31989,
+      "name": "effects_prefab_10099_fx_10099_skill1_2_prefab.bundle"
+    },
+    {
+      "hash": "d090d4d6c67ab4e8059557a94b7e552a",
+      "md5": "d090d4d6c67ab4e8059557a94b7e552a",
+      "size": 33491,
+      "name": "effects_prefab_10099_1_fx_10099_1_skill3_hit_prefab.bundle"
+    },
+    {
+      "hash": "d8be9dab2530c52116f8abe61a6e9f1e",
+      "md5": "d8be9dab2530c52116f8abe61a6e9f1e",
+      "size": 33381,
+      "name": "effects_prefab_10099_fx_10099_skill3_hit_prefab.bundle"
+    },
+    {
+      "hash": "d972edad703a37fb12e3fa7ed334475b",
+      "md5": "d972edad703a37fb12e3fa7ed334475b",
+      "size": 1064539,
+      "name": "cardspine_prefab_cardspine_10100_1_prefab.bundle"
+    },
+    {
+      "hash": "d9c2a8ff31421a178022a3553430d33a",
+      "md5": "d9c2a8ff31421a178022a3553430d33a",
+      "size": 34887,
+      "name": "effects_prefab_10099_fx_10099_skill3_prefab.bundle"
+    },
+    {
+      "hash": "ded74fe9a942325111f910c39abe6e63",
+      "md5": "ded74fe9a942325111f910c39abe6e63",
+      "size": 1252607,
+      "name": "fairygui_ui_activitydungeon0001_atlas0_7_png.bundle"
+    },
+    {
+      "hash": "df9668f6fc0fc6523d6e1b8675691c3c",
+      "md5": "df9668f6fc0fc6523d6e1b8675691c3c",
+      "size": 32602,
+      "name": "effects_prefab_10100_fx_10100_skill2_hit_prefab.bundle"
+    },
+    {
+      "hash": "df9916a0d27b3bbe4ea353149fa24fd1",
+      "md5": "df9916a0d27b3bbe4ea353149fa24fd1",
+      "size": 37549,
+      "name": "effects_prefab_10099_fx_10099_skill2_prefab.bundle"
+    },
+    {
+      "hash": "e3f901e029e3405d72be5bd8c55c49cb",
+      "md5": "e3f901e029e3405d72be5bd8c55c49cb",
+      "size": 629485,
+      "name": "art_texturesingle_lotterybg_lotterybg_107_png.bundle"
+    },
+    {
+      "hash": "e45da8056cda1905b478cf37baa116ab",
+      "md5": "e45da8056cda1905b478cf37baa116ab",
+      "size": 3587,
+      "name": "auto_effects_material_hym_fsw_dilie_10100_mat.bundle"
+    },
+    {
+      "hash": "e6ebbba600baa5505fbb9ab37c411b40",
+      "md5": "e6ebbba600baa5505fbb9ab37c411b40",
+      "size": 16039
+    },
+    {
+      "hash": "e7f257caad336edd3e41b91c827bad51",
+      "md5": "e7f257caad336edd3e41b91c827bad51",
+      "size": 605030,
+      "name": "fairygui_ui_activitydungeon0001_atlas0_3_png.bundle"
+    },
+    {
+      "hash": "e8f3df23ce8a4ded86a5dc24750d63d1",
+      "md5": "e8f3df23ce8a4ded86a5dc24750d63d1",
+      "size": 31876,
+      "name": "auto_effects_texture_fx_d_atypical_067_png.bundle"
+    },
+    {
+      "hash": "e9677ffaf16d386a7f60277f26a64e96",
+      "md5": "e9677ffaf16d386a7f60277f26a64e96",
+      "size": 32978,
+      "name": "effects_prefab_10099_1_fx_10099_1_skill3_prepare_prefab.bundle"
+    },
+    {
+      "hash": "ead17533e7df4b429fe8902857ebec5c",
+      "md5": "ead17533e7df4b429fe8902857ebec5c",
+      "size": 34286,
+      "name": "effects_prefab_10100_1_fx_10100_1_skill3_prepare_prefab.bundle"
+    },
+    {
+      "hash": "eafb18e9d0f4e7ea963954a1d90ddad7",
+      "md5": "eafb18e9d0f4e7ea963954a1d90ddad7",
+      "size": 63028,
+      "name": "npcspine_prefab_npcspine_90110048_prefab.bundle"
+    },
+    {
+      "hash": "ec1d916ba2f26b685b855583e9435f29",
+      "md5": "ec1d916ba2f26b685b855583e9435f29",
+      "size": 1655601,
+      "name": "fairygui_ui_activitydungeon0001_atlas0_6_png.bundle"
+    },
+    {
+      "hash": "ed12ea77b0cfe0a348661077677634ed",
+      "md5": "ed12ea77b0cfe0a348661077677634ed",
+      "size": 32095,
+      "name": "effects_prefab_10099_1_fx_10099_1_skill1_2_prefab.bundle"
+    },
+    {
+      "hash": "ed3f0f91510f5c16a2816d18770000d1",
+      "md5": "ed3f0f91510f5c16a2816d18770000d1",
+      "size": 32398,
+      "name": "effects_prefab_10099_fx_10099_skill1_1_hit_prefab.bundle"
+    },
+    {
+      "hash": "ed4880360833646e3fb9cea2ae37bdb6",
+      "md5": "ed4880360833646e3fb9cea2ae37bdb6",
+      "size": 38605,
+      "name": "effects_prefab_10100_1_fx_10100_1_skill3_prefab.bundle"
+    },
+    {
+      "hash": "f3f392f7a30a28355065a8bf8989cf0a",
+      "md5": "f3f392f7a30a28355065a8bf8989cf0a",
+      "size": 2970,
+      "name": "auto_effects_material_sfx_10004_skill3_trail_01_mat.bundle"
+    },
+    {
+      "hash": "f8d4fa449e8fb3cb1f30a65a1af91c89",
+      "md5": "f8d4fa449e8fb3cb1f30a65a1af91c89",
+      "size": 1273856,
+      "name": "fairygui_ui_activitydungeon0001_atlas0_4_png.bundle"
+    },
+    {
+      "hash": "fa5d293e48020f1143899f0ead8cd4f1",
+      "md5": "fa5d293e48020f1143899f0ead8cd4f1",
+      "size": 3980,
+      "name": "auto_effects_material_hym_zbs_ci_002_03_mat.bundle"
+    },
+    {
+      "hash": "fca9b50be0e795cc5ee61cc5d17f856e",
+      "md5": "fca9b50be0e795cc5ee61cc5d17f856e",
+      "size": 616460,
+      "name": "art_texturesingle_lotterybg_lotterybg_102_png.bundle"
+    },
+    {
+      "hash": "fcfdc9ae4de33b115ba26db9a7a4e867",
+      "md5": "fcfdc9ae4de33b115ba26db9a7a4e867",
+      "size": 42017,
+      "name": "effects_prefab_10100_fx_10100_skill3_target_prefab.bundle"
+    }
+  ],
+  "extraCategoryManifests": [
+    {
+      "path": "Bundles/arts_8e8c8e980a2547567e4ee646e96cd620.json",
+      "hash": "arts_8e8c8e980a2547567e4ee646e96cd620",
+      "size": 887391,
+      "md5": "8e8c8e980a2547567e4ee646e96cd620"
+    },
+    {
+      "path": "Bundles/data_57473bfd585aaa704ba4d41a819aed83.json",
+      "hash": "data_57473bfd585aaa704ba4d41a819aed83",
+      "size": 210944,
+      "md5": "57473bfd585aaa704ba4d41a819aed83"
+    },
+    {
+      "path": "Bundles/other_1d3574dbe6f7e553a0ad5d38668bbb1e.json",
+      "hash": "other_1d3574dbe6f7e553a0ad5d38668bbb1e",
+      "size": 156319,
+      "md5": "1d3574dbe6f7e553a0ad5d38668bbb1e"
+    }
+  ],
+  "jpOnlyIndex": [
+    {
+      "hash": "01bff3b384c002cf430ef5462b286e87",
+      "name": "effects_prefab_10099_1_fx_10099_1_skill2_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "026941c03e8c6b7a78564ea6a3d1fd6f",
+      "name": "fairygui_ui_guide_jp_atlas1_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "0398aa5cbceb56363f8ac6b829dadb48",
+      "name": "models_npcspine_npcspine_90110049.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "071ec6bee624d34a6e6e51ebb127e807",
+      "name": "fairygui_ui_exploresign_atlas0_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "07769b02041a970bb528b128fa229fdc",
+      "name": "fairygui_ui_plotdungeonpic_atlas_uidrt_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "0834cb45d7b27c2723b9d5e082443858",
+      "name": "art_texturesingle_lotterybg_lotterybg_105_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "09f35c3c3e73353a10712c7e2c47dbb0",
+      "name": "effects_prefab_10099_1_fx_10099_1_skill1_1_hit_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "0d6fa10db28c7a65c8b5be2f26824fe0",
+      "name": "fairygui_ui_passportpic_atlas_r2jt1i_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "0da9cfd72caba7381ef801ddeb30426b",
+      "name": "effects_prefab_10100_1_fx_10100_1_skill1_1_bullet_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "0eb8fa86db90fb6b9284f33a0a833551",
+      "name": "effects_prefab_ui_prefab_specialskin_fx_spskin_button_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "0fa7ae38b504529ae8d15fbc747ce0dc",
+      "name": "auto_effects_material_hym_lhl_noise_10100_01_mat.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "10d2466d1fd97caad146a467998414ee",
+      "name": "auto_effects_material_hym_ycq_wenli_10100_1_mat.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "1258f8845a53f09169e3a8237083436e",
+      "name": "fairygui_ui_guide_jp_atlas15_2_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "127574c035f6940613051b07d7d6fd85",
+      "name": "effects_prefab_10100_fx_10100_skill1_1_hit_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "12ee6bd3bb9d3e0a6841d0c439434534",
+      "name": "fairygui_ui_passportpic_atlas_qaqf1s_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "14324c416e18d802beb7d90ced63c482",
+      "name": "cardspine_prefab_cardspine_10100_2_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "143b602d98c55c401cf28de186285f8b",
+      "name": "auto_material_charname_sfx_fx_charname_icon_8_backeff_mat.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "152947af0b13043d722dc348f8aebe33",
+      "name": "effects_prefab_10100_fx_10100_skill3_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "15d208f9c65ddbf6fa400d80e1eb1186",
+      "name": "effects_prefab_10099_1_fx_10099_1_skill1_1_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "1671678e4a4839fa5bad860dc34d3845",
+      "name": "fairygui_ui_passportpic_atlas_l72s1k_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "16f3aa943b49a51d6f67fc0b8be50622",
+      "name": "auto_effects_texture_sfx_noise_20115_02_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "174af4f5431c774d690e4abaa90b0745",
+      "name": "fairygui_ui_plotdungeonpic_atlas_uidrs_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "17c607da582d13e5d893789ebd86ab79",
+      "name": "effects_prefab_10100_1_fx_10100_1_skill3_target_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "183f9ce41c38858412ca4acaddd37f2a",
+      "name": "npcspine_prefab_npcspine_90110049_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "18a0480948085002a8ee8b131dbfabf5",
+      "name": "fairygui_ui_uibackground_atlas_mv5cao_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "1b47594679401a919a47a8c3313c220e",
+      "name": "fairygui_ui_guide_jp_atlas6_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "1bcd272c7df1bfa43e7aeceaefeecc66",
+      "name": "fairygui_ui_passportpic_atlas_qaqf1r_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "1c1988c282e82d8f73eb07579bc4cf6c",
+      "name": "auto_effects_texture_fx_bg_lightbeam_falloff_01_grayscale_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "1dd17d84f2e214c028f6d2f26f6bf92b",
+      "name": "fairygui_ui_guide_jp_atlas0_6_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "2083ba46b1fb7a09ef1117707fbb386f",
+      "name": "fairygui_ui_plotdungeonpic_atlas_lvjdj_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "22275c023c89d378393b60e0833b98d2",
+      "name": "effects_prefab_10099_fx_10099_skill3_prepare_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "2384e077e2b64eeac3f160e65e940f00",
+      "name": "effects_prefab_10099_1_fx_10099_1_skill1_1_bullet_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "2524f0eced8eee18da80ddf93a8e9dfa",
+      "name": "auto_texture_maincharsystem_fx_mainchar_mainscene_mask01_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "273cef59afe67a3fb88a8988ec4643d1",
+      "name": "fairygui_ui_activitydungeon0001_atlas0_8_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "28a906b45860055e6c4df3530ae9028c",
+      "name": "fairygui_ui_guide_jp_atlas16_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "29ab3acdf3c09ef8bda4de9dadb3b6dd",
+      "name": "fairygui_ui_plotdungeonpic_atlas_lvjdk_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "2a7fc0818e6fedd246388518b139f430",
+      "name": "cardspine_prefab_cardspine_10099_5_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "2b519678631c73d1032eada9567b6a68",
+      "name": "fairygui_ui_activitydungeon0001_fui_bytes.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "2b68a7d9bf8005c55fee51dfa9e3cabb",
+      "name": "effects_prefab_10099_fx_10099_skill1_1_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "2bb198c524c76f32cdfe096346cf0fa5",
+      "name": "art_texturesingle_lotterybg_lotterybg_106_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "2cc1e2f7dad650ba72dbc0c58833b5d6",
+      "name": "fairygui_ui_passportpic_atlas_l72s1j_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "2e13d1f7695d2a7fdad2fd084a2c4cb0",
+      "name": "effects_prefab_ui_prefab_mainchar_uieff_fx_maincs_reflash_skillplanchange_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "2e34ca69c662ed1826db3abfdb01ea1a",
+      "name": "auto_effects_material_sfx_10004_skill3_bullet_01_mat.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "2ea02e9687b4385cab0a4b9de6771e1c",
+      "name": "effects_prefab_10100_fx_10100_skill2_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "34f3ea01f3a8d19ed390cc27da35bb99",
+      "name": "effects_prefab_10100_fx_10100_skill1_1_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "36b24f6372821e2463ff6bb1d6aad8f3",
+      "name": "effects_prefab_ui_prefab_mainchar_uieff_fx_maincs_levelup_eff_sanjiao_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "382eee63c704d6ae1ee1630140ba283a",
+      "name": "art_texturesingle_lotterybg_lotterybg_101_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "3931376684894adf39700bdf35dddd07",
+      "name": "fairygui_ui_uibackground_atlas_uwv3ai_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "3ae8609949b76e3f1d6e8e809f98fdc7",
+      "name": "fairygui_ui_activitydungeon0001_atlas0_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "3ba8f3988ee4e261198d5f3f53ac62f5",
+      "name": "fairygui_ui_guide_jp_atlas7_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "3c384ec4aeeb37d95505fbadc66928f9",
+      "name": "cardspine_prefab_cardspine_10099_1_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "3d2db7daa17591a008ab0cfee8d44637",
+      "name": "effects_prefab_10099_1_fx_10099_1_skill2_bullet_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "3d35e05273cdb018cbff0a1062692516",
+      "name": "effects_prefab_10100_1_fx_10100_1_skill1_1_hit_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "3d937029225744ed6c3af05e9e576302",
+      "name": "art_texturesingle_lotterybg_lotterybg_103_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "3da8ddc0e0da41314dd58e0797e6cd30",
+      "name": "art_texturesingle_bursthead_bursthead_10099_1_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "3e6d65f221c89f69620e0aaf5b470636",
+      "name": "fairygui_ui_guide_jp_atlas15_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "3fe82c69dc8cfc6b8d9114820e49fc39",
+      "name": "fairygui_ui_passportpic_atlas_oxpt1n_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "409bb31447a43a34abdb8e06dd847a7c",
+      "name": "battlespine_prefab_battlespine_10099_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "4145d4e52e4f54b45ccacf6875e9ca47",
+      "name": "effects_prefab_10099_fx_10099_skill1_1_bullet_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "4190675dd38b6f76fde914d120bb312f",
+      "name": "fairygui_ui_guide_jp_atlas2_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "43084aa58650376b9be712fd3d4c66b6",
+      "name": "cardspine_prefab_cardspine_10099_2_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "4472da054d8d14eb75b49f444149b094",
+      "name": "fairygui_ui_uibackground_atlas_mv5cap_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "448a02a10228f719f74ccfd42aaa974f",
+      "name": "fairygui_ui_plotdungeonpic_atlas_lvjdi_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "453cf8c739f6795315cde8a2de4a5ee3",
+      "name": "effects_prefab_10099_fx_10099_skill2_bullet_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "45540ad303332bccc36d67f5069d5008",
+      "name": "models_npcspine_npcspine_90110048.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "46de51a9cc8bca708db9c26d28357e89",
+      "name": "fairygui_ui_passportpic_atlas_oxpt1o_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "4742d4511382758de87aa7e5e41d533e",
+      "name": "effects_prefab_10099_1_fx_10099_1_skill3_bullet_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "475e1c4933d382fe6245edf6006f7395",
+      "name": "fairygui_ui_guide_jp_atlas10_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "48e0f5095d8f6bf1c8f61c6df0979516",
+      "name": "fairygui_ui_guide_jp_atlas0_2_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "496de4925abd76704f78065a02ced2dd",
+      "name": "fairygui_ui_uibackground_atlas_oxptan_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "4ade2a7af11d64093a4df18b965d60e3",
+      "name": "fairygui_ui_passportpic_atlas_r2jt1h_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "4bddfc6d81754139fad9c97c86176612",
+      "name": "fairygui_ui_guide_jp_atlas0_5_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "4c48a4b7455cb64b8577f7e80b223937",
+      "name": "fairygui_ui_plotdungeonpic_atlas_z7jkq_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "4ca0f4999dc953c286d995d04557d165",
+      "name": "auto_effects_texture_hym_gxy_ground_004_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "4ca655688d880b2d47b0e1c8d87ad55e",
+      "name": "fairygui_ui_plotdungeonpic_atlas_lvjdm_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "4ecdcf5943373113085218835a7f2357",
+      "name": "fairygui_ui_guide_jp_atlas17_1_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "4f85da35811fced29d3c1bb1fed6fca4",
+      "name": "art_texturesingle_bursthead_bursthead_10100_1_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "4fdf35af43681858d9fb5a7e6d664e2d",
+      "name": "art_texturesingle_lotterybg_lotterybg_501_1_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "5042d27948f4a6cf512ec408e8ebe39f",
+      "name": "fairygui_ui_guide_jp_atlas0_7_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "54231653643e31e6989b9bf3ab4060b9",
+      "name": "cardspine_prefab_cardspine_10100_3_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "5edc1d8040e7dda7901740067aa14de9",
+      "name": "fairygui_ui_plotdungeonpic_atlas_z7jkp_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "60cd68ea669841bee7376625b132ab88",
+      "name": "fairygui_ui_guide_jp_atlas4_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "63650b24f42763dc73b3b4d98c072ef5",
+      "name": "fairygui_ui_uibackground_atlas_oxptam_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "636da851e7da6afd5599785a1f034308",
+      "name": "auto_effects_texture_hym_fsw_decal_002_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "63b7abf22970cc483caf198498f7e613",
+      "name": "fairygui_ui_guide_jp_atlas14_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "63f8f1eebf9ffa5c077078863821699b",
+      "name": "effects_prefab_ui_prefab_mapadventure_charname_fx_charname_icon_8_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "652acf19acd6b2dde7ae8ba4250c26ad",
+      "name": "fairygui_ui_passportpic_atlas_h6t91l_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "65922e95053cb0dcbddba2147e214803",
+      "name": "fairygui_ui_uibackground_atlas_uwv3af_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "65daf3fd273c83388f174bd06731d14d",
+      "name": "fairygui_ui_plotdungeonpic_atlas_lvjdl_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "6d028e25a93e4951097d500409e68ec9",
+      "name": "effects_prefab_10100_1_fx_10100_1_skill1_1_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "6d29692108cf72f1a22dbdd8854d38b0",
+      "name": "ui_spine_prefab_eventcovers_eventcovers_0101_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "6d8e78464fe8193c745fa612e608649a",
+      "name": "effects_prefab_10100_fx_10100_skill1_2_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "6d96e0870fdfd46fa6211bd83eed0549",
+      "name": "fairygui_ui_guide_jp_atlas13_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "70750cdfb27410af20771be37fe3754c",
+      "name": "effects_prefab_10100_1_fx_10100_1_skill2_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "712637c580eaf5cc2031d1ad2f35fbcd",
+      "name": "battlespine_prefab_battlespine_10100_1_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "712801b6338aaa28502652a5b1bc8363",
+      "name": "fairygui_ui_activitydungeon0001_atlas0_2_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "7391dde3ec5129ff5398d863b6a613b6",
+      "name": "fairygui_ui_activitydungeon0001_atlas0_1_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "75b57545e39ed3a0c681f8216da8af30",
+      "name": "fairygui_ui_activitydungeon0001_atlas0_5_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "767dfcc5c08e1c0e1774f00264693f07",
+      "name": "fairygui_ui_uibackground_atlas_z7jkal_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "7cc0fdb3205ce5e9f62a3884532d288b",
+      "name": "fairygui_ui_guide_jp_atlas0_4_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "7db8ba44cb23dbdc52e12f14f3af8495",
+      "name": "fairygui_ui_guide_jp_atlas2_1_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "8418ff003c764f70a9aa5f7b97f57644",
+      "name": "effects_prefab_10099_1_fx_10099_1_skill3_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "85cb7cdbb5bf066ab0dbe047a5d56834",
+      "name": "effects_prefab_10100_1_fx_10100_1_skill1_2_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "87944cc62b9bb11945aea75a2781dc8e",
+      "name": "art_texturesingle_bursthead_bursthead_10099_3_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "8855cdec493d4de2014fcd4ffabbea20",
+      "name": "effects_prefab_ui_prefab_mainchar_uieff_fx_maincs_levelup_eff_yuan_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "886c5dcd9fb001490db40a9e7d019dc7",
+      "name": "effects_prefab_10100_1_fx_10100_1_skill2_hit_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "89c462da603faf5ca63bdbd2912cdf96",
+      "name": "art_texturesingle_bursthead_bursthead_10100_3_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "8aaaec775dbe174da3eb4f91689a8e3d",
+      "name": "fairygui_ui_guide_jp_atlas0_1_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "8b04438ba11b0bfe6b54bc74d30414a0",
+      "name": "fairygui_ui_guide_jp_atlas17_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "903fc5610ddda6ca6a5170e90209ad8b",
+      "name": "fairygui_ui_uibackground_atlas_uwv3aj_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "92cce3a08c2cf024595df93e47f3dac8",
+      "name": "battlespine_prefab_battlespine_10099_1_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "933aea911a3b0a3b696ec630ab31a4f3",
+      "name": "effects_prefab_10100_fx_10100_skill3_prepare_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "95b93de48c1bae006a3ec7414817bc0a",
+      "name": "fairygui_ui_uibackground_atlas_uwv3ah_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "96d0c5a29a2b05e0133f39f47f006a9e",
+      "name": "auto_effects_material_sfx_daoguang_10043_03_mat.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "9a7f989dfec1d8f00837421eea4aaf19",
+      "name": "effects_prefab_ui_prefab_mainchar_uieff_fx_maincs_reflash_eff_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "9d33a3b21015359db46bc1559a4cdbc3",
+      "name": "fairygui_ui_guide_jp_atlas0_3_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "9e54e01d79d61d9adb7e610147645ffc",
+      "name": "fairygui_ui_guide_jp_atlas12_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "9f85bfce98cd83d8a89a14e3fc7c1f6a",
+      "name": "fairygui_ui_guide_jp_fui_bytes.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "a2433b53248a944c26dfa0d77f4625b7",
+      "name": "fairygui_ui_activitydungeon0001_atlas0_10_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "a5461092205aa982fd613e83f0463eed",
+      "name": "fairygui_ui_uibackground_atlas_uwv3ag_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "a846b8cbbced7b2388d857f247c641c3",
+      "name": "fairygui_ui_passportpic_atlas_uabv1q_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "a86aa3aa1157c07220c2be63e6471217",
+      "name": "fairygui_ui_guide_jp_atlas5_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "a8f509141efc18113e028f69648e1426",
+      "name": "effects_prefab_10099_fx_10099_skill3_bullet_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "b750dffb95574859e58ac29737ad3564",
+      "name": "fairygui_ui_guide_jp_atlas2_2_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "b870d09fef04a67bdfb4f517f190937e",
+      "name": "cardspine_prefab_cardspine_10099_3_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "bd73fcc5d1a758321ae3a1b334d56626",
+      "name": "battlespine_prefab_battlespine_10100_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "bd8353b609d65f3c79344e0106a81a95",
+      "name": "effects_prefab_10100_fx_10100_skill1_1_bullet_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "bf04ddccc8587e4da6cbfde2b24a0928",
+      "name": "art_texturesingle_lotterybg_lotterybg_104_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "bfc30522fd33cd2b601ca66641198807",
+      "name": "art_texturesingle_lotterybg_lotterybg_501_2_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "c1e6b9f7e01ba3f122047dd398e16978",
+      "name": "fairygui_ui_guide_jp_atlas0_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "c377146e2b6099dc5dcecdbc9e198cbb",
+      "name": "fairygui_ui_exploresign_fui_bytes.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "c42def4e67e8dfaf9904508b4aff24b9",
+      "name": "fairygui_ui_activitydungeon0001_atlas0_9_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "c524b4ee4606d380e4f0aab2fd9969b9",
+      "name": "fairygui_ui_passportpic_atlas_h6t91m_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "c7fb6a57a3cd582a1b3b4f2c4278d685",
+      "name": "fairygui_ui_guide_jp_atlas0_8_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "cc11f1da196319554ca1a92c4fe8033d",
+      "name": "auto_effects_material_sfx_10004_skill3_trail_02_mat.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "ce2837b0c87620f472068e2bc30a0f07",
+      "name": "fairygui_ui_guide_jp_atlas3_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "cfdcfd742d0e19cc382ba44d7d93002d",
+      "name": "effects_prefab_10099_fx_10099_skill1_2_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "d090d4d6c67ab4e8059557a94b7e552a",
+      "name": "effects_prefab_10099_1_fx_10099_1_skill3_hit_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "d234f3dc2f9966f92efaf1f65fea6cd4",
+      "name": "fairygui_ui_uibackground_atlas_uwv3ak_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "d8a17ea456891d19340af994330e319b",
+      "name": "fairygui_ui_plotdungeonpic_atlas_uidrr_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "d8be9dab2530c52116f8abe61a6e9f1e",
+      "name": "effects_prefab_10099_fx_10099_skill3_hit_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "d972edad703a37fb12e3fa7ed334475b",
+      "name": "cardspine_prefab_cardspine_10100_1_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "d9c2a8ff31421a178022a3553430d33a",
+      "name": "effects_prefab_10099_fx_10099_skill3_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "dde2ecd1eabc92dfe6127625d4824f8a",
+      "name": "fairygui_ui_plotdungeonpic_atlas_lvjdn_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "ded74fe9a942325111f910c39abe6e63",
+      "name": "fairygui_ui_activitydungeon0001_atlas0_7_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "df9668f6fc0fc6523d6e1b8675691c3c",
+      "name": "effects_prefab_10100_fx_10100_skill2_hit_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "df9916a0d27b3bbe4ea353149fa24fd1",
+      "name": "effects_prefab_10099_fx_10099_skill2_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "e1968748008576ccff10bdd4831e9c0e",
+      "name": "fairygui_ui_guide_jp_atlas8_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "e3f901e029e3405d72be5bd8c55c49cb",
+      "name": "art_texturesingle_lotterybg_lotterybg_107_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "e45da8056cda1905b478cf37baa116ab",
+      "name": "auto_effects_material_hym_fsw_dilie_10100_mat.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "e7f257caad336edd3e41b91c827bad51",
+      "name": "fairygui_ui_activitydungeon0001_atlas0_3_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "e8f3df23ce8a4ded86a5dc24750d63d1",
+      "name": "auto_effects_texture_fx_d_atypical_067_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "e9677ffaf16d386a7f60277f26a64e96",
+      "name": "effects_prefab_10099_1_fx_10099_1_skill3_prepare_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "ead17533e7df4b429fe8902857ebec5c",
+      "name": "effects_prefab_10100_1_fx_10100_1_skill3_prepare_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "eafb18e9d0f4e7ea963954a1d90ddad7",
+      "name": "npcspine_prefab_npcspine_90110048_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "ec1d916ba2f26b685b855583e9435f29",
+      "name": "fairygui_ui_activitydungeon0001_atlas0_6_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "ed12ea77b0cfe0a348661077677634ed",
+      "name": "effects_prefab_10099_1_fx_10099_1_skill1_2_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "ed3f0f91510f5c16a2816d18770000d1",
+      "name": "effects_prefab_10099_fx_10099_skill1_1_hit_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "ed4880360833646e3fb9cea2ae37bdb6",
+      "name": "effects_prefab_10100_1_fx_10100_1_skill3_prefab.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "ef2ff3964c73e7ecc146efa1a41f3393",
+      "name": "fairygui_ui_guide_jp_atlas15_1_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "f3f392f7a30a28355065a8bf8989cf0a",
+      "name": "auto_effects_material_sfx_10004_skill3_trail_01_mat.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "f72a90a5e7b877cc1436aca6071e0dc1",
+      "name": "fairygui_ui_passportpic_atlas_uabv1p_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "f8d4fa449e8fb3cb1f30a65a1af91c89",
+      "name": "fairygui_ui_activitydungeon0001_atlas0_4_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "f935256890170736e5b20b81cdb2eb2d",
+      "name": "fairygui_ui_guide_jp_atlas9_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "fa5d293e48020f1143899f0ead8cd4f1",
+      "name": "auto_effects_material_hym_zbs_ci_002_03_mat.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "fb57a3f5cbebae66d2087844863455c3",
+      "name": "fairygui_ui_guide_jp_atlas6_1_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "fb95dd03bd1127b6b2303fd9976ccf71",
+      "name": "fairygui_ui_guide_jp_atlas11_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "fca9b50be0e795cc5ee61cc5d17f856e",
+      "name": "art_texturesingle_lotterybg_lotterybg_102_png.bundle",
+      "mergedStandalone": true
+    },
+    {
+      "hash": "fce2c761e032bd410fee1a00d1bc1931",
+      "name": "fairygui_ui_plotdungeonpic_atlas_z7jko_png.bundle",
+      "mergedStandalone": false
+    },
+    {
+      "hash": "fcfdc9ae4de33b115ba26db9a7a4e867",
+      "name": "effects_prefab_10100_fx_10100_skill3_target_prefab.bundle",
+      "mergedStandalone": true
+    }
+  ]
+}

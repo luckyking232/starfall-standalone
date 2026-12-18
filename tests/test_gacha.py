@@ -15,7 +15,7 @@ def test_gacha_rules_from_snapshots():
                    timeout=30, check=True)
 
 
-@pytest.mark.parametrize("scenario", ["fresh", "funded", "passport"])
+@pytest.mark.parametrize("scenario", ["fresh", "funded", "passport", "collab"])
 def test_gacha_across_original_services(tmp_path, scenario):
     directory = tmp_path / "StarfallStandalone"
     (directory / "diagnostics").mkdir(parents=True)
@@ -31,6 +31,9 @@ def test_gacha_across_original_services(tmp_path, scenario):
     elif scenario == "passport":
         supplies = [(21100001, 36), (21100004, 11), (21090005, 1)]
         phases = ["passport", "passport-restart"]
+    elif scenario == "collab":
+        supplies = [(21100004, 20)]
+        phases = ["collab", "collab-restart"]
     for uid, (item_id, count) in enumerate(supplies, 501):
         profile["items"].append(dict(itemUid=uid, itemId=item_id, count=count, uin=10001, expireStamp=0))
     path = directory / "profile.json"

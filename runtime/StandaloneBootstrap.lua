@@ -229,6 +229,8 @@ local function settle(draft, allocate, shared, now)
   end
   if shared.depths then shared.depths.settle(draft,shared.clock,now) end
   if shared.activities then shared.activities.settle(draft,shared.clock,now) end
+  if shared.activityStage then shared.activityStage.settle(draft,shared,now) end
+  if shared.passport and shared.passport.settle then shared.passport.settle(draft,shared,now) end
   if shared.guild then shared.guild.settle(draft, now) end
   if shared.encounters then shared.encounters.settle(draft,shared,now) end
   if shared.player then shared.player.settle(draft, shared, now) end
@@ -243,7 +245,7 @@ end
 -- including when two requests were queued before the first one committed.
 function Bootstrap.bind(replies, snapshot, json, modules, shared)
   local function write(name, apply, after, projectResult)
-    replies[name] = function(request, context)
+    local handler = function(request, context)
       if not context.session or not integer(context.sequence, 0) then return nil, "SESSION_CLOSED" end
       local key = table.concat({name, snapshot.session, context.sequence}, ":")
       local saved, reason = context.session:transact(key, request, function(draft, allocate)
@@ -264,6 +266,8 @@ function Bootstrap.bind(replies, snapshot, json, modules, shared)
       end
       return result, nil, after and function() after(saved.profile, request, saved) end, saved
     end
+    replies[name] = handler
+    return handler
   end
   -- Several member and badge screens persist their own sorting/hint
   -- preferences through this existing account call. Only the owning slot
@@ -307,6 +311,7 @@ function Bootstrap.bind(replies, snapshot, json, modules, shared)
 end
 
 function Bootstrap.install(store, trace, menu, json, modules, shared)
+  if shared and shared.localization then shared.localization.install(trace) end
   local net, pb = require("Net"), require("pb")
   if net.standalone then return end
   -- Build 23 names both sides CheckItemEnoughReq in the generated lookup
@@ -968,6 +973,11 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
       if not active() then return end
       dispatch(responseId, responseName, envelope, current)
       if after and active() and not pcall(after) then trace("refresh-error " .. name) end
+      if shared and shared.activityStage and shared.activityStage.afterDispatch and active() then
+        if not pcall(shared.activityStage.afterDispatch, committed, name, push, replies) then
+          trace("refresh-error activity " .. name)
+        end
+      end
     end):setIgnoreTimeScale(true)
   end
 
@@ -1168,6 +1178,9 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
   if shared and shared.notices then shared.notices.install(trace) end
   if shared and shared.passport then shared.passport.install(trace, shared) end
   if shared and shared.story and shared.story.install then shared.story.install(trace) end
+  if shared and shared.activityStage and shared.activityStage.installClient then
+    shared.activityStage.installClient(trace)
+  end
   trace("installed")
 end
 

@@ -75,8 +75,10 @@ local function count(v, product)
   if not r then return 0 end
   if isPass(product.type) then
     local pass = v.shared.passport
-    if not pass or not pass.isActive(product.passport_id, v.p, v.now)
-        or r.stamp < pass.period(v.p, v.now) then return 0 end
+    if not pass or not pass.isActive(product.passport_id, v.p, v.now) then return 0 end
+    local start = pass.periodFor and pass.periodFor(v.p, v.now, product.passport_id)
+      or pass.period(v.p, v.now)
+    if not start or r.stamp < start then return 0 end
   end
   local kind = periods[product.sell_limit_type]
   if kind and r.stamp < v.clock:start(kind, v.now) then return 0 end
@@ -174,6 +176,10 @@ local function drops(items)
 end
 
 local function deliver(v, allocate, grants, costs)
+  if #grants == 0 then
+    v.p.purchase = v.s
+    return {reward={}, stamp=v.now}
+  end
   local reward, code = v.shared.rewards.apply(v.p, costs or {}, grants, v.shared, allocate, v.now)
   if not reward then return nil, code end
   v.p.purchase = v.s
@@ -425,7 +431,7 @@ local function recommendations(v)
     for _, product in pairs(TableData.GetTable("BasePayProduct")) do
       if product.type == 4 and available(v, product) then
         local pass = config("BaseBattlePassport", product.passport_id)
-        local _, finish = v.shared.passport.period(v.p, v.now)
+        local _, finish = v.shared.passport.periodFor(v.p, v.now, product.passport_id)
         add(pass.id, "深渊凭证", "Passport", pass.fashion_pic, "6:"..product.id, finish)
         break
       end

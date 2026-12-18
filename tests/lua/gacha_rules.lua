@@ -48,9 +48,25 @@ gacha.bind(handlers,profile,write,json,shared)
 local function info()return handlers.GetGachaInfoReq({},{now=now}) end
 assert(#info().poolList==0 and not handlers.DoGachaReq({gachaMode=24001021}))
 profile.actor.level=3
-LotteryData={Info=info()}
-assert(#info().poolList==6 and not profile.recruitment)
+local started=info()
+LotteryData={Info=started}
+assert(#started.poolList==8 and not profile.recruitment)
+assert(started.openList[24000021]==-1 and started.openList[24000022]==-1
+  and not started.openList[70060219] and not started.openList[70060220])
 local act, regular = catalog.activity,catalog.regular
+local collabRows={}
+for _,p in ipairs(started.poolList) do collabRows[p.poolId]=p end
+for _,id in ipairs({24000021,24000022}) do
+  local p=collabRows[id]
+  assert(p and p.poolId==id and p.actId==0 and p.gachaCount==0 and p.floorMax==70
+    and p.floorCount==0 and p.isReach==false and p.extraRewarded==0)
+  assert(tables.BaseGacha[id].bottom_main_type==2 and tables.BaseGacha[id].limit_type==1)
+end
+-- The two collaboration pools are permanent banners, not weekly rotation entries.
+for _,id in ipairs({24000021,24000022}) do assert(catalog.kind(id)==nil) end
+for _,id in ipairs(catalog.week(shared.clock,now)) do
+  assert(id~=24000021 and id~=24000022)
+end
 local choices=tables.BaseActivity[act].parameter
 local unique,n={},0
 for token in choices:gmatch("%d+") do
@@ -66,10 +82,16 @@ for token in choices:gmatch("%d+") do
     all[key]=true
     m=m+1
   end
-  assert(m==55 and p.content[3]:match("^%d+")==tostring(up))
+  assert(m==57 and all["10000199"] and all["10000200"]
+    and p.content[3]:match("^%d+")==tostring(up))
+  local marks=0
+  for _ in p.content[4]:gmatch("%d+") do marks=marks+1 end
+  assert(marks==57)
   assert(handlers.ChooseActGachaReq({actId=act,choosePool=id}).poolInfo.poolId==id)
 end
-assert(n==55 and not profile.passport)
+assert(n==57 and unique[10000199] and unique[10000200] and not profile.passport)
+assert(tables.BaseGacha[catalog.first+55].main_card_ids[1]==10000199
+  and tables.BaseGacha[catalog.first+56].main_card_ids[1]==10000200)
 local function draw(r)
   math.random=function(limit) if limit then return 1 end return r end
   local msg=handlers.DoGachaReq({gachaMode=24001021})
@@ -105,6 +127,58 @@ local reloaded=json.decode(json.encode(profile))
 assert(gacha.valid(reloaded,json,catalog))
 reloaded.recruitment.regular.miss5=70
 assert(not gacha.valid(reloaded,json,catalog))
+local legacyCollab=json.decode(json.encode(profile))
+legacyCollab.recruitment.collab21,legacyCollab.recruitment.collab22=nil,nil
+assert(gacha.valid(legacyCollab,json,catalog))
+assert(not legacyCollab.recruitment.collab21 and not legacyCollab.recruitment.collab22)
+
+-- JP collaboration pools are permanent banners with independent 50/50 UP and
+-- bottom_main_type=2 merged history. The two selector additions share the
+-- existing choice pity group.
+local collabCalls=0
+math.random=function(limit)
+  if limit then return 1 end
+  collabCalls=collabCalls+1
+  return collabCalls==1 and 0 or 0.99
+end
+local lost=handlers.DoGachaReq({gachaMode=24001211})
+assert(lost and lost.poolId==24000021 and lost.poolInfo[1].poolId==24000021)
+assert(lost.poolInfo[1].isReach and lost.poolInfo[1].floorCount==0)
+local off=lost.drops[1].item.itemId
+assert(off~=10000199 and tables.BaseCard[off].star==5)
+collabCalls=0
+local won=handlers.DoGachaReq({gachaMode=24001211})
+assert(won.drops[1].item.itemId==10000199 and not won.poolInfo[1].isReach)
+math.random=function(limit) if limit then return 1 end return 0.999 end
+local other=handlers.DoGachaReq({gachaMode=24001221})
+assert(other and other.poolId==24000022 and other.poolInfo[1].poolId==24000022
+  and other.poolInfo[1].floorCount==1 and other.poolInfo[1].isReach==false)
+assert(profile.recruitment.collab21.count==2 and profile.recruitment.collab22.count==1)
+local all=handlers.GetGachaRecordsReq({poolId=2}).records
+local byPool={}
+for _,r in ipairs(all) do byPool[r.poolId]=(byPool[r.poolId] or 0)+1 end
+assert(#all==3 and byPool[24000021]==2 and byPool[24000022]==1)
+assert(all[1].index==2 and all[1].poolId==24000021 and #all[1].gachaDrop==1)
+assert(#handlers.GetGachaRecordsReq({poolId=24000021}).records==2)
+assert(#handlers.GetGachaRecordsReq({poolId=24000022}).records==1)
+assert(gacha.valid(json.decode(json.encode(profile)),json,catalog))
+
+local function collabSingle(value)
+  math.random=function(limit) if limit then return 1 end return value end
+  return handlers.DoGachaReq({gachaMode=24001211})
+end
+for i=1,69 do
+  local r=collabSingle(0.999)
+  assert(r.poolInfo[1].floorCount==i and not r.poolInfo[1].isReach)
+end
+local pity=collabSingle(0.999)
+assert(tables.BaseCard[pity.drops[1].item.itemId].star==5
+  and pity.poolInfo[1].floorCount==0 and pity.poolInfo[1].isReach)
+assert(gacha.valid(json.decode(json.encode(profile)),json,catalog))
+local forged=json.decode(json.encode(profile))
+forged.recruitment.collab21=nil
+assert(not gacha.valid(forged,json,catalog))
+math.random=function(limit) if limit then return 1 end return 0.999 end
 
 -- The last nine choices have no original event banner. At the exact 50%
 -- boundary a miss must survive a switch to a different featured unit.
@@ -142,3 +216,9 @@ assert(gacha.valid(previous,json,catalog))
 assert(not previous.recruitment.collection and not previous.recruitment.special)
 previous.recruitment.regular=nil
 assert(not gacha.valid(previous,json,catalog))
+local missingCollab=json.decode(json.encode(profile))
+missingCollab.recruitment.collab21,missingCollab.recruitment.collab22=nil,nil
+assert(not gacha.valid(missingCollab,json,catalog))
+missingCollab.recruitment.collab21=json.decode('{"count":0,"miss5":0,"miss4":0,"guaranteed":false,"records":[]}')
+missingCollab.recruitment.collab22=json.decode('{"count":0,"miss5":0,"miss4":0,"guaranteed":false,"records":[]}')
+assert(not gacha.valid(missingCollab,json,catalog))

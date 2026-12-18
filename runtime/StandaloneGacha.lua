@@ -2,8 +2,15 @@
 local Gacha = {}
 local recordLimit, hardPity, tenPullPity = 50, 70, 10
 local beginner, regular, choice = "beginner", "regular", "choice"
-local groups = {beginner, regular, choice, "special", "collection"}
+local collab21, collab22 = "collab21", "collab22"
+local groups = {beginner, regular, choice, "special", "collection", collab21, collab22}
 local legacyKey={novice=beginner,standard=regular,special="special",collection="collection"}
+local collabPools = {[collab21]=24000021, [collab22]=24000022}
+local collabByPool = {[24000021]=collab21, [24000022]=collab22}
+local collabModes = {
+  [24001211]=collab21, [24001212]=collab21,
+  [24001221]=collab22, [24001222]=collab22,
+}
 local function limit(key)
   return (key=="special" or key=="collection") and 100 or recordLimit
 end
@@ -27,16 +34,21 @@ local function blank(json)
   return state
 end
 
--- Slots written by the earlier three-tab build have no rotation groups.
--- Return a view for reads and validation. Only writable() commits the upgrade.
+-- Slots written before the rotation and collaboration groups stay readable;
+-- return a view and commit the upgrade only from writable().
+local groupTemplate = '{"count":0,"miss5":0,"miss4":0,"guaranteed":false,"records":[]}'
 local function withRotations(source,json)
-  if source.special~=nil or source.collection~=nil then return source end
-  local state={}
-  for k,v in pairs(source) do state[k]=v end
-  for _,k in ipairs({"special","collection"}) do
-    state[k]=json.decode('{"count":0,"miss5":0,"miss4":0,"guaranteed":false,"records":[]}')
+  for _,key in ipairs({"special","collection",collab21,collab22}) do
+    if source[key]==nil then
+      local state={}
+      for k,v in pairs(source) do state[k]=v end
+      for _,name in ipairs({"special","collection",collab21,collab22}) do
+        if state[name]==nil then state[name]=json.decode(groupTemplate) end
+      end
+      return state
+    end
   end
-  return state
+  return source
 end
 
 -- Read older shop/gacha saves without touching them. Convert only inside a
@@ -97,6 +109,7 @@ end
 
 local function belongs(catalog, key, id)
   if key == choice then return catalog.choice(id) end
+  if collabPools[key] then return id == collabPools[key] end
   return id == catalog[key] or key==catalog.kind(id)
 end
 
@@ -107,7 +120,8 @@ function Gacha.valid(profile, json, catalog)
       or (state.chosen ~= 0 and not catalog.choice(state.chosen))
       or not integer(state.extra,0) then return false end
   state=withRotations(state,json)
-  local counts = {beginner=0, regular=0, choice=0,special=0,collection=0}
+  local counts = {}
+  for _,key in ipairs(groups) do counts[key] = 0 end
   for k,v in pairs(state.modes) do
     local id = tonumber(k)
     if not integer(id,1) or tostring(id) ~= k or not json.isObject(v)
@@ -115,6 +129,7 @@ function Gacha.valid(profile, json, catalog)
     local key
     if id == 24001012 then key = beginner
     elseif id == 24001021 or id == 24001022 then key = regular
+    elseif collabModes[id] then key = collabModes[id]
     elseif catalog.choice(24000000 + (id - 24001000) // 10) and (id%10 == 1 or id%10 == 2) then
       key = choice
     elseif (id%10==1 or id%10==2) then key=catalog.kind(24000000+(id-24001000)//10)
@@ -151,7 +166,8 @@ end
 
 local function poolShow(state, key, catalog, id)
   local group = state[key]
-  return {poolId=key==choice and state.chosen or id or catalog[key], actId=key==choice and catalog.activity or 0,
+  local poolId = key==choice and state.chosen or collabPools[key] or id or catalog[key]
+  return {poolId=poolId, actId=key==choice and catalog.activity or 0,
     gachaCount=group.count, floorMax=key==beginner and 0 or hardPity, floorCount=group.miss5,
     isReach=group.guaranteed, extraRewarded=key==beginner and state.extra or 0, point=0, exchangeList={}}
 end
@@ -163,8 +179,9 @@ local function info(profile, day, shared)
   catalog.install()
   local state = current(profile,shared)
   for _,key in ipairs(groups) do
-    if key==regular or key==choice or (key==beginner and state.extra==0) then
-      result.openList[key==choice and catalog.activity or catalog[key]] = -1
+    if key==regular or key==choice or (key==beginner and state.extra==0) or collabPools[key] then
+      local poolId = key==choice and catalog.activity or collabPools[key] or catalog[key]
+      result.openList[poolId] = -1
       result.poolList[#result.poolList+1] = poolShow(state,key,catalog)
     end
   end
@@ -268,6 +285,8 @@ local function draw(draft, request, allocate, now, shared, activity)
     key,poolId = choice,state.chosen
   elseif includes(config("BaseGacha",catalog.regular).gacha_mode,id) then
     key,poolId = regular,catalog.regular
+  elseif collabModes[id] then
+    key,poolId = collabModes[id],collabPools[collabModes[id]]
   elseif state.extra==0 and includes(config("BaseGacha",catalog.beginner).gacha_mode,id) then
     key,poolId=beginner,catalog.beginner
   else
@@ -343,20 +362,50 @@ function Gacha.bind(replies, profile, write, json, shared)
     -- The original window queries history by bottom_main_type rather
     -- than by pool id. A weekly collection must not share selector history.
     local page=rawget(_G,"LotteryData")
-    local key = id==1 and "special" or id==2 and (catalog.kind(page and page.curPoolId)=="collection"
-        and "collection" or choice) or id==catalog.regular and regular
-        or id==catalog.beginner and beginner or catalog.kind(id) or catalog.choice(id) and choice
-    if not key or not available(profile) then return nil,"INVALID_GACHA" end
+    local keys
+    if id==2 then
+      keys = catalog.kind(page and page.curPoolId)=="collection" and {"collection"}
+        or {choice, collab21, collab22}
+    elseif id==1 then keys={"special"}
+    elseif id==catalog.regular then keys={regular}
+    elseif id==catalog.beginner then keys={beginner}
+    elseif catalog.kind(id) then keys={catalog.kind(id)}
+    elseif collabByPool[id] then keys={collabByPool[id]}
+    elseif catalog.choice(id) then keys={choice}
+    end
+    if not keys or not available(profile) then return nil,"INVALID_GACHA" end
     if not profile.recruitment and not profile.gacha then return result end
     catalog.install()
-    local records = current(profile,shared)[key].records
-    for i=#records,1,-1 do
-      local record, items = records[i],{}
+    local state = current(profile,shared)
+    local function push(record)
+      local items = {}
       for j,cardId in ipairs(record.ids) do
         items[j] = {tupleType=ProtoEnum.TUPLE_TYPE.CARD,itemId=cardId,count=1}
       end
       result.records[#result.records+1] = {poolId=record.poolId, timestamp=record.timestamp,
         gachaDrop=items, uin=profile.actor.uin, index=record.index, recordId=record.index}
+    end
+    if #keys==1 then
+      local records = state[keys[1]].records
+      for i=#records,1,-1 do push(records[i]) end
+    else
+      -- bottom_main_type=2 sends poolId=2 for the selector and the two JP
+      -- collaboration banners; each record keeps its own poolId.
+      local rows, order = {}, 0
+      for _,key in ipairs(keys) do
+        local records = state[key].records
+        for i=#records,1,-1 do
+          order = order + 1
+          rows[#rows+1] = {record=records[i], order=order}
+        end
+      end
+      table.sort(rows, function(a,b)
+        if a.record.timestamp ~= b.record.timestamp then
+          return a.record.timestamp > b.record.timestamp
+        end
+        return a.order < b.order
+      end)
+      for _,row in ipairs(rows) do push(row.record) end
     end
     return result
   end
