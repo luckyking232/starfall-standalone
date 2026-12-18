@@ -41,6 +41,9 @@ return function(directory)
   -- The target IL2CPP build can create directories but listing them through
   -- System.IO is unavailable. Do not model an API the device cannot use.
   CS.System.IO.Directory.GetDirectories = nil
+  -- Load the original account settings controller with the generated
+  -- FairyGUI component dependency stubbed in the host environment.
+  package.preload.ActorInfo_ActorInfoWindowByName = function() return {} end
   package.preload.Home_HomeWindowByName = function()
     GetHome_HomeWindowUis = function(parent)
       local adventure = newObject("button")

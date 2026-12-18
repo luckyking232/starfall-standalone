@@ -87,13 +87,156 @@ local function calendar(clock,now)
   return week+1,week//rules.arenaWeeks+1,clock:key("day",now)
 end
 local function phase(week,n) return (week-1)%n+1 end
-local function raidStages(e)
-  return get("BaseChapter",50003000+phase(e.week,66)).stages
+local Rotation={}
+Encounters.rotation=Rotation
+local function title(row)
+  return type(row.name)=="function" and row.name() or row.name
 end
-local function worldConfig(e) return get("BaseWorldBoss",50700000+phase(e.week,9)) end
+local choices
+local function catalog()
+  if choices then return choices end
+  local out={world={},raid={},war={}}
+  for i=1,3 do
+    local row=get("BaseWorldBoss",50700000+i)
+    local id=get("BaseChapter",row.chapter_id).stages[1]
+    assert(get("BaseStage",id).chapter_type==34)
+    out.world[i]={id=i,name=title(get("BaseMonster",row.boss_id)),note="噩梦投影  ·  伤害挑战"}
+  end
+  for i=62,66 do
+    local c=get("BaseChapter",50003000+i)
+    local first=get("BaseStage",c.stages[1])
+    out.raid[#out.raid+1]={id=c.id,name=title(first),note=("幻象禁地  ·  %d 档难度"):format(#c.stages)}
+  end
+  for i,phase in ipairs({29,28,4}) do
+    local g=get("BaseGuildWar",51400000+phase)
+    local names={}
+    for _,id in ipairs(get("BaseChapter",g.chapter_id[1]).stages) do
+      names[#names+1]=title(get("BaseStage",id))
+    end
+    local tag=phase==4 and "经典" or "常规"
+    out.war[i]={id=phase,name=names[1].."  ·  "..tag.." "..#g.chapter_id.." 轮",note=table.concat(names,"  /  ")}
+  end
+  choices=out
+  return out
+end
+local function pick(p,kind)
+  return p.localBossPick and p.localBossPick[kind] or 0
+end
+local function safeNow(p,now)
+  return math.max(now,p.clock and p.clock.seen or 0)
+end
+
+-- The original 66 raid weeks contain five returning bosses. Keep this
+-- week's real stage ids when manually picking its boss, including claims.
+local function autoRaid(week)
+  local auto=50003000+phase(week,66)
+  local name=title(get("BaseStage",get("BaseChapter",auto).stages[1]))
+  for _,v in ipairs(catalog().raid) do
+    if name==v.name then return v.id end
+  end
+  return auto
+end
+local function raidPhase(e)
+  local auto=phase(e.week,66)
+  if not e.raidPick or e.raidPick==0 or e.raidPick==autoRaid(e.week) then return auto end
+  return e.raidPick-50003000
+end
+local function worldPhase(e)
+  local auto=phase(e.week,9)
+  if not e.worldPick or e.worldPick==0 then return auto end
+  return (auto-1)//3*3+e.worldPick
+end
+
+function Rotation.view(p,shared,now)
+  now=safeNow(p,now)
+  local week=calendar(shared.clock,now)
+  local auto=phase(week,3)
+  local function current(kind,default)
+    local id=pick(p,kind)
+    return id==0 and default or id
+  end
+  local event,g=shared.guild.rotation(p,now)
+  local _,base=shared.guild.rotation(nil,now)
+  local function warId(row)
+    return row.chapter_id[1]==50020601 and 29 or row.chapter_id[1]==50020501 and 28 or 4
+  end
+  local standard=autoRaid(week)
+  local guild=p.guild and (p.guild.current or 0)>0
+  local function entry(kind,value,standard,lv,lock,info)
+    local rows=catalog()[kind]
+    return {rows=rows,current=value,automatic=standard,selected=pick(p,kind),
+      locked=p.actor.level<lv and ("团队达到 %d 级后开放"):format(lv) or lock,info=info}
+  end
+  return {
+    world=entry("world",current("world",auto),auto,12,nil,"每日前 3 次完成挑战可领奖，各首领共用次数。"),
+    raid=entry("raid",current("raid",standard),standard,20,nil,
+      "各首领保留本周进度，共用每日挑战次数。"),
+    war=entry("war",warId(g),warId(base),12,not guild and "请先加入探险队" or
+      event.state~=2 and "当前休战，可选择一组首领手动开启" or nil,
+      "整组切换，保留各组血量与轮次，共用出战次数和任务奖励。")
+  }
+end
+
+local function raidStages(e)
+  return get("BaseChapter",50003000+raidPhase(e)).stages
+end
+local function worldConfig(e) return get("BaseWorldBoss",50700000+worldPhase(e)) end
 local function newRun(r,json)
   r.paid=false
   r.started,r.rounds,r.states,r.total=false,json.array(),json.array(),0
+end
+
+local function freshRaid(json)
+  local r={difficulty=1,best=0,bestDiff=0,bestRounds=json.array(),rewardStages=json.array()}
+  newRun(r,json)
+  return r
+end
+
+-- Park per-boss progress but carry over the current attempt and reward
+-- counters. Switching back must never refund a fight or repeat a claim.
+local function switchBoss(e,kind,id,json)
+  local raid=kind=="raid"
+  local resolve=raid and raidPhase or worldPhase
+  local before=tostring(resolve(e))
+  e[kind.."Pick"]=id
+  local after=tostring(resolve(e))
+  if before==after then return end
+  local field=kind.."History"
+  local cache=e[field] or {}
+  local old=e[kind]
+  local other=cache[after] or (raid and freshRaid(json) or {best=0})
+  if raid then other.normal,other.hard=old.normal,old.hard
+  else other.count,other.fetched=old.count,old.fetched end
+  cache[before],cache[after]=old,nil
+  e[kind],e[field]=other,cache
+  e.forms[raid and "7" or "34"]=nil
+end
+
+function Rotation.change(p,shared,now,kind,id)
+  local rows=catalog()[kind]
+  if not rows or math.type(id)~="integer" then return nil,"INVALID_BOSS" end
+  local valid=id==0
+  for _,v in ipairs(rows) do if v.id==id then valid=true end end
+  if not valid then return nil,"INVALID_BOSS" end
+  now=safeNow(p,now)
+  if kind=="war" then
+    shared.guild.switchLineup(p,now,id)
+  else
+    switchBoss(p.encounters,kind,id,shared.json)
+  end
+  p.localBossPick=p.localBossPick or {}
+  p.localBossPick[kind]=id
+  return {rotation=kind,selected=id}
+end
+
+-- Pay one ranking mail per mode, even if several bosses were played.
+local function weeklyBest(e,kind,active)
+  local high=e[kind].best
+  for key,row in pairs(e[kind.."History"] or {}) do
+    local id=tonumber(key)
+    if row.best>high or (row.best==high and id<active) then high,active=row.best,id end
+  end
+  return high,active
 end
 
 function Encounters.settle(p,shared,now)
@@ -106,13 +249,15 @@ function Encounters.settle(p,shared,now)
   end
   if e.day and day<=e.day then return true end
   if e.week and e.week~=week then
-    if e.raid.best>0 then
-      local rank,ratio=rankOf(e.raid.best,true)
-      send(p,shared,now,"幻象禁地",awardRow("BaseRaidBossReward",phase(e.week,66),rank,ratio),rank)
+    local high,raid=weeklyBest(e,"raid",raidPhase(e))
+    if high>0 then
+      local rank,ratio=rankOf(high,true)
+      send(p,shared,now,"幻象禁地",awardRow("BaseRaidBossReward",raid,rank,ratio),rank)
     end
-    if e.world.best>0 then
-      local rank,ratio=rankOf(e.world.best,false)
-      local group=math.min(phase(e.week,9),rules.offlineWorldRewardPhases)
+    local damage,world=weeklyBest(e,"world",worldPhase(e))
+    if damage>0 then
+      local rank,ratio=rankOf(damage,false)
+      local group=math.min(world,rules.offlineWorldRewardPhases)
       send(p,shared,now,"噩梦投影",awardRow("BaseWorldBossReward",group,rank,ratio),rank)
     end
     if e.arena.played then
@@ -122,8 +267,9 @@ function Encounters.settle(p,shared,now)
   end
   if e.week~=week then
     e.week=week
-    e.raid={difficulty=1,best=0,bestDiff=0,bestRounds=json.array(),rewardStages=json.array()}
-    newRun(e.raid,json)
+    e.raidHistory,e.worldHistory=nil,nil
+    e.raidPick,e.worldPick=pick(p,"raid"),pick(p,"world")
+    e.raid=freshRaid(json)
     e.world={best=0}
     e.forms["7"],e.forms["34"]=nil,nil
   end
@@ -137,7 +283,7 @@ end
 
 local function schedule(e,shared)
   local start=shared.clock:dayStartForKey(e.day-(e.day+3)%7)
-  return {seasonId=e.week,phase=phase(e.week,9),state=2,startStamp=start,endStamp=start+604800-1,settle=0}
+  return {seasonId=e.week,phase=worldPhase(e),state=2,startStamp=start,endStamp=start+604800-1,settle=0}
 end
 local function worldInfo(p,e,shared)
   local w=e.world
@@ -170,7 +316,7 @@ local function raidInfo(e,shared)
   local maximum,current=hp(r.states,stage)
   local rank,ratio=rankOf(r.best,true)
   local ending=schedule(e,shared).endStamp
-  return {season=e.week,phase=phase(e.week,66),curChapter=stage.chapter_id,curStage=stage.id,
+  return {season=e.week,phase=raidPhase(e),curChapter=stage.chapter_id,curStage=stage.id,
     endStamp=ending,nextStartStamp=ending+1,fighterCount=r.normal,challengeCount=r.hard,
     bossHpMax=maximum,bossHpCur=current,highScore=r.best,highScoreDiff=r.bestDiff,rank=rank,rankRatio=ratio,
     challenge=rounds(r.rounds),isStart=r.started,rewardStages=r.rewardStages}
@@ -526,7 +672,7 @@ local function bindForms(replies,p,e,write,shared)
       for _,scene in ipairs(req.sceneTypes or {}) do
         if (scene==7 or scene==34) and not seen[scene] then
           seen[scene]=true
-          local chapter=scene==7 and 50003000+phase(e.week,66) or worldConfig(e).chapter_id
+          local chapter=scene==7 and 50003000+raidPhase(e) or worldConfig(e).chapter_id
           local index=scene==7 and e.raid.difficulty or 1
           local sched=schedule(e,shared)
           result.sceneInfos[#result.sceneInfos+1]={sceneType=scene,currentChapter=chapter,
@@ -1014,7 +1160,51 @@ local function validForm(f,json,owned)
   end
   return true
 end
+local function validRaid(r,json)
+  if not json.isObject(r) or not int(r.difficulty,1,9) or not int(r.best)
+      or not int(r.bestDiff,0,9) or not int(r.total) or type(r.started)~="boolean"
+      or not int(r.normal,0,rules.raidAttempts) or not int(r.hard,0,rules.raidAttempts)
+      or not json.isArray(r.rewardStages) or not json.isArray(r.rounds) or not json.isArray(r.bestRounds)
+      or not json.isArray(r.states) then return false end
+  if not validRounds(r.rounds,r.total,json) or not validRounds(r.bestRounds,r.best,json)
+      or not validUnits(r.states,json) or (not r.started and (#r.rounds>0 or #r.states>0 or r.paid))
+      or (r.practice and (not validRecord(r.practice,json,7) or r.practice.init.simulate~=true))
+      or (r.last and not validRecord(r.last,json,7)) then return false end
+  local seen={}
+  for _,id in ipairs(r.rewardStages) do
+    if not int(id,1) or seen[id] then return false end
+    seen[id]=true
+  end
+  return true
+end
+
+local function validWorld(w,json)
+  if not json.isObject(w) or not int(w.best,0,rules.maxDamage) or not int(w.count)
+      or not int(w.fetched,0,math.min(w.count,rules.worldAwards))
+      or (w.last and not validRecord(w.last,json,34)) then return false end
+  if w.best>0 and (not json.isObject(w.formation) or w.formation.damage~=w.best
+      or not json.isArray(w.formation.cardInfoList) or #w.formation.cardInfoList==0) then return false end
+  return true
+end
+
+local function validHistory(history,limit,check,json)
+  if history==nil then return true end
+  if not json.isObject(history) then return false end
+  for key,row in pairs(history) do
+    if not int(tonumber(key),1,limit) or not check(row,json) then return false end
+  end
+  return true
+end
+
+local function validChoice(raid,world)
+  return (raid==nil or raid==0 or int(raid,50003062,50003066))
+    and (world==nil or int(world,0,3))
+end
+
 function Encounters.valid(p,json)
+  local picks=p.localBossPick
+  if picks~=nil and (not json.isObject(picks) or not validChoice(picks.raid,picks.world)
+      or not contains({0,4,28,29},picks.war or 0)) then return false end
   local e=p.encounters
   if e==nil then return true end
   if not json.isObject(e) or e.schema~=1 or not int(e.history) or math.type(e.week)~="integer"
@@ -1024,19 +1214,10 @@ function Encounters.valid(p,json)
   local a,r,w=e.arena,e.raid,e.world
   if not int(a.rank,1,rules.opponents+1) or not int(a.high,1,3000) or not int(a.refresh)
       or not int(a.left) or not int(a.buys) or not int(a.nextFight) or not json.isArray(a.rewardList)
-      or math.type(a.season)~="integer" or type(a.played)~="boolean" or not int(r.difficulty,1,9)
-      or not int(r.best) or not int(r.bestDiff,0,9) or not int(r.total) or type(r.started)~="boolean"
-      or not int(r.normal,0,rules.raidAttempts) or not int(r.hard,0,rules.raidAttempts)
-      or not json.isArray(r.rewardStages) or not json.isArray(r.rounds) or not json.isArray(r.bestRounds)
-      or not json.isArray(r.states) or not int(w.best,0,rules.maxDamage) or not int(w.count)
-      or not int(w.fetched,0,math.min(w.count,rules.worldAwards)) then return false end
-  if not validRounds(r.rounds,r.total,json) or not validRounds(r.bestRounds,r.best,json)
-      or not validUnits(r.states,json) or (not r.started and (#r.rounds>0 or #r.states>0 or r.paid))
-      or (r.practice and (not validRecord(r.practice,json,7) or r.practice.init.simulate~=true))
-      or (r.last and not validRecord(r.last,json,7)) or (w.last and not validRecord(w.last,json,34))
+      or math.type(a.season)~="integer" or type(a.played)~="boolean" or not json.isArray(a.rewardList)
+      or not validChoice(e.raidPick,e.worldPick) or not validRaid(r,json) or not validWorld(w,json)
+      or not validHistory(e.raidHistory,66,validRaid,json) or not validHistory(e.worldHistory,9,validWorld,json)
       or (e.active and not validRecord(e.active,json)) then return false end
-  if w.best>0 and (not json.isObject(w.formation) or w.formation.damage~=w.best
-      or not json.isArray(w.formation.cardInfoList) or #w.formation.cardInfoList==0) then return false end
   for scene,list in pairs({[5]=e.arenaRecords,[81]=e.friendRecords}) do
     if #list>rules.reports then return false end
     for _,row in ipairs(list) do if not validRecord(row,json,scene) then return false end end
@@ -1050,12 +1231,10 @@ function Encounters.valid(p,json)
     if (mode~="0" and mode~="1") or not validForm(f,json,owned) or not int(f.arenaMapId,1)
         or not json.isObject(f.buildUid2Pos) then return false end
   end
-  for _,list in ipairs({a.rewardList,r.rewardStages}) do
-    local seen={}
-    for _,id in ipairs(list) do
-      if not int(id,1) or seen[id] then return false end
-      seen[id]=true
-    end
+  local seen={}
+  for _,id in ipairs(a.rewardList) do
+    if not int(id,1) or seen[id] then return false end
+    seen[id]=true
   end
   return true
 end

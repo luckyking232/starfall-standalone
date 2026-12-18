@@ -505,7 +505,8 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
     local material = name == "SweepStageReq" or (battle and battle.win and shared.dungeons
       and shared.dungeons.supports(battle.sceneType))
     local tower = battle and battle.win and battle.sceneType==2
-    local teamChanged = (trainingChanged and name == "CommonTaskRewardReq" or firstClear or material or tower)
+    local mailClaim = name == "FetchMailAttachmentReq" and ActorData and ActorData.GetLevel and ActorData.GetExp
+    local teamChanged = (trainingChanged and name == "CommonTaskRewardReq" or firstClear or material or tower or mailClaim)
         and (ActorData.GetLevel() ~= saved.profile.actor.level or ActorData.GetExp() ~= saved.profile.actor.exp)
     if (firstClear or teamChanged) and not saved.replayed and shared.clearHomeStage then
       local scene = saved.profile.scenes[1]
@@ -540,7 +541,7 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
     if teamChanged and EnergyData and EnergyData.info then
       push("GetEnergyRecoverInfoRsp", replies.GetEnergyRecoverInfoReq())
     end
-    if teamChanged and (name == "CommonTaskRewardReq" or material or tower) and shared.mainline then
+    if teamChanged and (name == "CommonTaskRewardReq" or material or tower or mailClaim) and shared.mainline then
       push("GetSceneInfoRsp", replies.GetSceneInfoReq({sceneTypes={ProtoEnum.SCENE_TYPE.MAIN_LINE}}))
     end
     if firstClear and not saved.replayed then
@@ -568,6 +569,70 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
     -- entries from the client cache when the shared timer reaches a deadline.
     if shared.mail and (previousUid ~= nextMailUid or previousExpiry <= saved.profile.clock.seen) then
       shared.mail.refresh(replies, saved.profile.clock.seen, push)
+    end
+  end
+
+  if menu and shared and shared.mail and shared.mail.workshop then
+    local slots=menu.slots
+    slots.workshop=shared.mail.workshop
+    function slots.deliver(expected,req)
+      if not expected or expected~=slots.session or not expected:isCurrent() or starting then
+        return nil,"SESSION_CLOSED"
+      end
+      local now=currentTime()
+      local saved,reason=expected:transact(nil,{kind="workshop"},function(draft,allocate)
+        local ok,err=settle(draft,allocate,shared,now)
+        if not ok then return nil,err end
+        return slots.workshop.post(draft,req,shared,now)
+      end)
+      if not saved then return nil,reason end
+      local ok,err=pcall(publish,saved,"LocalDelivery")
+      if not ok then trace("workshop-refresh "..tostring(err)) end
+      return saved.receipt.result.mailUid,not ok and "REFRESH" or nil
+    end
+  end
+
+  if menu and shared and shared.encounters and shared.encounters.rotation then
+    local rot=shared.encounters.rotation
+    local slots=menu.slots
+    function slots.rotationView(expected)
+      if not expected or expected~=slots.session or not expected:isCurrent() or starting then return nil,"SESSION_CLOSED" end
+      local snapshot,code=expected:read()
+      if not snapshot then return nil,code end
+      return rot.view(snapshot.profile,shared,currentTime())
+    end
+    function slots.changeRotation(expected,kind,id)
+      if not expected or expected~=slots.session or not expected:isCurrent() or starting then
+        return nil,"SESSION_CLOSED"
+      end
+      local now=currentTime()
+      local saved,code=expected:transact(nil,{kind="bossRotation",mode=kind,id=id},function(draft,allocate)
+        local ok,reason=settle(draft,allocate,shared,now)
+        if not ok then return nil,reason end
+        local active=draft.encounters.active
+        local war=draft.guild and draft.guild.activeBattle
+        if (active and expected.encounterSeq==active.init.seqId and
+            (active.init.sceneType==7 and kind=="raid" or active.init.sceneType==34 and kind=="world"))
+          or (kind=="war" and war and expected.guildBattleSeq==war.init.seqId) then return nil,"IN_BATTLE" end
+        return rot.change(draft,shared,now,kind,id)
+      end)
+      if not saved then return nil,code end
+      if kind=="war" then expected.guildPrepare=nil
+      else expected.encounterPrepare=nil end
+      local ok,why=pcall(function()
+        publish(saved,"LocalBossRotation")
+        local ctx={now=now}
+        if kind=="world" and WorldBossData then
+          push("GetWorldBossAllInfoRsp",replies.GetWorldBossAllInfoReq({},ctx))
+          push("GetWorldBossRankRsp",replies.GetWorldBossRankReq({startIndex=0},ctx))
+        elseif kind=="raid" and RaidBossData and saved.profile.actor.level>=20 then
+          push("GetBossInfoRsp",replies.GetBossInfoReq({},ctx))
+        elseif kind=="war" and GuildWarData then
+          push("GetGuildWarAllInfoRsp",replies.GetGuildWarAllInfoReq({},ctx))
+        end
+      end)
+      if not ok then trace("boss-refresh "..tostring(why)) end
+      return rot.view(saved.profile,shared,now)
     end
   end
 

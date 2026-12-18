@@ -26,6 +26,10 @@ def invoke(*args):
     return result.stdout
 
 
+def test_account_tools():
+    assert "ACCOUNT_TOOLS_OK" in invoke("tests/lua/account_tools.lua")
+
+
 def test_encounters(tmp_path):
     (tmp_path / "StarfallStandalone").mkdir()
     for step in ("run", "reopen"):

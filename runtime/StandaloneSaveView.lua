@@ -239,12 +239,507 @@ function View.clearHomeStage()
   if controls then controls.Main.MiddleZone.AdventureBtn:GetChild("PlotNameTxt").text = "" end
 end
 
+-- Local panels in the account menu. Never mount a button on HomeWindow.
+local function workshop(slots,trace,forge)
+  local session=slots.session
+  if not session or not session:isCurrent() then return end
+  local G=slots.workshop
+  local rows,suits
+  if forge~="rotation" then rows,suits=G.list() end
+  local sw,sh=1160,638
+  local amber,dim,white,acid,bg,strip,edge=0xF3DA93,0xBDC0BB,0xF4F2E9,0xECF769,0x16171A,0x232528,0x494944
+  local s={page=1,group=1,query="",quantity="1",suit=1,star=4,part=3,level=12,sub={},points={}}
+  local render,modal,searchBox,qtyBox
+  local function toast(t) FloatTipsUtil.ShowWarnTips(t) end
+  local function label(p,str,x,y,w,h,size,c,align)
+    local a=text(p,str,x,y,w,h,size or 20,c or white,align)
+    pcall(function() a.autoSize=CS.FairyGUI.AutoSizeType.Shrink end)
+    return a
+  end
+  local function lineAt(p,x,y,w) block(p,x,y,w,1,edge,.78) end
+  local function input(p,name,value,x,y,w,h,limit,prompt)
+    block(p,x,y,w,h,0x0F1011)
+    block(p,x,y+h-2,w,2,0x9D906F)
+    local a=text(p,value,x+10,y,w-20,h,21,white,"Left",true)
+    a.name=name
+    a.maxLength=limit
+    pcall(function() a.promptText=prompt end)
+    return a
+  end
+  local function action(f)
+    return function()
+      if s.busy or not session:isCurrent() or slots.session~=session then return end
+      local ok,err=xpcall(function()
+        if qtyBox then s.quantity=qtyBox.text or "" end
+        if searchBox then s.typed=searchBox.text or "" end
+        f()
+      end,debug.traceback)
+      if not ok then
+        trace("workshop-ui "..tostring(err))
+        s.busy=false
+        View.close()
+        toast("窗口已关闭，请重新进入")
+      end
+    end
+  end
+  local function tile(p,x,y,w,h,fn,style)
+    local row=container(p,"entry",x,y,w,h)
+    local chosen=style=="on"
+    local hot=style=="go"
+    block(row,0,0,w,h,hot and acid or chosen and amber or edge)
+    if not hot then
+      block(row,1,1,w-2,h-2,chosen and 0x423B2C or strip)
+      if chosen then block(row,0,0,4,h,amber) end
+    end
+    if fn then row.onClick:Set(action(fn)) end
+    return row
+  end
+  local function btn(p,str,x,y,w,h,fn,style,size)
+    local row=tile(p,x,y,w,h,fn,style)
+    label(row,str,3,0,w-6,h,size or 20,style=="go" and bg or style=="on" and amber or (fn and white or 0x777979),"Center")
+    return row
+  end
+  local function icon(p,url,x,y,size)
+    if not url or url=="" then return end
+    pcall(function()
+      local a=CS.FairyGUI.UIObjectFactory.NewObject(CS.FairyGUI.ObjectType.Loader)
+      a.fill=CS.FairyGUI.FillType.Scale
+      a.align=CS.FairyGUI.AlignType.Center
+      a.verticalAlign=CS.FairyGUI.VertAlignType.Middle
+      a.touchable=false
+      place(p,a,x,y,size,size)
+      a.url=UIUtil.GetResUrl(url)
+    end)
+  end
+  local function quantity(p,x,y,w,row)
+    local function step(n)
+      local num=tonumber(s.quantity) or 0
+      s.quantity=tostring(math.max(1,math.min(row.limit,math.floor(num)+n)))
+      qtyBox.text=s.quantity
+    end
+    btn(p,"−",x,y,52,46,function() step(-1) end,nil,28)
+    qtyBox=input(p,"gm-count",s.quantity,x+58,y,w-116,46,10,"输入数量")
+    pcall(function() qtyBox.align=CS.FairyGUI.AlignType.Center;qtyBox.restrict="0-9";qtyBox.keyboardType=2 end)
+    btn(p,"+",x+w-52,y,52,46,function() step(1) end,nil,26)
+  end
+  local function checked(row,design)
+    if not row then toast("请先选择物品") return end
+    if not s.quantity:match("^%d+$") or tonumber(s.quantity)<1 or tonumber(s.quantity)>row.limit then
+      toast("请输入 1 至 "..row.limit.." 的整数") return
+    end
+    if design and s.left~=0 then toast("还有 "..s.left.." 点强化待分配") return end
+    modal={row=row,design=design,n=tonumber(s.quantity)}
+    render()
+  end
+  local errors={BADGE_FULL="徽章仓库空间不足，请先整理背包或领取邮件",ITEM_OVERFLOW="含待领取邮件的总量已超上限，请减少数量",
+    BAD_COUNT="请核对数量",INVALID_BADGE="请核对徽章属性与点数",SESSION_CLOSED="存档已切换，请重新进入",
+    FASHION_OWNED="已拥有该衣装或邮箱中已有一件",REVISION_CONFLICT="进度已更新，请重新进入存档"}
+  local function submit()
+    local order=modal
+    if not order or order.sent then return end
+    s.busy=true
+    local uid,reason=slots.deliver(session,{key=order.row.key,count=order.n,design=order.design})
+    s.busy=false
+    if uid then
+      order.sent=uid
+      order.refresh=reason
+      trace(("workshop-mail slot=%s uid=%s"):format(slots.active,uid))
+    else
+      trace("workshop-rejected "..tostring(reason))
+      modal=nil
+      toast(errors[reason] or "发放失败，请检查存档与剩余空间")
+    end
+    render()
+  end
+  local function cover(p,w,h,title)
+    local shade=container(p,"chooser",0,0,sw,sh)
+    block(shade,0,0,sw,sh,0x030404,.81)
+    local c=container(shade,"sheet",(sw-w)/2,(sh-h)/2,w,h)
+    block(c,0,0,w,h,edge)
+    block(c,1,1,w-2,h-2,bg)
+    block(c,0,0,w,3,amber)
+    diamond(c,32,38,10,amber)
+    label(c,title,56,14,w-94,54,25)
+    lineAt(c,26,76,w-52)
+    return c
+  end
+  local function confirm(p)
+    local row=modal.row
+    local info=G.describe(row,modal.design)
+    local h=modal.design and 436 or 328
+    local c=cover(p,690,h,modal.sent and "邮件已发送" or "确认发放")
+    icon(c,row.icon,34,91,65)
+    label(c,row.name.."    × "..modal.n,119,85,534,48,24,amber)
+    label(c,("存档 %02d   /   %s"):format(slots.active,modal.sent and "请前往主页邮箱领取" or "领取后才会入账"),119,128,529,33,19,dim)
+    if modal.design then
+      local r=modal.design
+      label(c,info:match("^.-\n(.-)\n").."     Lv."..r.level,40,177,606,38,21,white)
+      for i,id in ipairs(r.subs) do
+        local a,b=G.attribute(id,r.plus[i])
+        label(c,("%s  %s  (%d次)"):format(a,b,r.plus[i]),40+((i-1)%2)*314,225+((i-1)//2)*43,300,40,19,dim)
+      end
+    else
+      label(c,row.tag.."   /   编号 "..row.id,36,175,620,42,20,dim)
+    end
+    lineAt(c,30,h-101,630)
+    btn(c,modal.sent and "继续发放" or "返回修改",34,h-78,292,53,function() modal=nil;render() end)
+    btn(c,modal.sent and "返回设置" or "发送到邮箱",350,h-78,305,53,modal.sent and View.close or submit,"go",22)
+  end
+  local categories={"全部","货币","信物","刻印","礼包","成员","衣装","徽章"}
+  local function filter()
+    s.filtered={}
+    local q=(s.query or ""):lower():gsub("^%s+",""):gsub("%s+$","")
+    for _,item in ipairs(rows) do
+      if (s.group==1 or item.tag==categories[s.group]) and (q=="" or item.search:find(q,1,true)) then
+        s.filtered[#s.filtered+1]=item
+      end
+    end
+    s.page=1
+    s.row=s.filtered[1]
+  end
+  local function inventory(p)
+    if not s.filtered then filter() end
+    searchBox=input(p,"gm-query",s.typed or s.query,32,88,471,46,48,"输入物品名称、角色名或编号")
+    local function search()
+      s.query=s.typed or ""
+      s.group=1;filter();render()
+    end
+    btn(p,"搜索",513,88,108,46,search,"on")
+    btn(p,"清空",630,88,104,46,function() s.typed="";search() end)
+    for i,name in ipairs(categories) do
+      btn(p,name,32+(i-1)*88,150,84,39,function()
+        s.query=s.typed or "";s.group=i;filter();render()
+      end,i==s.group and "on" or nil,18)
+    end
+    for i=1,12 do
+      local x,y=32+((i-1)%2)*354,202+((i-1)//2)*58
+      local row=s.filtered[(s.page-1)*12+i]
+      if row then
+        local a=tile(p,x,y,347,53,function()s.row=row;render()end,row==s.row and "on" or nil)
+        icon(a,row.icon,9,5,43)
+        label(a,row.name,59,0,275,31,19,row==s.row and amber or white)
+        label(a,row.tag.."   ·   "..row.id,60,28,273,22,14,dim)
+      end
+    end
+    if #s.filtered==0 then label(p,"未找到物品，试试名称或编号",40,312,684,70,24,dim,"Center") end
+    local pages=math.max(1,(#s.filtered+11)//12)
+    local function jump(n) s.page=n;s.row=s.filtered[(n-1)*12+1];render() end
+    btn(p,"上一页",32,565,135,44,s.page>1 and function()jump(s.page-1)end)
+    btn(p,"下一页",594,565,138,44,s.page<pages and function()jump(s.page+1)end)
+    label(p,("%d / %d     共 %d 项"):format(s.page,pages,#s.filtered),170,565,421,44,19,dim,"Center")
+    block(p,754,89,1,520,edge)
+    local row=s.row
+    if not row then return end
+    icon(p,row.icon,906,94,100)
+    label(p,row.name,778,203,350,45,25,amber,"Center")
+    label(p,row.tag.."   /   "..row.id,778,244,350,33,18,dim,"Center")
+    lineAt(p,783,291,342)
+    label(p,"发放数量",783,307,125,38,21)
+    label(p,"单封上限 "..row.limit,910,307,216,38,17,dim,"Right")
+    quantity(p,783,355,343,row)
+    for i,n in ipairs({1,10,100,1000}) do
+      btn(p,tostring(n),783+87*(i-1),413,81,39,n<=row.limit and function()s.quantity=tostring(n);qtyBox.text=s.quantity end or nil,nil,18)
+    end
+    local tip=({[2]="重复成员按游戏规则转换为信物等物资",[3]="随机属性，如需指定词条请用徽章制作",[4]="已拥有的衣装无法重复发放"})[row.k] or (row.id==21000005 and "领取后将计入团队资历，最高 60 级" or "输入数量并确认后，在本档邮箱领取")
+    label(p,tip,778,472,352,44,18,dim,"Center")
+    btn(p,"发送到邮箱",783,544,343,61,function()checked(row)end,"go",23)
+  end
+  local function loadDesign()
+    local base=suits[s.suit].map[s.star*10+s.part]
+    s.base=base
+    s.level=math.max(0,math.min(base.level_max,s.level))
+    local pool=G.pool(base,s.level,s.main)
+    if not pool then s.main=nil end
+    if not s.main then
+      s.main=G.pool(base,s.level).mains[1]
+      pool=G.pool(base,s.level,s.main)
+    end
+    local allowed={}
+    for _,id in ipairs(pool.subs) do allowed[id]=true end
+    local list,plus={},{}
+    local left=pool.points
+    local function add(id,n)
+      if allowed[id] and #list<pool.n then
+        allowed[id]=nil
+        list[#list+1]=id
+        plus[#list]=math.min(n or 0,left)
+        left=left-plus[#list]
+      end
+    end
+    for i,id in ipairs(s.sub) do add(id,s.points[i]) end
+    for _,k in ipairs({8,4,2,3}) do
+      for _,id in ipairs(pool.subs) do
+        if TableData.GetConfig(id,"BaseBadgeAttribute",true).type==k then add(id) end
+      end
+    end
+    for _,id in ipairs(pool.subs) do add(id) end
+    s.sub,s.points,s.pool,s.left=list,plus,pool,left
+  end
+  local function picker(p,index)
+    local main=index==0
+    local options=main and s.pool.mains or s.pool.subs
+    local c=cover(p,884,480,main and "选择主属性" or ("选择副属性 "..index))
+    for i,id in ipairs(options) do
+      local occupied
+      for n,key in ipairs(s.sub) do if id==key then occupied=n end end
+      local on=main and id==s.main or occupied==index
+      local name,value=G.attribute(id,main and s.level or s.points[index])
+      local tag=on and "  ✓" or occupied and ("  ·  换位 "..occupied) or ""
+      btn(c,name.."  "..value..tag,28+((i-1)%3)*278,100+((i-1)//3)*70,270,59,function()
+        if main then s.main=id
+        else
+          if occupied then s.sub[occupied]=s.sub[index] end
+          s.sub[index]=id
+        end
+        s.picker=nil
+        render()
+      end,on and "on" or nil,19)
+    end
+    label(c,"每种属性只能选一次，点已选词条可交换位置",30,394,594,56,18,dim)
+    btn(c,"返回制作",659,398,193,48,function() s.picker=nil;render() end)
+  end
+  local function craft(p)
+    loadDesign()
+    local base=s.base
+    local row=G.lookup("3:"..base.id)
+    local pool=s.pool
+    label(p,"选择套装",33,82,284,40,22,amber)
+    for i,suit in ipairs(suits) do
+      local x,y=32+((i-1)%2)*193,130+((i-1)//2)*46
+      local t=tile(p,x,y,186,41,function() s.suit=i;render() end,i==s.suit and "on" or nil)
+      icon(t,suit.icon,9,4,33)
+      label(t,suit.name,49,0,132,41,19,i==s.suit and amber or white)
+    end
+    for i,title in ipairs({"一号位","二号位","三号位"}) do
+      btn(p,title,32+(i-1)*129,425,121,46,function() s.part=i;s.main=nil;render() end,s.part==i and "on" or nil)
+    end
+    for i=1,4 do
+      btn(p,i.." 星",32+(i-1)*96,485,90,45,function()
+        if s.level==s.base.level_max then s.level=12 end
+        s.star=i;s.main=nil;render()
+      end,s.star==i and "on" or nil)
+    end
+    label(p,"等级",33,554,64,45,20)
+    btn(p,"−",100,553,48,46,s.level>0 and function()s.level=s.level-1;render()end,nil,26)
+    btn(p,s.level.." / "..base.level_max,154,553,116,46,function()s.levelPicker=true;render()end)
+    btn(p,"+",276,553,48,46,s.level<base.level_max and function()s.level=s.level+1;render()end,nil,25)
+    btn(p,"满级",330,553,81,46,function()s.level=base.level_max;render()end)
+    block(p,434,90,1,520,edge)
+    icon(p,base.icon,461,84,65)
+    label(p,row.name.."     Lv."..s.level,541,84,425,38,25,amber)
+    label(p,suits[s.suit].name.."   /   "..s.part.." 号位",543,121,397,32,18,dim)
+    btn(p,"清空加点",969,93,152,45,function() s.points={};render() end)
+    local name,val=G.attribute(s.main,s.level)
+    label(p,"主属性",464,168,116,51,20,dim)
+    btn(p,name.."    "..val.."          选择  ›",594,167,529,50,function()s.picker=0;render()end,"on",21)
+    lineAt(p,465,232,658)
+    label(p,"副属性    "..pool.n.." 条",464,241,292,40,20)
+    label(p,"可分配强化     "..s.left.." / "..pool.points,757,241,365,40,21,s.left>0 and amber or acid,"Right")
+    for i=1,4 do
+      local y=292+(i-1)*52
+      local id=s.sub[i]
+      if id then
+        local a,v=G.attribute(id,s.points[i])
+        btn(p,a.."    "..v.."     ›",464,y,382,44,function()s.picker=i;render()end,nil,20)
+        btn(p,"−",863,y,60,44,s.points[i]>0 and function()s.points[i]=s.points[i]-1;render()end,nil,26)
+        label(p,"+"..s.points[i],930,y,123,44,22,s.points[i]>0 and amber or white,"Center")
+        btn(p,"+",1061,y,62,44,s.left>0 and function()s.points[i]=s.points[i]+1;render()end,nil,25)
+      else
+        label(p,"提升等级后解锁",464,y,381,44,18,dim,"Center")
+      end
+    end
+    lineAt(p,464,510,658)
+    label(p,"制作数量",465,518,250,34,18,dim)
+    quantity(p,465,554,287,row)
+    btn(p,"发送到邮箱",787,546,336,55,function()
+      checked(row,{main=s.main,level=s.level,subs=s.sub,plus=s.points})
+    end,"go",23)
+    if s.picker then picker(p,s.picker) end
+    if s.levelPicker then
+      local c=cover(p,728,394,"选择强化等级")
+      for n=0,base.level_max do
+        btn(c,"Lv."..n,30+(n%5)*135,95+(n//5)*67,125,57,function()s.level=n;s.levelPicker=nil;render()end,n==s.level and "on" or nil)
+      end
+      btn(c,"返回制作",495,313,200,52,function()s.levelPicker=nil;render()end)
+    end
+  end
+  local function rotation(p)
+    s.mode=s.mode or "world"
+    s.catalog=s.catalog or assert(slots.rotationView(session))
+    local k=s.mode
+    local opt=s.catalog[k]
+    local function identify(id)
+      for _,v in ipairs(opt.rows) do if v.id==id then return v.name end end
+    end
+    s.pick=s.pick or opt.selected
+    local pending=s.pick~=opt.selected
+    local function apply(id)
+      s.busy=true
+      local result,reason=slots.changeRotation(session,k,id)
+      s.busy=false
+      if not result then
+        toast(reason=="IN_BATTLE" and "请先结束当前战斗" or "未能保存，请重新打开首领轮换")
+        return
+      end
+      s.catalog=result
+      s.pick=nil
+      render()
+      toast(id==0 and "已恢复自动轮换" or "已切换首领")
+    end
+    local function openMode()
+      if opt.locked then toast(opt.locked) return end
+      local function ready()
+        return session:isCurrent() and slots.session==session
+      end
+      View.close()
+      if k=="world" then
+        ld("WorldBoss")
+        if EnterClampUtil.WhetherToEnter(FEATURE_ENUM.WORLD_BOSS,true) then
+          WorldBossService.GetWorldBossAllInfoReq(function()
+            if ready() then OpenWindow(WinResConfig.WorldBossWindow.name) end
+          end)
+        end
+      elseif k=="raid" then
+        ld("RaidBoss")
+        if EnterClampUtil.WhetherToEnter(FEATURE_ENUM.ADVENTURE_RAID,true) then
+          RaidBossService.GetRaidBossInfoReq(function()
+            if ready() then OpenWindow(WinResConfig.RaidBossWindow.name) end
+          end)
+        end
+      else
+        ld("GuildWar")
+        if EnterClampUtil.WhetherToEnter(FEATURE_ENUM.HOME_GUILD_WAR,true) then GuildWarMgr.OpenGuildWarWindow() end
+      end
+    end
+    for i,tab in ipairs({{"world","噩梦投影"},{"raid","幻象禁地"},{"war","强敌来袭"}}) do
+      btn(p,tab[2],30+(i-1)*370,82,360,52,function()
+        s.mode,s.pick=tab[1],nil
+        render()
+      end,k==tab[1] and "on" or nil,23)
+    end
+    label(p,k=="war" and "选择首领阵容" or "选择首领",33,149,300,38,21,amber)
+    label(p,(k=="war" and "%d 组可选" or "%d 位可选"):format(#opt.rows),519,149,171,38,18,dim,"Right")
+    local stride=k=="raid" and 79 or 106
+    for i,row in ipairs(opt.rows) do
+      local h=stride-10
+      local pane=tile(p,30,194+(i-1)*stride,666,h,function() s.pick=row.id;render() end,
+        s.pick==row.id and "on" or nil)
+      local c=s.pick==row.id and amber or dim
+      label(pane,("%02d"):format(i),7,0,70,h,24,c,"Center")
+      block(pane,74,14,1,h-28,edge)
+      label(pane,row.name,96,h/2-32,412,35,23,white)
+      label(pane,row.note,96,h/2+3,549,29,17,dim)
+      if row.id==opt.current then
+        label(pane,"生效中",532,h/2-31,111,33,18,acid,"Right")
+      elseif row.id==s.pick then
+        label(pane,"已选",536,h/2-31,107,33,18,amber,"Right")
+      end
+    end
+    if k~="raid" then
+      label(p,k=="war" and "选择阵容后，可在会战地图中挑选目标。" or "最高伤害与出战阵容按首领分别记录。",
+        32,531,656,44,19,dim)
+    end
+    block(p,720,157,410,432,0x1D1F22)
+    diamond(p,748,187,8,amber)
+    label(p,opt.selected==0 and "自动轮换" or "手动指定",769,167,318,41,20,amber)
+    label(p,identify(opt.current) or "本期首领",746,218,365,52,29,white)
+    label(p,"自动模式  ·  "..(identify(opt.automatic) or "本期首领"),746,274,361,35,17,dim)
+    lineAt(p,745,322,362)
+    local explanation=label(p,opt.info,744,334,363,70,18,dim)
+    explanation.singleLine=false
+    explanation.text=opt.info
+    label(p,pending and ("待切换至  "..(identify(s.pick) or "")) or opt.locked or "当前存档已生效",
+        745,409,364,36,18,(pending or opt.locked) and amber or acid)
+    btn(p,"恢复自动轮换",744,461,362,45,(opt.selected~=0 or pending) and function()
+      if opt.selected==0 then s.pick=0;render() else apply(0) end
+    end or nil)
+    btn(p,pending and "应用切换" or "前往挑战",744,520,362,52,
+        pending and function()apply(s.pick)end or openMode,(pending or not opt.locked) and "go" or nil,22)
+    label(p,"首领选择仅对本存档生效。切换不会补充次数或重置奖励。",32,593,1096,32,17,dim)
+  end
+
+
+  render=function()
+    qtyBox,searchBox=nil,nil
+    View.close()
+    local root=CS.FairyGUI.GRoot.inst
+    local w,h=root.width,root.height
+    local scale=math.min(w/(sw+44),h/(sh+34),1.25)
+    layer=container(root,"local-workshop",0,0,w,h)
+    layer.sortingOrder=12000
+    block(layer,0,0,w,h,0x040509,.82)
+    local p=container(layer,"workshop",(w-sw*scale)/2,(h-sh*scale)/2,sw,sh)
+    p:SetScale(scale,scale)
+    block(p,0,0,sw,sh,edge)
+    block(p,1,1,sw-2,sh-2,bg,.99)
+    block(p,2,2,sw-4,64,0x0C0D0E)
+    diamond(p,35,33,11,amber)
+    label(p,forge=="rotation" and "首领轮换" or forge and "徽章制作" or "GM 物品发放",59,7,350,53,27)
+    label(p,("当前存档  %02d"):format(slots.active),737,8,216,51,19,dim,"Right")
+    btn(p,"返回设置",977,12,153,42,View.close)
+    if forge=="rotation" then rotation(p) elseif forge then craft(p) else inventory(p) end
+    if modal then confirm(p) end
+  end
+  render()
+end
+
+local function attachWorkshop(slots,trace)
+  local window=require("ActorInfoWindow")
+  if View.workshopWindow==window then return end
+  local fill=assert(window.UpdateTipsList)
+  local normalGap,normalY,normalHeight
+  window.UpdateTipsList=function(...)
+    local rows,uis
+    for i=1,12 do
+      local k,v=debug.getupvalue(fill,i)
+      if not k then break end
+      if k=="curSettingList" then rows=v elseif k=="uis" then uis=v end
+    end
+    if type(rows)=="table" and rows[3] and rows[3].iconName=="Account_3" and not rows[#rows].localEntry then
+      local function add(template,name,action,tips,forge)
+        local item={}
+        for k,v in pairs(template) do item[k]=v end
+        item.localEntry=true
+        item.name,item.btnTxt,item.tips=name,action,tips
+        item.clickFunc=function()
+          local ok,err=xpcall(function()workshop(slots,trace,forge)end,debug.traceback)
+          if not ok then View.close();trace("workshop-open "..tostring(err));FloatTipsUtil.ShowWarnTips("打开失败，请重试") end
+        end
+        rows[#rows+1]=item
+      end
+      add(rows[1],"GM 物品发放","GM 入口","搜索物品并指定数量，发送至本档邮箱。",false)
+      add(rows[3],"徽章制作","制作徽章","选择套装、位置与属性，分配强化点数后通过邮件领取。",true)
+      add(rows[2],"首领轮换","切换首领","切换噩梦投影、幻象禁地和强敌来袭的首领。","rotation")
+    end
+    -- Leave the original settings rows intact. Keep their descriptions
+    -- clear of the bottom fade on the six-row account page only.
+    if uis then
+      local ok,err=pcall(function()
+        local list=uis.Main.GameSet.SetUI.SetTipsList
+        normalGap=normalGap or list.lineGap
+        normalY,normalHeight=normalY or list.y,normalHeight or list.height
+        local account=type(rows)=="table" and rows[6] and rows[6].localEntry
+        list.lineGap=account and normalGap-19 or normalGap
+        list.y=normalY-(account and 35 or 0)
+        list.height=normalHeight+(account and 68 or 0)
+      end)
+      if not ok then trace("workshop-spacing "..tostring(err)) end
+    end
+    return fill(...)
+  end
+  View.workshopWindow=window
+end
+
 function View.bindHome(open, trace, slots)
   require("Home_HomeWindowByName")
   local original = GetHome_HomeWindowUis
   GetHome_HomeWindowUis = function(parent)
     local controls = original(parent)
     home[1] = controls
+    if slots.workshop then
+      local ok, err = pcall(attachWorkshop, slots, trace)
+      if not ok then trace("account-settings-error " .. tostring(err)) end
+    end
     local ok, message = pcall(function()
       if not parent:GetChild("manage-saves") then
         local item = container(parent, "manage-saves", 333, 19, 171, 48)
