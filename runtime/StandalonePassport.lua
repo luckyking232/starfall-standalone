@@ -23,10 +23,27 @@ end
 -- All 28 regular D415 phases have 51 rewards per track (including level 0).
 function Passport.valid(profile, codec)
   local state = profile.passport
-  if state == nil then return true end
   local function object(t)
     return type(t) == "table" and t ~= codec.null and not codec.isArray(t)
   end
+  if profile.eventPassports ~= nil then
+    if not object(profile.eventPassports) then return false end
+    for key, pass in pairs(profile.eventPassports) do
+      if not object(pass) or not integer(pass.id, 70041010, 70041400) or pass.id % 10 ~= 0
+          or tostring(pass.id) ~= key or pass.tier ~= 1 or pass.start ~= 0
+          or not integer(pass.level, 0, 10) or not integer(pass.exp, 0, 499)
+          or not integer(pass.weekExp, 0, 5000) or (pass.level == 10 and pass.exp ~= 0)
+          or not object(pass.tasks) then return false end
+      local mask = (1 << (pass.level + 1)) - 1
+      if not integer(pass.free, 0, mask) or not integer(pass.paid, 0, mask) then return false end
+      for id, task in pairs(pass.tasks) do
+        if type(id) ~= "string" or not id:match("^%d%d%d%d%d%d%d%d$") or not object(task)
+            or not integer(task.stamp, 0) or not integer(task.value, 0, 0x7fffffff)
+            or type(task.claimed) ~= "boolean" then return false end
+      end
+    end
+  end
+  if state == nil then return true end
   if not object(state) or not integer(state.schema, 1, 1) or not integer(state.start, 0)
       or not integer(state.id, 70040010, 70040280) or state.id % 10 ~= 0
       or not integer(state.tier, 0, 2) or not integer(state.level, 0, 50)
@@ -78,8 +95,37 @@ end
 
 -- A read never initializes or rolls over the stored snapshot. The next
 -- committed operation persists the new cycle only in that slot.
-local function current(profile, now, write)
+-- Archived events share the activity clock. A replay keeps its earned levels
+-- and claims, but daily tasks roll independently. Both tracks are free offline.
+local function eventPass(profile, now, write, shared, requested)
+  local events = shared and shared.festivals
+  local item = events and events.current(profile)
+  local id = item and item.config.pass_port_id
+  if not id or (requested and requested ~= id) then return end
+  local config = TableData.GetConfig(id, "BaseBattlePassport")
+  if not config or config.group_id ~= 2 then return end
+  -- Keep the native progress bar and purchase preview in sync with D415's
+  -- last reward. The first event advertises 15, but both tracks end at 10.
+  if config.level_max > 10 then config.level_max = 10 end
+  local key = tostring(id)
+  local state = profile.eventPassports and profile.eventPassports[key]
+  if not state then
+    state = {id=id, start=0, tier=1, level=0, exp=0, free=0, paid=0, weekExp=0, tasks={}}
+    if write then
+      profile.eventPassports = profile.eventPassports or {}
+      profile.eventPassports[key] = state
+    end
+  end
+  local _, finish = events.period(profile, clock, now)
+  return state, config, finish, item.id
+end
+
+local function current(profile, now, write, shared, requested)
   now = effective(profile, now)
+  if integer(requested, 70041010, 70041400) then
+    local state, config, finish = eventPass(profile, now, write, shared, requested)
+    if state then return state, config, finish end
+  end
   local config, start, finish = phase(profile, now)
   local week = clock:start("week", now)
   local state = profile.passport
@@ -97,7 +143,7 @@ end
 local function tasks(state, config, now, visit)
   for _, group in ipairs(cycles) do
     local stamp = group.kind and math.max(state.start, clock:start(group.kind, now)) or state.start
-    for _, id in ipairs(config[group.ids]) do
+    for _, id in ipairs(config[group.ids] or {}) do
       local row = TableData.GetConfig(id, "BaseTask")
       local key = tostring(id)
       local task = state.tasks[key]
@@ -130,7 +176,7 @@ function Passport.recordDraws(draft, now, amount)
 end
 
 -- Called after actual reservations and grants, in the same draft.
-function Passport.track(draft, now, spent, granted)
+function Passport.track(draft, now, spent, granted, shared)
   local function relevant(list, id)
     for _, change in ipairs(list) do if change.itemId == id then return true end end
   end
@@ -139,16 +185,37 @@ function Passport.track(draft, now, spent, granted)
   end
   if not unlocked(draft) then return true end
   now = effective(draft, now)
-  local state, config = current(draft, now, true)
+  local function progress(state, config)
+    tasks(state, config, now, function(row, task, key)
+      local source = row.task_condition == 400 and spent or row.task_condition == 401 and granted
+      if not source then return end
+      local id = row.task_parameter[2]
+      for _, change in ipairs(source) do
+        if change.itemId == id then advance(state, row, task, key, change.count) end
+      end
+    end)
+  end
+  progress(current(draft, now, true))
+  if relevant(spent, 21000004) then
+    local state, config = eventPass(draft, now, true, shared)
+    if state then progress(state, config) end
+  end
+  return true
+end
+
+function Passport.recordEvent(draft, shared, now, scene, game)
+  if not unlocked(draft) then return end
+  now = effective(draft, now)
+  local state, config, _, activity = eventPass(draft, now, true, shared)
+  if not state then return end
   tasks(state, config, now, function(row, task, key)
-    local source = row.task_condition == 400 and spent or row.task_condition == 401 and granted
-    if not source then return end
-    local id = row.task_parameter[2]
-    for _, change in ipairs(source) do
-      if change.itemId == id then advance(state, row, task, key, change.count) end
+    local kind, arg = row.task_condition, row.task_parameter
+    if (kind == 256 and scene and arg[2] == scene)
+        or (kind == 264 and scene and arg[2] == activity and arg[3] == scene)
+        or (kind == 267 and game and arg[2] == activity and arg[3] == game) then
+      advance(state, row, task, key, 1)
     end
   end)
-  return true
 end
 
 local function tracks(config, state)
@@ -162,16 +229,16 @@ local function tracks(config, state)
   return list
 end
 
-local function info(profile, now, codec)
+local function info(profile, now, codec, shared, id)
   now = effective(profile, now)
-  local state, config, finish = current(profile, now)
+  local state, config, finish = current(profile, now, false, shared, id)
   local result = {passPortId=config.id, endStamp=finish, isUnLock=state.tier > 0,
     lv=state.level, exp=state.exp, expLimit=state.week == clock:start("week", now) and state.weekExp or 0,
     openList=codec.array(), rewards=codec.array(),
     dailyTask=codec.array(), weeklyTask=codec.array(), totalTask=codec.array()}
   for i, track in ipairs(tracks(config, state)) do
     local levels = codec.array()
-    for level = 0, state.level do
+    for level = config.group_id == 2 and 1 or 0, state.level do
       if state[track.field] & (1 << level) ~= 0 then levels[#levels+1] = level end
     end
     result.openList[i] = track.id
@@ -265,20 +332,25 @@ function Passport.bind(replies, profile, write, codec, shared)
   clock = shared.clock
   replies.GetBattlePassInfoReq = function(_, context)
     if not unlocked(profile) then return {info=codec.array()} end
-    return {info={info(profile, context and context.now or clock:now(), codec)}}
+    local now = effective(profile, context and context.now or clock:now())
+    local result = {info(profile, now, codec)}
+    local _, event = eventPass(profile, now, false, shared)
+    if event then result[2] = info(profile, now, codec, shared, event.id) end
+    return {info=result}
   end
 
   write("BattlePassTaskRewardReq", function(draft, request, _, _, now)
     if not unlocked(draft) then return nil, "PASSPORT_LOCKED" end
     now = effective(draft, now)
-    local state, config = current(draft, now, true)
+    local state, config = current(draft, now, true, shared, request.phaseId)
     if request.phaseId ~= config.id then return nil, "PASSPORT_EXPIRED" end
-    if state.level >= config.level_max or state.weekExp >= config.exp_max then return nil, "PASSPORT_LIMIT" end
+    local limit = config.exp_max < 0 and math.maxinteger or config.exp_max
+    if state.level >= config.level_max or state.weekExp >= limit then return nil, "PASSPORT_LIMIT" end
     local gained = 0
     tasks(state, config, now, function(row, task, key, uid)
       if (request.taskUid == 0 or request.taskUid == uid)
           and not task.claimed and task.value >= row.task_parameter[1] then
-        local amount = addExp(state, config, math.min(row.passport_exp, config.exp_max - state.weekExp))
+        local amount = addExp(state, config, math.min(row.passport_exp, limit - state.weekExp))
         if amount > 0 then
           gained, state.weekExp = gained + amount, state.weekExp + amount
           task.claimed, state.tasks[key] = true, task
@@ -286,12 +358,12 @@ function Passport.bind(replies, profile, write, codec, shared)
       end
     end)
     if gained == 0 then return nil, "PASSPORT_EMPTY" end
-    return {exp=gained, info=info(draft, now, codec)}
+    return {exp=gained, info=info(draft, now, codec, shared, config.id)}
   end)
 
   write("BattlePassBuyLevelReq", function(draft, request, _, allocate, now)
     if not unlocked(draft) then return nil, "PASSPORT_LOCKED" end
-    local state, config = current(draft, now, true)
+    local state, config = current(draft, now, true, shared, request.phaseId)
     if request.phaseId ~= config.id then return nil, "PASSPORT_EXPIRED" end
     if not integer(request.buyLevel, 1, config.level_max - state.level) then return nil, "PASSPORT_LIMIT" end
     local costs, rows, target = {}, levels(config), state.level + request.buyLevel
@@ -308,7 +380,7 @@ function Passport.bind(replies, profile, write, codec, shared)
 
   write("BattlePassGetRewardReq", function(draft, request, _, allocate, now)
     if not unlocked(draft) then return nil, "PASSPORT_LOCKED" end
-    local state, config = current(draft, now, true)
+    local state, config = current(draft, now, true, shared, request.phaseId)
     if request.phaseId ~= config.id then return nil, "PASSPORT_EXPIRED" end
     local all = request.rewardAll == true
     if not all and not integer(request.rewardLv, 0, state.level) then return nil, "PASSPORT_EMPTY" end
@@ -320,7 +392,7 @@ function Passport.bind(replies, profile, write, codec, shared)
         for _, row in pairs(TableData.GetTable("BaseBattlePassReward")) do
           if row.pass_id == track.id then rows[row.level] = row end
         end
-        for level = 0, state.level do
+        for level = config.group_id == 2 and 1 or 0, state.level do
           local bit = 1 << level
           if (all or level == request.rewardLv) and state[track.field] & bit == 0 then
             if not rows[level] or not appendItems(grants, rows[level].reward) then return nil, "INVALID_ITEM" end
@@ -335,7 +407,7 @@ function Passport.bind(replies, profile, write, codec, shared)
     if not batch then return nil, reason end
     local goods, code = shared.wallet.rewardTuples(batch)
     if not goods then return nil, code end
-    return {goods=goods, info=info(draft, now, codec)}
+    return {goods=goods, info=info(draft, now, codec, shared, config.id)}
   end)
 end
 

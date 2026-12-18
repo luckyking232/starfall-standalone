@@ -98,9 +98,13 @@ local function tasks(p,item,state,start)
 end
 -- Determine eligibility from this event's own ordered chapter list. A
 -- switch cannot leak another event's completion, story or purchase state.
+local function chapterSpecs(value)
+  -- D415 stores single elite and boss chapter specifications as strings.
+  return type(value)=="string" and {value} or value or {}
+end
 local function nextStage(p,item,group)
   local done=record(p,item).stages
-  for _,spec in ipairs(group) do
+  for _,spec in ipairs(chapterSpecs(group)) do
     local key,pre=spec:match("^(%d+):(%d+)")
     local c=cfg("BaseChapter",tonumber(key))
     if c and (c.type==21 or contains(done,tonumber(pre))) then
@@ -119,7 +123,7 @@ end
 
 local function material(p,item,stage,clock,now)
   local state=record(p,item)
-  for _,spec in ipairs(item.config.cream_chapter_ids or {}) do
+  for _,spec in ipairs(chapterSpecs(item.config.cream_chapter_ids)) do
     local chapter,pre,n=spec:match("^(%d+):(%d+):(%d+)")
     if tonumber(chapter)==stage.chapter_id and contains(state.stages,tonumber(pre))
         and contains(cfg("BaseChapter",stage.chapter_id).stages,stage.id)
@@ -161,6 +165,7 @@ function Festivals.finish(p,stage,row,shared,allocate,now)
   end
   local items,err=shared.rewards.applyTeam(p,shared.rewards.append(stage.cost),grants,shared,allocate,now)
   if not items then return nil,err end
+  if kind==22 and shared.passport then shared.passport.recordEvent(p,shared,now,kind) end
   state.stages=state.stages or shared.json.array()
   row.firstPass=not contains(state.stages,stage.id)
   if row.firstPass then state.stages[#state.stages+1]=stage.id end
@@ -172,15 +177,20 @@ function Festivals.finish(p,stage,row,shared,allocate,now)
   return true
 end
 
+function Festivals.period(p,clock,now)
+  local start=math.min(p.actor.createStamp,now)
+  local days=clock:day(now)-clock:day(start)
+  local first=clock:start("day",now)-(days%21)*86400
+  return first,first+21*86400-1,days
+end
+
 local function stageRow(p,clock,now)
   local item=Festivals.current(p)
   if not item then return end
   local c=item.config
   local state=record(p,item)
-  local start=math.min(p.actor.createStamp,now)
-  local days=clock:day(now)-clock:day(start)
-  local first=clock:start("day",now)-(days%21)*86400
-  local out={baseInfo={activityId=item.id,startStamp=first,endStamp=first+21*86400-1},
+  local first,finish,days=Festivals.period(p,clock,now)
+  local out={baseInfo={activityId=item.id,startStamp=first,endStamp=finish},
     normalChapter={},creamChapter={},bossChapter={},taskList=tasks(p,item,state,first),finishStages=listCopy(state.stages),
     boughtItem=counts(state.bought),signDay=listCopy(state.signed),curDay=math.min(days+1,#signList(item)),
     creamCount=state.day==clock:day(now) and state.used or 0}
@@ -189,7 +199,7 @@ local function stageRow(p,clock,now)
     if id then out.normalChapter[tonumber(id)]=math.min(first+tonumber(offset)*86400,now) end
   end
   for field,rows in pairs({creamChapter=c.cream_chapter_ids,bossChapter=c.boss_chapter_ids}) do
-    for _,spec in ipairs(rows) do
+    for _,spec in ipairs(chapterSpecs(rows)) do
       local id,pre=spec:match("^(%d+):(%d+)")
       if id and contains(state.stages,tonumber(pre)) then out[field][tonumber(id)]=first end
     end
@@ -262,6 +272,7 @@ local function bindGames(r,p,write,json,shared)
     g.high=math.max(g.high or 0,q.point)
     g.total=math.min(2147483647,(g.total or 0)+q.point)
     g.day,g.runs,g.daily=day,today.runs+1,math.min(2147483647,today.daily+q.point)
+    if shared.passport then shared.passport.recordEvent(d,shared,now,nil,config.id) end
     g.records=g.records or json.array()
     table.insert(g.records,1,{stamp=now,point=q.point,counts=q.counts})
     if #g.records>10 then table.remove(g.records) end
