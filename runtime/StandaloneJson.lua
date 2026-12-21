@@ -35,10 +35,17 @@ function Json.decode(input)
     return tonumber(digits, 16)
   end
   local function parseString()
-    local parts = {}
+    local parts
     while true do
       local delimiter = input:find('["\\%z\1-\31]', pos)
       if not delimiter then fail() end
+      -- Most inventory keys and strings contain no escaped characters.
+      if not parts and input:byte(delimiter)==34 then
+        local value=input:sub(pos,delimiter-1)
+        pos=delimiter+1
+        return value
+      end
+      parts=parts or {}
       parts[#parts + 1] = input:sub(pos, delimiter - 1)
       pos = delimiter
       if take('"') then return table.concat(parts) end

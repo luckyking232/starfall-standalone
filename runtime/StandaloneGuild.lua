@@ -409,7 +409,7 @@ local function bindDirectory(replies, p, json)
   replies.GetEmojiReq = replies.GetEmojiReq or function() return {latestEmojiLst={}} end
 end
 
-local function schedule(now)
+local function calendar(now)
   local rows = TableData.GetTable("BaseGuildWar")
   local latest, first, last
   for _, row in pairs(rows) do
@@ -446,6 +446,40 @@ local function schedule(now)
     row = setmetatable({challenge_begin=row.challenge_begin+shift}, {__index=row})
   end
   return r, row
+end
+
+-- Campaign calendar and reward identity stay common even when a player
+-- replays a different roster during the same season.
+local function schedule(now,p,override)
+  local ev,base=calendar(now)
+  local phase=override
+  if phase==nil then phase=p and p.localBossPick and p.localBossPick.war or 0 end
+  if phase==0 or not base then return ev,base end
+  local row=config("BaseGuildWar",51400000+phase)
+  if not row or (phase~=4 and phase~=28 and phase~=29) then return ev,base end
+  if ev.state~=2 then
+    local first=(now+10800)//86400*86400-10800
+    ev.state,ev.startStamp,ev.endStamp=2,first,first+86400
+  end
+  ev.phase=row.phase
+  return ev,setmetatable({challenge_begin=ev.startStamp,challenge_end=ev.endStamp-1},{__index=row})
+end
+function Guild.rotation(p,now)
+  return schedule(now,p)
+end
+function Guild.switchLineup(p,now,id)
+  local w=p.guild and p.guild.war
+  if not w then return end
+  local ev,before=schedule(now,p)
+  local _,after=schedule(now,p,id)
+  if ev.seasonId~=w.id then return end
+  local old,new=tostring(before.chapter_id[1]),tostring(after.chapter_id[1])
+  if old==new then return end
+  local cache=w.otherLineups or {}
+  cache[old]=w.bosses
+  w.bosses=cache[new] or {}
+  cache[new]=nil
+  w.otherLineups=cache
 end
 
 local function registration(write, json)
@@ -567,10 +601,10 @@ local function bindManagement(replies, p, register, json, shared)
     return {}
   end, sync)
   local function command(name, maxRole, action)
-    register(name, maxRole, function(_, req, _, g, me, now)
+    register(name, maxRole, function(draft, req, _, g, me, now)
       local target, idx = locate(g.members, "uin", req.targetUin)
       if g.vote or not target or target.role <= me.role then return nil, "GUILD_NO_PERMISSION" end
-      return action(req, g, target, me, idx, now)
+      return action(req, g, target, me, idx, now, draft)
     end, sync)
   end
   command("OperateGuildViceLeaderReq", LEADER, function(req, g, target)
@@ -583,8 +617,8 @@ local function bindManagement(replies, p, register, json, shared)
     me.role, target.role, target.stamp = MEMBER, LEADER, now
     return {}
   end)
-  command("KickOutGuildMemberReq", VICE, function(_, g, _, _, idx, now)
-    if schedule(now).state == 2 then return nil, "GUILD_WAR_LOCKED" end
+  command("KickOutGuildMemberReq", VICE, function(_, g, _, _, idx, now, draft)
+    if schedule(now,draft).state == 2 then return nil, "GUILD_WAR_LOCKED" end
     table.remove(g.members, idx)
     return {}
   end)
@@ -601,9 +635,9 @@ local function bindManagement(replies, p, register, json, shared)
     g.vote.myVote = req.approve and 1 or 2
     return {impeachInfo=voteInfo(g, now)}
   end, sync)
-  local function leave(_, _, s, g, me, now)
+  local function leave(draft, _, s, g, me, now)
     if g.vote then return nil, "GUILD_NO_PERMISSION" end
-    if schedule(now).state == 2 then return nil, "GUILD_WAR_LOCKED" end
+    if schedule(now,draft).state == 2 then return nil, "GUILD_WAR_LOCKED" end
     if me.role == LEADER then
       local _, index = locate(s.directory, "id", s.current)
       table.remove(s.directory, index)
@@ -646,7 +680,7 @@ end
 -- Campaign state is created lazily on the first successful action of a season.
 -- Querying a calendar, formation or scoreboard never starts a battle.
 local function season(p, now, shared, json)
-  local event, cfg = schedule(math.max(now, p.clock and p.clock.seen or 0))
+  local event, cfg = schedule(math.max(now, p.clock and p.clock.seen or 0),p)
   local g = current(p)
   if not cfg or not g then return event, cfg end
   local w = p.guild.war
@@ -980,7 +1014,7 @@ local function bindFormation(replies, p, write, json, shared)
     if not data.index then
       return shared.teams.formation(draft, req, session, json)
     end
-    local event = schedule(now)
+    local event = schedule(now,draft)
     if req.prepareStoreSceneType ~= 32 or event.state ~= 2 or event.seasonId ~= data.season then
       return nil, "INVALID_FORMATION"
     end
@@ -1096,6 +1130,18 @@ function Guild.recordBattle(p, battle, now, shared, json)
   return result
 end
 
+local function validBosses(bosses,json)
+  if not json.isObject(bosses) then return false end
+  for key, b in pairs(bosses) do
+    if not int(tonumber(key), 1, 5) or not json.isObject(b) or not int(b.round, 1)
+        or not int(b.percent, 0, 100) or not json.isArray(b.states) then return false end
+    for _, state in ipairs(b.states) do
+      if not json.isObject(state) or not int(state.maxHp, 1) or not int(state.hp, 0, state.maxHp) then return false end
+    end
+  end
+  return true
+end
+
 local function validWar(w, p, json)
   if not json.isObject(w) or not int(w.id, 1) or not int(w.count) or not int(w.score, 0, MAX_INT)
       or not int(w.day) or not int(w.daily, 0, w.count) or not int(w.last)
@@ -1132,11 +1178,11 @@ local function validWar(w, p, json)
     if not int(tonumber(key), 1) or not int(level, 1) then return false end
   end
   for key, claimed in pairs(w.claims) do if not int(tonumber(key), 1) or claimed ~= true then return false end end
-  for key, b in pairs(w.bosses) do
-    if not int(tonumber(key), 1, 5) or not json.isObject(b) or not int(b.round, 1)
-        or not int(b.percent, 0, 100) or not json.isArray(b.states) then return false end
-    for _, state in ipairs(b.states) do
-      if not json.isObject(state) or not int(state.maxHp, 1) or not int(state.hp, 0, state.maxHp) then return false end
+  if not validBosses(w.bosses,json) then return false end
+  if w.otherLineups~=nil then
+    if not json.isObject(w.otherLineups) then return false end
+    for id,group in pairs(w.otherLineups) do
+      if not int(tonumber(id),1) or not validBosses(group,json) then return false end
     end
   end
   local seen = {}
@@ -1215,12 +1261,42 @@ function Guild.valid(p, json)
   return true
 end
 
+-- Only the guild map belongs to this adapter. Do not reuse an abyss
+-- coordinate as the player's position on a different map.
+local function bindWarMap(replies,p,write)
+  local function active(profile,id,now)
+    if (id~=75000101 and id~=101) or profile.actor.level<minimum() or not current(profile) then return end
+    local event,row=schedule(math.max(now,profile.clock and profile.clock.seen or 0),profile)
+    if event.state==2 and row and row.map_id==75000101 then return event.seasonId end
+  end
+  replies.GetManorInfoReq=function(req,ctx)
+    local season=active(p,req.mapId,ctx.now)
+    if not season then return nil,"GUILD_WAR_CLOSED" end
+    local map=config("BaseManorMap",75000101)
+    local start=config("BaseManorGrid",map.first_site[1]).coordinate[1]
+    local last=p.guild.warPosition
+    local pos=last and last.season==season and last.coordinate or start
+    return {manorInfo={uin=p.actor.uin,mapId=map.id,mapLevel=1,coordinate=start,
+      guildWarCoordinate=pos,actCoordinates={}},featureSchedules={},allEvents={}}
+  end
+  write("ManorReportPositionReq",function(draft,req,_,_,now)
+    local season=active(draft,req.mapId,now)
+    local pos=req.coordinate
+    if not season or type(pos)~="string" or #pos>15 then return nil,"INVALID_GUILD" end
+    local x,y=pos:match("^(-?%d+):(-?%d+)$")
+    if not x or math.abs(tonumber(x))>512 or math.abs(tonumber(y))>512 then return nil,"INVALID_GUILD" end
+    draft.guild.warPosition={season=season,coordinate=pos}
+    return {}
+  end)
+end
+
 function Guild.bind(replies, p, write, json, shared)
   local register = registration(write, json)
   bindDirectory(replies, p, json)
   bindManagement(replies, p, register, json, shared)
   bindPractice(replies, p)
   bindWar(replies, p, register, json, shared)
+  bindWarMap(replies,p,write)
   bindFormation(replies, p, write, json, shared)
 end
 

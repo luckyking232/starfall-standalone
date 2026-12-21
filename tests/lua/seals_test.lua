@@ -135,6 +135,11 @@ if level==40 then
   flush()
   assert(row().bigSealLevel==15 and count(21000502)==25000-expense)
   assert(count(21000003)==496000-expense)
+  -- Releasing the long press also delivers a click at the old cap.
+  SealService.MainSealLevelUpReq(2,15)
+  flush()
+  assert(row().bigSealLevel==15 and count(21000502)==25000-expense)
+  assert(count(21000003)==496000-expense)
   reject("SealBigLevelupReq",{job=2,toLevel=16})
   SealService.MainSealBreakthroughReq(2)
   flush()

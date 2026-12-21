@@ -57,6 +57,15 @@ for token in options:gmatch("%d+") do
   local up=pool.main_card_ids[1]
   assert(not featured[up] and pool.content[3]:match("^%d+")==tostring(up))
   featured[up]=true
+  local roster,count={},0
+  for star,key in pairs({[5]=3,[4]=6,[3]=9,[2]=11}) do
+    for token in pool.content[key]:gmatch("%d+") do
+      local card=TableData.GetConfig(tonumber(token),"BaseCard")
+      assert(not roster[token] and math.max(2,card.star)==star)
+      roster[token],count=true,count+1
+    end
+  end
+  assert(count==107 and roster["10000154"],count)
   assert(TableData.GetConfig(up,"BaseCard").star==5)
   for i, mode in ipairs(pool.gacha_mode) do
     assert(TableData.GetConfig(mode,"BaseGachaMode").gacha_time==({1,10})[i])
@@ -65,7 +74,7 @@ for token in options:gmatch("%d+") do
   assert(TableData.GetConfig(pool.bottom_up,"BaseGachaBottomUp").bottom_type==201)
   n=n+1
 end
-assert(n==46 and TableData.GetConfig(regular,"BaseGacha").content[3]:match("^10000227:10000224:"))
+assert(n==55 and TableData.GetConfig(regular,"BaseGacha").content[3]:match("^10000227:10000224:"))
 local function row(id)
   for _,p in ipairs(info.poolList) do if p.actId==id or p.poolId==id then return p end end
 end
@@ -89,7 +98,7 @@ local rng=math.random
 math.random=low
 
 if case=="packed-gacha-claimed" then
-  assert(#info.poolList==2 and not info.openList[beginner] and row(act).poolId==other)
+  assert(#info.poolList==5 and not info.openList[beginner] and row(act).poolId==other)
   assert(row(act).isReach==false and row(act).floorCount==0 and row(regular).floorCount==10)
   assert(#records(2)==3 and #records(regular)==1)
   extra(10000131,true)
@@ -97,7 +106,7 @@ if case=="packed-gacha-claimed" then
   math.random=rng
   return
 end
-assert(info.openList[beginner]==-1 and #info.poolList==3)
+assert(info.openList[beginner]==-1 and #info.poolList==6)
 if case=="packed-gacha-restart" then
   assert(row(act).poolId==other and row(act).isReach and info.totalGachaCount[24001012]==3)
   assert(row(regular).floorCount==10 and row(act).floorCount==0)

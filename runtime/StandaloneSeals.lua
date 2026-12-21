@@ -182,6 +182,9 @@ local function improve(p, request, breakthrough, shared, allocate, now, json)
     row.bigSealQuality = row.bigSealQuality+1
   else
     local target = request.toLevel
+    -- Releasing a long press can also fire a click with the old cap as
+    -- target. Acknowledge an already committed cap without a second debit.
+    if target==row.bigSealLevel and target==rank.level_max then return {job=row.job} end
     if not positive(target) or target <= row.bigSealLevel then return nil, INVALID end
     if target > rank.level_max then return nil, "SEAL_LEVEL_MAX" end
     -- A long press sends one target. Each step pays the current row,
@@ -222,6 +225,141 @@ function Seals.publish(p, name, change)
   elseif change and open(p,10212) then refreshBag() end
 end
 
+local function panelOpen()
+  local window=package.loaded.SealWindow or SealWindow
+  return UIMgr and UIMgr.IsWindowOpen and WinResConfig and WinResConfig.SealWindow
+    and UIMgr:IsWindowOpen(WinResConfig.SealWindow.name) and window and window.OnShown and window
+end
+
+local function captured(fn, key)
+  if type(fn)~="function" or not debug or not debug.getupvalue then return end
+  for i=1,32 do
+    local name,value=debug.getupvalue(fn,i)
+    if not name then return end
+    if name==key then return value,i end
+  end
+end
+
+-- D415 OnShown only repaints when returning from another window. Use the
+-- two native refresh functions of the current tab after the hold finishes.
+local function redraw()
+  local window=panelOpen()
+  if not window then return end
+  local _,wait=captured(window.OnClose,"waitMsg")
+  if wait and debug.setupvalue then debug.setupvalue(window.OnClose,wait,false) end
+  -- Setting the bar value cancels an unfinished tween without firing
+  -- OnComplete. Drop its old reference so the next tap can animate.
+  local _,tween=captured(window.OnClose,"levelUpTweener")
+  if tween and debug.setupvalue then debug.setupvalue(window.OnClose,tween,nil) end
+  local selectTab=captured(window.OnShown,"SelectTab")
+  local tab=captured(selectTab,"selectedTabIndex")
+  local panel=captured(selectTab,"RefreshMainSealPanel")
+  local stats=captured(selectTab,"RefreshAttributeAdditions")
+  if tab and panel and stats then
+    local subtab=captured(selectTab,"selectedMainSealTabIndex")
+    panel(tab,subtab)
+    stats(tab)
+  else
+    window.OnShown()
+  end
+end
+
+-- The D415 hold gesture already animates every 125 ms. Its response
+-- differs from the single-tap response: only the hold has these two
+-- captured locals. Never defer a tap, a retry, or a headless request.
+local function holdState(callback)
+  if not panelOpen() or type(callback)~="function" or not debug or
+      not debug.getupvalue or not debug.setupvalue then return end
+  local _,wait=captured(callback,"waitMsg")
+  return captured(callback,"upvalueTargetLevel") and wait
+end
+
+-- A normal tap can also arrive just as the last hold animation ends.
+-- Its stock callback silently returns when the old tween still exists.
+function Seals.needsRefresh(callback,request)
+  local window=panelOpen()
+  if not window or not debug or not debug.setupvalue or not captured(callback,"waitMsg") then return end
+  return captured(callback,"threshold")==request.toLevel or captured(window.OnClose,"levelUpTweener")
+end
+
+Seals.redraw=redraw
+
+local function touching()
+  return CS.UnityEngine.Input.touchCount>0
+end
+
+local function finishAfterRelease(session,pending,target,attempt)
+  if session.sealHold~=pending or pending.level~=target then return end
+  -- A slow first frame can exceed the interval between two hold events.
+  -- Never split a live gesture for that reason. Keep a bounded fallback
+  -- for a lost touch-end or a second finger left on the screen.
+  local ok,down=pcall(touching)
+  if ok and down and attempt<8 then
+    LeanTween.delayedCall(0.08,function() finishAfterRelease(session,pending,target,attempt+1) end)
+  else
+    Seals.flushHold(session)
+  end
+end
+
+-- One pending target belongs to one login session. Only the client-side
+-- meter moves during a hold. The ordinary transaction still validates the
+-- complete level range and withdraws the exact combined cost on release.
+function Seals.flushHold(session)
+  local pending=session and session.sealHold
+  if not pending then return end
+  session.sealHold=nil
+  if session:isCurrent() then pending.send(pending.job,pending.level) end
+end
+
+function Seals.hold(session,request,callback,send)
+  local wait=holdState(callback)
+  if not wait or not SealData or not SealData.GetEquippedSealsInfoByJob or
+      not ActorData or not ActorData.GetItemCount or not positive(request.toLevel) then return end
+  local job,target=request.job,request.toLevel
+  local config=jobConfig(job)
+  local row=config and SealData.GetEquippedSealsInfoByJob(job)
+  local rank=row and growth(config,row.bigSealQuality,"BaseSealBigQualityUp")
+  if not rank or target>rank.level_max then return end
+  local pending=session.sealHold
+  if pending and pending.job~=job then Seals.flushHold(session);pending=nil end
+  local from=pending and pending.level or row.bigSealLevel
+  if target<=from then
+    debug.setupvalue(callback,wait,false)
+    return true
+  end
+  local costs,totals={},{}
+  for level=from,target-1 do
+    if not appendCosts(costs,growth(config,level,"BaseSealBigLevelUp")) then return end
+  end
+  for _,v in ipairs(costs) do
+    local id=v.itemId
+    totals[id]=(totals[id] or 0)+v.count
+    if totals[id]+(pending and pending.costs[id] or 0)>ActorData.GetItemCount(id) then
+      debug.setupvalue(callback,wait,false)
+      Seals.flushHold(session)
+      FloatTipsUtil.ShowWarnTips("刻印升级材料不足")
+      LeanTween.delayedCall(0.16,function()
+        if session:isCurrent() and not session.sealHold then redraw() end
+      end)
+      return true
+    end
+  end
+  pending=pending or {job=job,costs={},send=send}
+  for id,value in pairs(totals) do pending.costs[id]=(pending.costs[id] or 0)+value end
+  session.sealHold=pending
+  pending.level=target
+  row.bigSealLevel=target
+  if target==rank.level_max then
+    Seals.flushHold(session)
+  else
+    debug.setupvalue(callback,wait,false)
+    LeanTween.delayedCall(0.23,function()
+      finishAfterRelease(session,pending,target,0)
+    end)
+  end
+  return true
+end
+
 function Seals.rejected(name, session)
   if not requests[name] then return end
   local saved = session and session:read()
@@ -235,8 +373,7 @@ function Seals.rejected(name, session)
       SealSynthesisWindow.UpdateInfo()
     end
   elseif name == "SealBigLevelupReq" or name == "SealBigQualityUpReq" then
-    local window = WinResConfig.SealWindow
-    if window and UIMgr:IsWindowOpen(window.name) and CloseWindow then CloseWindow(window.name) end
+    redraw()
   end
 end
 

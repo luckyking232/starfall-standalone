@@ -61,12 +61,20 @@ end
 
 -- The two standard PvE modes share live battle setup, validation and replay
 -- protection. Their progression and reward policies remain separate.
-local function current(p, req, now, shared)
+local function current(p, req, now, shared, session)
   if shared.towers and shared.towers.supports(req.sceneType) then
     return shared.towers.current(p,req,now,shared)
   end
   if shared.dungeons and shared.dungeons.supports(req.sceneType) then
     return shared.dungeons.current(p, req, now)
+  end
+  if shared.activities and shared.activities.supports(req.sceneType) then
+    local id=req.stageId
+    local stage=math.type(id)=="integer" and id>0 and TableData.GetConfig(id,"BaseStage",true)
+    if not stage or stage.chapter_type~=req.sceneType or (p.clock and now<p.clock.seen) then
+      return nil,INVALID
+    end
+    return shared.activities.checkStage(p,req,stage,session,shared,now)
   end
   if req.sceneType ~= ProtoEnum.SCENE_TYPE.MAIN_LINE then return nil, "BATTLE_UNAVAILABLE" end
   local scene = p.scenes[1]
@@ -105,7 +113,7 @@ local function finished(p, stage)
 end
 
 local function start(p, req, session, allocate, now, shared, json)
-  local stage, code = current(p, req, now, shared)
+  local stage, code = current(p, req, now, shared, session)
   if not stage then return nil, code end
   if req.sceneType==10 and shared.towers then
     return shared.towers.start(p,req,session,allocate,now,shared,json)
@@ -113,19 +121,24 @@ local function start(p, req, session, allocate, now, shared, json)
   if stage.type ~= 1 or req.simulate or req.quickBattle or session.guildPrepare
       or session.prepareStage ~= stage.id or session.prepareMap ~= stage.map_id
       or not stage.monster_group_list or #stage.monster_group_list ~= 1 then return nil, INVALID end
-  local freeTower = req.sceneType == 2 and not stage.cost
+  local freeTower = (req.sceneType == 2 or shared.activities and shared.activities.supports(req.sceneType)) and not stage.cost
   if not freeTower and not shared.wallet.check(p, shared.rewards.append(stage.cost or {}), shared, now) then
     return nil, "ITEM_NOT_ENOUGH"
   end
   local valid, reason = shared.teams.formation(p, req, session, json)
   if not valid then return nil, reason end
-  local init = shared.battle.initialize(p, p.cards, p.commonFormation, stage, req.sceneType,
+  local formation=p.commonFormation
+  if stage.chapter_type==9 then formation=p.rogue.run.formation end
+  local init = shared.battle.initialize(p, p.cards, formation, stage, req.sceneType,
     false, allocate, shared, json)
   if not init then return nil, INVALID end
   -- The recorded mainline preparations all select BaseBurst[1001] for the
   -- player. A missing ID leaves the original scene without a burst meter.
-  init.actorLeft.burstId = 1001
-  return {init=init, stamp=now}
+  init.actorLeft.burstId = init.actorLeft.burstId or 1001
+  if stage.chapter_type==9 and not shared.rogue.init(p,init) then return nil,"ROGUE_INVALID" end
+  local eventId=stage.chapter_type==31 and session.manorEvent or nil
+  if eventId then init.extData=req.extData or tostring(eventId) end
+  return {init=init, stamp=now, eventId=eventId}
 end
 
 local function advance(p, stage, row, index, result, allocate, now, shared, json)
@@ -222,7 +235,7 @@ function Mainline.bind(replies, profile, write, json, shared)
   -- object graph is never part of a JSON request or a source of rewards.
   local incoming
   write("ChallengeStageReq", function(p, key, session, allocate, now)
-    local stage, reason, base, index = current(p, key, now, shared)
+    local stage, reason, base, index = current(p, key, now, shared, session)
     if not stage then return nil, reason end
     local row = {sceneType=key.sceneType, stageId=stage.id, currentChapter=stage.chapter_id}
     if stage.type == 3 then
@@ -233,7 +246,7 @@ function Mainline.bind(replies, profile, write, json, shared)
     else
       local active = stage.type == 1 and session.mainBattle
       if not active or active.init.simulate or active.stamp > now or active.init.seqId ~= key.seqId
-          or active.init.stageId ~= stage.id or BattleMgr and BattleMgr.isPlotBattle then return nil, INVALID end
+          or active.init.stageId ~= stage.id or active.init.sceneType ~= key.sceneType or BattleMgr and BattleMgr.isPlotBattle then return nil, INVALID end
       local result, won = shared.battle.resolve(active, incoming, json)
       if not result then return nil, INVALID end
       if key.sceneType==10 and shared.towers then
@@ -241,9 +254,18 @@ function Mainline.bind(replies, profile, write, json, shared)
         if not ok then return nil,err end
       end
       row.win, row.init, row.data = won, active.init, {}
+      row.aborted=key.abort
+      row.rogueHp=result.rogueHp
+      if stage.chapter_type==8 and not key.abort then
+        row.frostScore=math.floor((BattleData.totalKillScore or 0)+(BattleData.totalDamageScore or 0))
+        row.frostLayer=math.floor(BattleData.addBuffTotalCount or 0)
+      end
       for k,v in pairs(incoming.battleData) do if k ~= "initData" then row.data[k] = v end end
     end
-    if row.win then
+    if shared.activities and shared.activities.supports(key.sceneType) then
+      local ok,failure=shared.activities.finishStage(p,stage,row,session.mainBattle,shared,allocate,now)
+      if not ok then return nil,failure end
+    elseif row.win then
       local ok, failure
       if key.sceneType == ProtoEnum.SCENE_TYPE.MAIN_LINE then
         ok, failure = advance(p, stage, base, index, row, allocate, now, shared, json)
@@ -256,8 +278,8 @@ function Mainline.bind(replies, profile, write, json, shared)
     end
     row.level, row.exp = p.actor.level, p.actor.exp
     return row
-  end, nil, function(r)
-    return {stageId=r.stageId, sceneType=r.sceneType, win=r.win, firstPass=r.firstPass or false,
+  end, nil, function(r,d)
+    return {extData=r.rogue and shared.rogue.result(d,shared) or nil,stageId=r.stageId, sceneType=r.sceneType, win=r.win, firstPass=r.firstPass or false,
       info=r.info, currentChapter=r.currentChapter, level=r.level, exp=r.exp,
       FirstItemDrops=r.FirstItemDrops or {}, itemDrops=r.itemDrops or {}, activityDrops={},
       battleData=r.init and shared.battle.complete(r) or nil}

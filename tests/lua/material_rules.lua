@@ -54,6 +54,7 @@ local function sweep(id)
     end
   end
   d.bind(h,p,write,json,shared)
+  require("StandaloneActivities").bind(h,p,write,json,shared)
   return h.SweepStageReq({stageId=id})
 end
 assert(not open(50130101,11) and not sweep(50130101))

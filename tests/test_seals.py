@@ -49,3 +49,12 @@ def test_seal_growth_curves_and_persisted_validation():
     )
     assert run.returncode == 0, run.stdout + run.stderr
     assert "SEAL_CURVES_OK" in run.stdout
+
+
+def test_main_seal_continuous_press():
+    run = subprocess.run(
+        [lua_command(), "tests/lua/seal_hold_test.lua", str(REFERENCE_ROOT)],
+        cwd=ROOT, capture_output=True, timeout=30, encoding="utf-8", errors="replace",
+    )
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "SEAL_HOLD_OK" in run.stdout

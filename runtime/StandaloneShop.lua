@@ -86,15 +86,25 @@ local function shelf(profile, kind, clock, now)
   for _,entry in pairs(TableData.GetTable("BaseShop")) do
     if entry.type == kind then shop = entry break end
   end
-  -- The two manor shops are part of the separate Abyss progression.
-  if not shop or not (shop.show_type == 1 or kind == 5 or kind == 6)
+  local manor = kind == 3 or kind == 4
+  if manor and level < TableData.GetConfig(10104,"BaseFeature").level then return view,available end
+  if not shop or not (shop.show_type == 1 or manor or kind == 5 or kind == 6)
       or not unlocked(shop,level) or level < TableData.GetConfig(10107,"BaseFeature").level then
     return view, available
   end
   for _,grid in pairs(TableData.GetTable("BaseShopGrid")) do
     if grid.shop_type == kind then rows[#rows+1] = grid end
   end
-  local start,finish,index,rotation = schedule(rows,clock,now)
+  local start,finish,index,rotation
+  if manor then
+    -- The live manor epoch is unavailable. Use the same local week as
+    -- exploration. Type 4 has permanent stock. Never infer missing prices.
+    start = kind == 3 and clock:start("week",now) or 0
+    finish = kind == 3 and clock:nextBoundary("week",now) or 0
+    rotation = {}
+  else
+    start,finish,index,rotation = schedule(rows,clock,now)
+  end
   if not start then return view,available end
   -- No rerolls. Every sellable D415 grid has exactly one 100% pool.
   for _,pool in pairs(TableData.GetTable("BaseShopPool")) do
@@ -109,7 +119,9 @@ local function shelf(profile, kind, clock, now)
   for _,grid in ipairs(rows) do
     local pool, date = pools[grid.id],rotation[grid.id]
     local record = profile.shop and profile.shop.purchases[tostring(grid.id)]
-    if pool and pool.prob == 10000 and pool.sell_price and (not date or date == index)
+    local active = not manor or (kind == 4 and grid.reset_type == 0)
+        or (kind == 3 and grid.reset_type == 1 and now >= start + math.max(0,(grid.unlock_day or 1)-1)*86400)
+    if active and pool and pool.prob == 10000 and pool.sell_price and (not date or date == index)
         and unlocked(grid,level) and unlocked(pool,level) and (not record or record.period <= start) then
       local bought = record and record.period == start and record.count or 0
       view.goods[#view.goods+1] = {gridId=grid.id, goodsId=pool.id, boughtNum=bought,
