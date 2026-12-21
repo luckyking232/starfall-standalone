@@ -177,4 +177,72 @@ assert(not Passport.valid(bad, json), "the active phase cannot own an archive co
 bad.passportArchive = clone({})
 assert(Passport.valid(bad, json))
 
+-- 8. A manual run of next month's automatic phase may still be live at
+-- rollover or may expire exactly on the boundary. Reopen the slot before
+-- the first read, and again after the first write has consumed the archive.
+local function restart()
+  store = assert(require("PackedStore").new(root, json, seed, nil, validate))
+  snapshot = assert(store:beginSession(assert(store:load()).revision, now))
+end
+local function pick(id) send("PassportSelectPhase", {phaseId=id}) end
+local day, duration = 86400, Passport.periodDays * 86400
+local first, second = 70040280, 70040270
+local claim = {phaseId=second, rewardAll=true}
+local silver, black, upgrade = 25000379, 25000380, 25000381
+for round, offset in ipairs({0, 14}) do
+  local start = Passport.replayFrom + round * 28 * duration
+  now = start
+  send("BattlePassGetRewardReq", {phaseId=first, rewardAll=true})
+  now = start + offset * day
+  pick(second)
+  send("PurchaseBuyReq", {id=silver})
+  send("BattlePassGetRewardReq", claim)
+  pick(first)
+  assert(archive()[tostring(second)].free == 1 and archive()[tostring(second)].paid == 1)
+  now = start + duration
+  restart()
+  local live = offset > 0
+  local expectedStart = live and start + offset * day or now
+  local current = info()
+  assert(current.passPortId == second and current.endStamp == expectedStart + duration)
+  assert(current.isUnLock == live)
+  local row = Passport.catalog(snapshot.profile, now)[2]
+  assert(row.active and row.finish == current.endStamp and (row.level ~= nil) == live)
+  assert((send("PurchaseGetReq").limitRecord[silver] == 1) == live)
+  assert(passport().id == first and archive()[tostring(second)], "reads cannot consume the archive")
+  if live then
+    send("BattlePassGetRewardReq", claim, "PASSPORT_EMPTY")
+    send("PurchaseBuyReq", {id=silver}, "PURCHASE_LIMIT")
+    change(function(p) Passport.recordDraws(p, now, 1); return {} end)
+  else
+    send("BattlePassGetRewardReq", claim)
+  end
+  restart()
+  assert(passport().id == second and passport().start == expectedStart)
+  assert(not archive()[tostring(second)] and passport().free == 1)
+  assert(passport().paid == (live and 1 or 0))
+  send("BattlePassGetRewardReq", claim, "PASSPORT_EMPTY")
+  if live then
+    -- 9. Buy an upgrade after the automatic start. Its timestamp lies
+    -- inside BOTH runs, but it must not exclude a new black pass later.
+    now = now + day
+    send("PurchaseBuyReq", {id=upgrade})
+    assert(send("PurchaseGetReq").limitRecord[upgrade] == 1)
+    now = expectedStart + duration
+    restart()
+    assert(info().passPortId == second and not info().isUnLock)
+    local limits = send("PurchaseGetReq").limitRecord
+    assert(not limits[silver] and not limits[upgrade])
+    send("PurchaseBuyReq", {id=black})
+    send("PurchaseBuyReq", {id=black}, "PURCHASE_LIMIT")
+    -- Purchases saved by the original automatic-only version have no
+    -- explicit run key. Keep their limits until the automatic phase ends.
+    change(function(p) p.purchase.products[tostring(black)].passStart = nil; return {} end)
+    restart()
+    send("PurchaseBuyReq", {id=black}, "PURCHASE_LIMIT")
+    now = start + 2 * duration
+    assert(not send("PurchaseGetReq").limitRecord[black])
+  end
+end
+
 print("PASSPORT_SELECT_OK")

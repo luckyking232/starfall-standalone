@@ -98,23 +98,30 @@ local function alive(state, at, duration)
   return state.start <= at and at < state.start + duration
 end
 
-function Passport.period(profile, now)
+-- Resolve the automatic target through the archive as well. Until the next
+-- commit, a live archived phase is the source for all reads, including shop
+-- dates and claim masks. An expired snapshot never extends its own season.
+local function phase(profile, now)
   local duration = Passport.periodDays * 86400
   local at = effective(profile, now)
   local state = profile.passport
   if alive(state, at, duration) then
-    return state.start, state.start + duration
+    return phaseById(state.id), state.start, state.start + duration, state
   end
   local index = (at - Passport.replayFrom) // duration
+  local list = allPhases()
+  local config = list[index % #list + 1]
+  local saved = profile.passportArchive and profile.passportArchive[tostring(config.id)]
+  if alive(saved, at, duration) and saved.id == config.id then
+    return config, saved.start, saved.start + duration, saved
+  end
   local start = Passport.replayFrom + index * duration
-  return start, start + duration, index
+  return config, start, start + duration, nil, index
 end
 
-local function phase(profile, now)
-  local start, finish, index = Passport.period(profile, now)
-  if index == nil then return phaseById(profile.passport.id), start, finish end
-  local list = allPhases()
-  return list[index % #list + 1], start, finish
+function Passport.period(profile, now)
+  local _, start, finish, _, index = phase(profile, now)
+  return start, finish, index
 end
 
 function Passport.isActive(id, profile, now)
@@ -125,14 +132,18 @@ end
 -- committed operation persists the new cycle only in that slot.
 local function current(profile, now, write)
   now = effective(profile, now)
-  local config, start, finish = phase(profile, now)
+  local config, start, finish, state = phase(profile, now)
   local week = clock:start("week", now)
-  local state = profile.passport
-  if not state or state.id ~= config.id or state.start ~= start then
+  if not state then
     state = {schema=1, id=config.id, start=start, tier=0, level=0, exp=0, free=0, paid=0,
       week=week, weekExp=0, tasks={}}
   end
   if write then
+    local archive = profile.passportArchive
+    if archive then
+      archive[tostring(config.id)] = nil
+      if not next(archive) then profile.passportArchive = nil end
+    end
     if state.week ~= week then state.week, state.weekExp = week, 0 end
     profile.passport = state
   end
@@ -153,16 +164,15 @@ function Passport.catalog(profile, now)
   local at = effective(profile, now)
   -- A save without a snapshot still has an automatic phase. Mark that row as
   -- current and use its schedule so the picker matches GetBattlePassInfoRsp.
-  local config, start = phase(profile, now)
+  local config, _, activeFinish, active = phase(profile, now)
   local activeId = config and config.id or nil
   local archive = profile.passportArchive or {}
   local list = {}
   for _, row in ipairs(allPhases()) do
     local level, finish
     if row.id == activeId then
-      finish = start + duration
-      local state = profile.passport
-      if alive(state, at, duration) and state.id == row.id then level = state.level end
+      finish = activeFinish
+      if active then level = active.level end
     else
       local state = archive[tostring(row.id)]
       if state and alive(state, at, duration) and state.id == row.id then
