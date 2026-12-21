@@ -9,72 +9,13 @@ local sprites = {
   ["ShopPic:ShopPicOneYuan_1000"]  = {0,562,1028,560,false},
 }
 
--- The passport picker reuses the save-manager palette and font so the overlay
--- looks like one local UI and needs no extra FairyGUI package.
-local ink, surface, line = 0x101B2C, 0x19293E, 0x38485C
-local ivory, muted, gold, danger = 0xF3F2EA, 0xB3C3D5, 0xF0D095, 0xFFAAA5
+local UI = require("StandaloneTheme")
+local line, ivory, muted, gold = UI.line, UI.ivory, UI.muted, UI.gold
+local container, block, text, button = UI.container, UI.block, UI.text, UI.button
 local PW, PH, PAGE = 760, 560, 7
 local picker = {layer=nil, parent=nil, page=1, selected=nil, rows=nil, shared=nil, trace=nil}
 local entryButton, entryShared, entryTrace
 local uiHook, uiShared, uiTrace, uiPatched
-
-local function color(hex, opacity)
-  return CS.UnityEngine.Color((hex // 65536) / 255, (hex // 256 % 256) / 255, (hex % 256) / 255, opacity or 1)
-end
-
-local function place(parent, item, x, y, w, h)
-  item:SetSize(w, h)
-  item:SetXY(x, y)
-  parent:AddChild(item)
-  return item
-end
-
-local function container(parent, name, x, y, w, h)
-  local item = CS.FairyGUI.GComponent()
-  item.name, item.opaque = name, true
-  return place(parent, item, x, y, w, h)
-end
-
-local function block(parent, x, y, w, h, shade, opacity)
-  local gui = CS.FairyGUI
-  local item = gui.UIObjectFactory.NewObject(gui.ObjectType.Graph)
-  local tint = color(shade, opacity)
-  item.touchable = false
-  item:DrawRect(w, h, 0, tint, tint)
-  return place(parent, item, x, y, w, h)
-end
-
-local function text(parent, value, x, y, w, h, size, shade, align)
-  local gui = CS.FairyGUI
-  local item = gui.UIObjectFactory.NewObject(gui.ObjectType.Text)
-  item.autoSize = gui.AutoSizeType.None
-  item.align = gui.AlignType[align or "Left"]
-  item.verticalAlign = gui.VertAlignType.Middle
-  local format = item.textFormat
-  format.font, format.size = "SOURCEHANSANSSC-NORMAL-2", size
-  item.textFormat = format
-  item.color = color(shade)
-  item.touchable = false
-  item.singleLine = true
-  item.text = tostring(value)
-  return place(parent, item, x, y, w, h)
-end
-
-local function button(parent, name, title, x, y, w, h, click, style)
-  local item = container(parent, name, x, y, w, h)
-  local accent = style == "primary" and gold or style == "danger" and danger or ivory
-  local filled = style == "primary"
-  block(item, 0, 0, w, h, filled and gold or line)
-  if not filled then block(item, 1, 1, w - 2, h - 2, surface) end
-  text(item, title, 4, 0, w - 8, h, h >= 54 and 23 or 19, filled and ink or accent, "Center")
-  item.onClick:Set(function() click(name) end)
-  return item
-end
-
-local function diamond(parent, x, y, size, shade)
-  local mark = block(parent, x, y, size, size, shade)
-  mark.rotation = 45
-end
 
 local function hint(message)
   if FloatTipsUtil and FloatTipsUtil.ShowWarnTips then FloatTipsUtil.ShowWarnTips(message) end
@@ -160,16 +101,14 @@ renderPicker = function()
   local layer = container(parent, "passport-picker", 0, 0, w, h)
   picker.layer = layer
   layer.sortingOrder = 12000
-  block(layer, 0, 0, w, h, 0x040C19, .68)
+  block(layer, 0, 0, w, h, 0x070607, .68)
   local panel = container(layer, "passport-card", (w - PW * scale) / 2, (h - PH * scale) / 2, PW, PH)
   panel:SetScale(scale, scale)
-  block(panel, 0, 0, PW, PH, line)
-  block(panel, 1, 1, PW - 2, PH - 2, ink)
+  UI.panel(panel,PW,PH)
+  UI.heading(panel,34,16,342)
   block(panel, 30, 84, 700, 1, line)
-  block(panel, 30, 84, 128, 2, gold)
-  diamond(panel, 48, 30, 15, gold)
-  text(panel, "选择凭证期次", 76, 12, 380, 54, 28, ivory)
-  text(panel, "每期独立保存进度 · 选定后 42 天", 76, 50, 480, 26, 15, muted)
+  text(panel, "选择凭证期次", 52, 6, 380, 54, 28, ivory)
+  text(panel, "每期独立保存进度 · 选定后 42 天", 52, 50, 480, 26, 15, muted)
   button(panel, "close", "×", PW - 76, 18, 46, 44, function() closePicker() end)
   local now = shared.clock and shared.clock:now() or os.time()
   local start = (picker.page - 1) * PAGE
@@ -178,8 +117,7 @@ renderPicker = function()
     if not row then break end
     local chosen = row.id == picker.selected
     local entry = container(panel, "phase-" .. row.id, 30, 92 + (offset - 1) * 54, 700, 48)
-    block(entry, 0, 0, 700, 48, chosen and 0x30435A or surface)
-    if chosen then block(entry, 0, 0, 4, 48, gold) end
+    UI.row(entry,700,48,chosen)
     text(entry, row.name, 14, 0, 420, 28, 20, chosen and gold or ivory)
     local note = "期号 " .. row.id
     if row.finish then

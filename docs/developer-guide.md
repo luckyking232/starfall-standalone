@@ -8,7 +8,7 @@
 
 ## 1. 先确认要复现的版本
 
-本文按底包分仓后的布局构建原主页版本。主仓库保存原 APK 的程序和重建信息，`resources/game` 子模块保存原包资源及冻结增量。复现固定版本时，以[分仓验收记录](base-program-migration-acceptance.md)中的源码提交或公开标签为起点，并检出该提交记录的子模块。
+当前正式 APK 集成离线游玩、存档文件导入导出和玩家授权的在线导入。主仓库保存原 APK 的程序和重建信息，`resources/game` 子模块保存原包资源及冻结增量。复现某次构建时，检出对应的源码提交及其记录的子模块，同时核对[固定的 XL 登录源码树](build.md#在线导入组件的固定源码)。
 
 | 项目 | 固定输入及构建核对值 |
 | --- | --- |
@@ -16,11 +16,11 @@
 | 资源清单 | `resources/game/inventory.json`，schema 3，20,918 个输入 / 4,183,843,149 字节，SHA-256 `47bd9644b22a694f1f594dfe1a49d259252a9907c22c943c9a84b0402a081fc9` |
 | 资源版本 | 快照 `134405862109014364`，目录 `134406862109014366` / `A162.D416.O170.V6` |
 | 官方底包 | 1,703,386,193 字节；SHA-256 `ab9a6977a701aa6e7c4bef8777d47f0dde18910cfff21d8bc88c73908cdeb7ad` |
-| 未签名单机 APK | 4,194,644,518 字节；SHA-256 `3adafd68fd9377baff4e19ca9249b0f59f07e0170678fc3ca4953964ebb6079a` |
+| XL 登录组件 | `xl_gacha_android/src/cn/starfall/gacha/local` 的 Git 树 `5560ce4533c842b4848858fca4e63b932f675185` |
 | 应用身份 | `dev.fallstar.standalone`，桌面名称「星落单机版」 |
-| 当前功能 | 本地账号、原版主页、成员列表、初始角色详情及返回／主页／快捷菜单 |
+| 存档 | [本地管理与文件备份](save-manager.md)、[在线导入](save-import.md) |
 
-新账号为 UID 10001「单机玩家」，账号和初始成员均为 1 级。进度与收益见[旅程与团队成长](mainline.md)。上表的 APK 身份用于比较分仓构建与前序验收产物，实际验证范围见[分仓验收记录](base-program-migration-acceptance.md)。
+新账号为 UID 10001「单机玩家」，账号和初始成员均为 1 级。进度与收益见[旅程与团队成长](mainline.md)。表中的官方底包散列用于校验构建输入。历史未签名产物的散列和验证范围见[分仓验收记录](base-program-migration-acceptance.md)。
 
 已签名的 `0e499a…` 在分仓前的目录化验收中完成 MuMu 断网首次准备、主页／成员／初始详情、原导航实点、断网冷启与业务档案核对。其源码、资源和设备范围见[目录化接入验收](directory-base-acceptance.md)，更早的设备记录见[原主页验收](standalone-home-acceptance.md)。自己生成的新签名包，应按第 8 节记录自己的设备结果。
 
@@ -36,7 +36,7 @@
 | Python | CPython **3.13**；基线实测 **3.13.5** | [Python 3.13.5](https://www.python.org/downloads/release/python-3135/)，Windows 选择与本机架构匹配的安装器 |
 | Lua | **5.4**；基线实测 **5.4.8**，用于 Lua 回归 | [LuaBinaries 下载](https://luabinaries.sourceforge.net/download.html)，Windows x64 选择 `lua-5.4.8_Win64_bin.zip`；不要误用页面上的 5.5 包 |
 | JDK | **17**，提供 `java`、`javac`、`keytool` | [Temurin JDK 17](https://adoptium.net/temurin/releases/?version=17) 等 JDK 17 发行版 |
-| Android SDK | **Build Tools 35.0.0**；完整回归另需 **Platform 35**；安装设备需 **Platform-Tools** | [Android Studio](https://developer.android.com/studio) 的 SDK Manager |
+| Android SDK | 正式打包需 **Build Tools 35.0.0** 和 **Platform 35**。安装设备需 **Platform-Tools** | [Android Studio](https://developer.android.com/studio) 的 SDK Manager |
 | LLVM | `clang`、`ld.lld`、`llvm-readelf`；仅完整回归中的历史原生宿主测试需要，基线实测 Clang **23.1.4** | 基线使用 [llvm-mingw 20261020](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261020) 的 Windows x64 UCRT 包；解压后将 `bin` 放入 PATH，确认含这三个程序 |
 | MuMu 或 Android 测试设备 | 安装和实际界面／断网验收 | MuMu 需开启 ADB；使用兼容原客户端的设备环境 |
 | GitHub 账号 | 推送分支、提交 PR 时使用 | 公开仓库克隆阶段可以不登录 |
@@ -47,16 +47,12 @@
 
 ## 3. 克隆源码并拉取对应资源
 
-以下示例克隆源码并检出[分仓验收记录](base-program-migration-acceptance.md)对应的固定标签，再同步该版本记录的资源。若要构建当前 `main`，跳过获取标签和 detached 检出的四行，直接同步 `main` 记录的子模块。
+以下示例克隆主仓库默认分支并同步该版本记录的资源。复现指定版本时，在同步子模块前执行 `git switch --detach <源码提交>`。
 
 ```powershell
 git clone https://github.com/luckyking232/starfall-standalone.git
 if ($LASTEXITCODE) { throw 'source clone failed' }
 Set-Location starfall-standalone -ErrorAction Stop
-git fetch origin tag base-split-baseline-2026-12-12
-if ($LASTEXITCODE) { throw 'baseline tag fetch failed' }
-git switch --detach base-split-baseline-2026-12-12
-if ($LASTEXITCODE) { throw 'baseline checkout failed' }
 git rev-parse HEAD
 git submodule sync --recursive
 git submodule update --init --recursive --depth 1
@@ -68,7 +64,7 @@ git submodule status resources/game
 
 两条资源提交查询应输出相同 SHA。`git submodule status` 正常行以空格开头，`-` 表示尚未初始化，`+` 表示工作树版本与主仓库记录不同。先处理版本差异，再准备资源。
 
-固定复现使用 detached HEAD。留存本次实际的主仓库和子模块 SHA，后面的开发步骤仍从最新 `test` 创建功能分支。要复现分仓前的 schema 2 版本，按[历史固定标签的检出命令](directory-base-acceptance.md#固定复现基线)切换后使用该快照内的构建文档。
+按[固定源码准备步骤](build.md#在线导入组件的固定源码)准备 XL 克隆，默认位置 `../XL`。留存本次实际的主仓库和子模块 SHA，后面的开发步骤仍从最新 `test` 创建功能分支。要复现分仓前的 schema 2 版本，按[历史固定标签的检出命令](directory-base-acceptance.md#固定复现基线)切换后使用该快照内的构建文档。
 
 首次读取约 4.35 GB 原始输入对应的 Git 对象，耗时取决于网络。主仓库已设置浅子模块，命令显式加 `--depth 1`。旧分段和分仓前的程序文件保留在资源历史中，浅取减少历史下载。已有完整资源克隆的旧对象仍在本地，可用 `git -C resources/game rev-parse --is-shallow-repository` 查看检出是否为浅克隆。需要保留 `.git` 和 `resources/game`，GitHub 的 Download ZIP 只提供主仓库文件。用上面的固定提交更新命令保持源码与资源匹配。
 
@@ -160,7 +156,7 @@ if ($LASTEXITCODE) { throw 'regression tests failed' }
 
 分仓后的回归范围见[分仓验收记录](base-program-migration-acceptance.md)，前序隔离克隆的测试数量、工具和跳过原因见[目录化接入验收](directory-base-acceptance.md#完整验证)。运行时按实际结果记录通过数、跳过项及原因。若需跑到 SDK、Lua 或 LLVM 相关用例，先补齐相应工具。
 
-正式构建运行：
+正式构建使用以下两条命令。若已有获准分发的 [B 服 SDK 客户端参数](save-import.md#构建)，请在 `--build` 命令末尾追加 `--bilibili-config .local/private/bilibili-client.json`。省略时 B 服按钮显示「未配置」。
 
 ```powershell
 & $python -m tools.compose_packed_runtime
@@ -178,7 +174,7 @@ Get-FileHash -Algorithm SHA256 '.local/packed-build/starfall-packed-unsigned.apk
 | `.local/packed-build/starfall-packed-unsigned.apk` | 未签名单机 APK，不能直接作为最终安装包 |
 | `.local/packed-build/inventory.json` | 实际输入、资源卷、运行层及 APK 的大小与散列记录 |
 
-未改动基线源码且使用对应工具时，未签名 APK 应与第 1 节的大小和 SHA-256 一致。功能改动后应记录新产物及测试结果。打包器还会校验原六个 DEX、38 个库和运行层字节位置等合同条件。
+记录未签名 APK 的大小与 SHA-256。比对构建结果时，保持源码、输入、组合参数、B 服客户端配置和工具版本一致。打包器会检查原六个根 DEX、38 个原生库、两份存档模块、清单权限和运行层的字节位置。
 
 只改源码、暂不拉大资源的贡献者，可先运行[构建手册中的源码检查](build.md#源码检查)；GitHub `Source checks` 使用这一较小范围。它不代替上面的完整资源回归、APK 构建或设备测试。
 
@@ -249,7 +245,8 @@ if ($LASTEXITCODE) { throw 'APK installation failed' }
 2. 此时首次点击「星落单机版」，完成 APK 自身的准备。在选档页新建或选择现有档案后进入主页。首次验收不预先向设备推送资源或账号文件。
 3. 打开成员列表与初始角色详情，实点原返回、主页、快捷菜单，检查界面进出闭环。
 4. 完全退出应用进程后，在断网状态冷启动，确认登录页等待玩家选档。按[存档管理](save-manager.md)核对切换、退出、删除及恢复，只用临时测试档验证永久删除。
-5. 记录首次准备、冷启、导航和持久化分别是否通过。只运行进程、看到启动图或通过宿主测试，不能填写为设备验收通过。
+5. 断网导出临时档案，通过系统文件选择器重新导入，确认预览后另建一档，核对原档不变。另行记录[在线导入](save-import.md)的授权、读取、预览和确认结果。未获授权时不使用真实账号。
+6. 记录首次准备、冷启、导航和持久化分别是否通过。只运行进程、看到启动图或通过宿主测试，不能填写为设备验收通过。
 
 ADB 仍连接时，可在首次启动和冷启前后执行 `& $adb -s $serial shell dumpsys connectivity` 保存网络状态。目录化验收使用的 MuMu Android 15 在断网时输出 `Active default network: none`。遇到 ADB 断连时，通过下面的本机管理通道核对实际网络状态。
 
@@ -457,6 +454,7 @@ python="$PWD/.venv/bin/python"
 | `resources/game` 是空目录 | 使用 Git 克隆，运行 `git submodule update --init --recursive --depth 1`；不要只下载源码 ZIP |
 | 清单、底包目录文件或冻结资源散列不匹配 | 核对主仓库 `base/official-build23/`、记录的 gitlink 和子模块 HEAD，保留报错并恢复成对的固定输入后重新准备 |
 | PowerShell 禁止运行 `Activate.ps1` | 使用第 4 节的 `$python` 直接调用虚拟环境，无需改变系统执行策略 |
+| `Missing pinned XL Android login module` | 核对 `STARFALL_XL_SOURCE` 或默认的 `../XL` 指向完整 Git 仓库，并按[固定源码说明](build.md#在线导入组件的固定源码)检查树对象 |
 | Lua/SDK/LLVM 测试跳过 | 看 `pytest -rs` 原因，补齐对应工具或明确说明范围；Lua 要求 5.4 |
 | `cache` 或输出路径被拒绝 | 使用默认 `.local` 布局，使缓存、构建输出和参考目录同时与主侧底包和资源侧输入分离 |
 | 签名或对齐后 byte 128 检查失败 | 核对 SDK 35.0.0、构建／对齐／签名顺序与当前生成的 runtime；保留候选，不用其他 ZIP 工具重压 |

@@ -1,4 +1,4 @@
-"""Optional Android code for player-initiated import. No private inputs are tracked."""
+"""Android modules for local save files and player-authorized account import."""
 import json
 import os
 from pathlib import Path
@@ -11,10 +11,13 @@ import tempfile
 from . import build_host, package_apk as apk
 from .project_inputs import ROOT
 
-# Fixed source tree from zzzz259/XL c0f6bdf5c7bb9671bf9b8841a20917da6f43ff0b
+# Fixed source tree from zzzz259/XL 440f9e624281fc7a9cdfac6500ac16d972a095a2
 # xl_gacha_android/src/cn/starfall/gacha/local. Never build an uncommitted login client.
 TREE = "5560ce4533c842b4848858fca4e63b932f675185"
-MODULE_FILES = {"assets/standalone/import.dex"}
+IMPORT_DEX = "assets/standalone/import.dex"
+DOCUMENTS_DEX = "assets/standalone/documents.dex"
+MODULE_FILES = {IMPORT_DEX, DOCUMENTS_DEX}
+BILI_CONFIG = "assets/bilibili-client.json"
 LIB = ("Wire", "LoginActivity", "LoginLinks", "LoginReturn", "TapAppLogin", "TapLoginController",
        "TapAppDiagnostics", "BiliAuthActivity", "BiliAuthClient", "BiliProtocol", "BiliDiagnostics", "GachaClient")
 
@@ -85,7 +88,7 @@ def build(config: Path | None = None) -> dict[str, bytes]:
     android = sdk / "platforms/android-35/android.jar"
     outputs = {}
     if config:
-        outputs["assets/bilibili-client.json"] = bili_asset(config)
+        outputs[BILI_CONFIG] = bili_asset(config)
     with tempfile.TemporaryDirectory(prefix="starfall-import-") as stage:
         tmp = Path(stage)
         src = tmp / "src"
@@ -105,8 +108,9 @@ def build(config: Path | None = None) -> dict[str, bytes]:
         for f in sorted((ROOT / "importer").glob("*.java")):
             shutil.copyfile(f, src / f.name)
         classes = build_host.javac(android, tmp / "classes", src)
-        outputs["assets/standalone/import.dex"] = build_host.dex(
+        outputs[IMPORT_DEX] = build_host.dex(
             sdk / "build-tools/35.0.0", android, tmp / "dex", classes).read_bytes()
+    outputs[DOCUMENTS_DEX] = build_documents()
     return outputs
 
 
@@ -137,9 +141,10 @@ def audit_manifest(data: bytes) -> bool:
         if off is None:
             continue
         name = doc.string_at(node, off) or ""
-        if tag == "uses-permission":
+        if tag in apk.USES_PERMISSIONS:
             permissions.add(name)
         if tag == "package":
             visible.add(name)
     return ({"com.taptap", "tv.danmaku.bili"} <= visible
-            and "android.permission.INTERNET" in permissions and "android.permission.READ_PHONE_STATE" not in permissions)
+            and {"android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"} <= permissions
+            and "android.permission.READ_PHONE_STATE" not in permissions)

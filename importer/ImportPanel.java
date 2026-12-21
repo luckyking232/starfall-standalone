@@ -56,7 +56,11 @@ public abstract class ImportPanel extends ContextThemeWrapper {
             panel.onCreate(null);
         }
         void display(View content) {
-            if (stack.peek() instanceof MainActivity) dialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            // Show Unity's archive backdrop through the channel chooser only.
+            boolean chooser=stack.peek() instanceof MainActivity;
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                    chooser ? android.graphics.Color.TRANSPARENT : android.graphics.Color.BLACK));
+            if (chooser) dialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
             else dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             dialog.setContentView(content);
             if (!dialog.isShowing())dialog.show();

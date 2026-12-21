@@ -22,7 +22,8 @@ public final class MainActivity extends ImportPanel {
     static volatile String session = "";
     static volatile JSONObject login = new JSONObject();
     private static volatile MainActivity current;
-    private static final int INK = 0xff0f1c2e, GOLD = 0xfff6d38b, TEXT = 0xffedf2f8, SOFT = 0xffb6c5d8;
+    private static final int INK = 0xff191918, ACCENT = 0xffe7f954, TEXT = 0xfffbf9f3, SOFT = 0xffc5c2bf;
+    private static final int RULE = 0xff625d54, GOLD = 0xfff2cb87;
     private String request;
     private File dir;
     private TextView status;
@@ -101,7 +102,7 @@ public final class MainActivity extends ImportPanel {
     private int dp(int v) { return Math.round(v*getResources().getDisplayMetrics().density); }
     private GradientDrawable box(int fill,int line) {
         GradientDrawable d=new GradientDrawable();
-        d.setColor(fill); d.setCornerRadius(dp(7));d.setStroke(dp(1),line);
+        d.setColor(fill);d.setStroke(dp(1),line);
         return d;
     }
     private TextView label(LinearLayout parent,String text,int sp,int color) {
@@ -116,45 +117,64 @@ public final class MainActivity extends ImportPanel {
     }
     private void draw() {
         ScrollView scroll=new ScrollView(this);
-        scroll.setBackgroundColor(0xff091422);scroll.setFillViewport(true);
-        LinearLayout page=panel();page.setPadding(dp(24),dp(14),dp(24),dp(18));
-        page.setGravity(Gravity.CENTER_VERTICAL);
+        scroll.setFillViewport(true);
+        int width=getResources().getConfiguration().screenWidthDp;
+        boolean wide=width>600;
+        LinearLayout holder=panel();
+        holder.setGravity(Gravity.CENTER);
+        holder.setPadding(dp(12),dp(15),dp(12),dp(15));
+        LinearLayout page=panel();
+        int gap=dp(wide ? 34 : 16);
+        page.setPadding(gap,dp(22),gap,dp(24));
+        GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xff282623,0xff151516,0xff241f1e});
+        page.setBackground(backdrop);
+        holder.addView(page,Math.min(dp(830),dp(Math.max(280,width-24))),-2);
         LinearLayout top=panel();top.setOrientation(LinearLayout.HORIZONTAL);top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title=label(top,"导入在线存档",23,GOLD);title.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView title=label(top,"在线导入",24,TEXT);
+        title.setTypeface(Typeface.SERIF,Typeface.BOLD);
+        title.setLetterSpacing(.1f);
         title.setLayoutParams(equal());
         Button back = new Button(this);back.setText("返回存档");back.setTextColor(TEXT);
-        back.setBackground(box(INK,0xff43536b));back.setOnClickListener(v->cancel());top.addView(back,dp(118),dp(42));
+        back.setBackground(box(INK,RULE));back.setOnClickListener(v->cancel());top.addView(back,dp(118),dp(42));
         page.addView(top);
-        label(page,"请选择角色所在的登录渠道。只读取当前授权的角色，完成后另存为新档。",14,SOFT);
+        android.view.View rule=new android.view.View(this);
+        rule.setBackgroundColor(RULE);page.addView(rule,-1,dp(1));
+        label(page,"选择登录渠道",16,GOLD).setPadding(0,dp(14),0,dp(8));
         choices=new RadioGroup(this);
-        boolean wide=getResources().getConfiguration().screenWidthDp>520;
         choices.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         String[] titles={"官服登录","TapTap 授权",hasBili?"B 服授权":"B 服 · 未配置"};
         for (int i=0;i<3;i++) {
             RadioButton option = new RadioButton(this);option.setId(101+i);
             option.setText(titles[i]);option.setTextSize(15);
             option.setEnabled(i<2 || hasBili);
-            option.setTextColor(option.isEnabled()?TEXT:0xff8296ab);
-            option.setButtonTintList(android.content.res.ColorStateList.valueOf(GOLD));
+            option.setTextColor(option.isEnabled()?TEXT:0xff878580);
+            option.setOnCheckedChangeListener((v,selected)->{
+                v.setTextColor(selected?ACCENT:TEXT);
+                v.setBackgroundColor(selected?0xff37362b:0x00000000);
+            });
+            option.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
             RadioGroup.LayoutParams lp=new RadioGroup.LayoutParams(wide?0:-1,dp(48),wide?1:0);
             choices.addView(option,lp);
         }
-        choices.setBackground(box(INK,0xff354960));choices.check(101);
+        choices.setBackgroundColor(0xff101011);choices.check(101);
         page.addView(choices);
-        label(page,"读取角色、成员、物品、徽章、刻印、编队、事迹与主线。不会导入登录凭据、付费订单或聊天记录。",14,TEXT);
+        label(page,"读取角色、成员、物品、徽章、刻印、编队、事迹与主线。核对进度后另存为新档。",14,TEXT)
+                .setPadding(0,dp(13),0,dp(4));
+        label(page,"登录凭据、付费订单和聊天记录不会写入存档。",13,SOFT);
         label(page,"将连接游戏服务，可能使正在游玩的账号下线。请使用可信网络，避免在其他设备同时登录。",13,SOFT);
         consent=new CheckBox(this);consent.setText("这是我的账号，我授权本次读取并在本机新建存档");
-        consent.setTextColor(TEXT);consent.setButtonTintList(android.content.res.ColorStateList.valueOf(GOLD));
-        consent.setTextSize(14);consent.setMinHeight(dp(42));page.addView(consent);
+        consent.setTextColor(TEXT);consent.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        consent.setTextSize(14);consent.setMinHeight(dp(52));page.addView(consent);
         LinearLayout foot=panel();foot.setGravity(Gravity.CENTER_VERTICAL);
         foot.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         status=label(foot,"",13,SOFT);
         if(wide)status.setLayoutParams(equal());
         start=new Button(this);start.setText("授权并读取");start.setTextColor(INK);
-        start.setBackground(box(GOLD,GOLD)); start.setOnClickListener(v->begin());
+        start.setBackground(box(ACCENT,ACCENT)); start.setOnClickListener(v->begin());
         foot.addView(start,wide?dp(164):-1,dp(46));page.addView(foot);
         consent.setOnCheckedChangeListener((v,ok)->controls(!querying));
-        scroll.addView(page);setContentView(scroll);
+        scroll.addView(holder);setContentView(scroll);
     }
     private void controls(boolean enabled) {
         for (int i=0;i<3;i++) choices.getChildAt(i).setEnabled(enabled && (i<2||hasBili));

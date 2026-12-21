@@ -2,13 +2,11 @@
 import json
 import os
 import subprocess
-from pathlib import Path
-import zipfile
 
 import pytest
 
 from tools.compose_packed_runtime import compose, test_slot_seed as generate_roster
-from tools.project_inputs import ROOT, REFERENCE_ROOT, CACHE_ROOT, APK_NAME
+from tools.project_inputs import ROOT, REFERENCE_ROOT
 from tools.toolchain import java_command, lua_command
 
 
@@ -30,8 +28,7 @@ def test_import_uses_real_store(tmp_path):
     if not (REFERENCE_ROOT / "BaseCard.lua").exists():
         pytest.skip("Requires the D415 references")
     args = ROOT / "runtime", ROOT / "config/local-seed.json"
-    assert b"slots.importer =" not in compose(*args)
-    src = compose(*args, include_account_import=True).decode()
+    src = compose(*args).decode()
     assert "slots.importer =" in src
     start = """
 package.path=".local/reference/?.lua;"..package.path
@@ -59,36 +56,14 @@ for _,name in ipairs({"LoginMgr","LoginData","LoginService"}) do package.loaded[
     subprocess.run([lua_command(), "-E", runner, tmp_path], check=True, cwd=ROOT, timeout=35)
 
 
-def test_import_apk(tmp_path):
+def test_import_apk():
     assert (ROOT / "tools/import_module.py").exists(), "missing Android import module"
-    from tools import import_module as imp, build_packed, package_apk as apk
-    if not (CACHE_ROOT / APK_NAME).is_file() or not os.environ.get("STARFALL_ANDROID_SDK") or not imp.available():
-        pytest.skip("Requires prepared original APK, Android SDK and XL login sources")
-    with zipfile.ZipFile(CACHE_ROOT / APK_NAME) as z:
-        source = z.read("AndroidManifest.xml")
-    plain = build_packed.rewrite_packed_manifest(source)
-    def permissions(manifest):
-        doc = apk.BinaryManifest(manifest)
-        return {doc.string_at(n, attrs[apk.ANDROID, "name"]) for n in doc.chunks
-                if apk.chunk_header(n)[0] == apk.START_ELEMENT
-                for tag, attrs in [doc.fields(n)] if tag == "uses-permission"}
-    assert "android.permission.INTERNET" not in permissions(plain)
-    active = build_packed.rewrite_packed_manifest(source, account_import=True)
-    assert permissions(active) - permissions(plain) == {"android.permission.INTERNET"}
-    assert "android.permission.ACCESS_NETWORK_STATE" in permissions(active)
-    assert "android.permission.READ_PHONE_STATE" not in permissions(active)
-    assert imp.audit_manifest(active)
-    # Keep the six original root DEX. Additional root DEX builds exited on
-    # the emulator before Unity or the slot chooser could initialize.
-    def components(data):
-        m = apk.BinaryManifest(data)
-        return [(tag, m.string_at(n, attrs[apk.ANDROID, "name"])) for n in m.chunks
-                if apk.chunk_header(n)[0] == apk.START_ELEMENT for tag, attrs in [m.fields(n)]
-                if tag in apk.COMPONENTS and (apk.ANDROID, "name") in attrs]
-    assert components(plain) == components(active)
-    assert b"tv.danmaku.bili" in active or "tv.danmaku.bili".encode("utf-16le") in active
+    from tools import import_module as imp
+    if not os.environ.get("STARFALL_ANDROID_SDK") or not imp.available():
+        pytest.skip("Requires Android SDK and XL login sources")
     module = imp.build()
-    assert set(module) == {"assets/standalone/import.dex"}
+    assert set(module) == {"assets/standalone/import.dex", "assets/standalone/documents.dex"}
+    assert b"CREATE_DOCUMENT" in module["assets/standalone/documents.dex"]
     dex = module["assets/standalone/import.dex"]
     assert dex.startswith(b"dex\n")
     assert b"CredentialStore" not in dex and b"CredentialRenewal" not in dex
@@ -96,6 +71,10 @@ def test_import_apk(tmp_path):
     assert b"ImportPanel" in dex
     assert b"getActiveNetwork" in dex and "当前设备未联网".encode() in dex
     assert "无法清理旧登录状态".encode() not in dex
+
+
+def test_client_config_whitelist(tmp_path):
+    from tools import import_module as imp
     config = tmp_path / "bilibili-client.json"
     config.write_text('{}')
     with pytest.raises(ValueError):

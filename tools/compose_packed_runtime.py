@@ -39,7 +39,7 @@ def test_slot_seed() -> str:
 
 
 def compose(runtime: Path, seed: Path, story_text: Path | None = None, *,
-            include_test_slot: bool = False, include_account_import: bool = False) -> bytes:
+            include_test_slot: bool = False) -> bytes:
     seed_text = seed.read_text(encoding="utf-8")
     def integer(token: str) -> int:
         value = int(token)
@@ -60,8 +60,8 @@ def compose(runtime: Path, seed: Path, story_text: Path | None = None, *,
         raise ValueError("local seed must be a JSON object")
     sources = {name: (runtime / (name + ".lua")).read_text(encoding="utf-8") for name in
                ("StandaloneJson", "StandaloneItems", "PackedStore", "StandaloneWallet", "StandaloneEnergy",
-                "StandaloneClock", "StandaloneBootstrap",
-                "StandaloneSlots", "StandaloneSaveMenu", "StandaloneSaveView", "StandaloneMembers", "StandaloneTeams",
+                "StandaloneClock", "StandaloneBootstrap", "StandaloneImportAndroid", "StandaloneDocuments", "StandaloneImport",
+                "StandaloneSlots", "StandaloneTheme", "StandaloneSaveMenu", "StandaloneSaveView", "StandaloneMembers", "StandaloneTeams",
                 "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild",
                 "StandaloneGuildBattle", "StandaloneMainline", "StandaloneDungeons", "StandaloneTutorial", "StandaloneTowers", "StandaloneCarnival", "StandaloneEncounters", "StandaloneSocial", "StandaloneOptions", "StandaloneSeals", "StandaloneSealSynthesis",
                 "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop",
@@ -109,6 +109,7 @@ local ok, failure = xpcall(function()
     source += "  local Clock = " + module("StandaloneClock") + "\n"
     source += "  local Bootstrap = " + module("StandaloneBootstrap") + "\n"
     source += "  local Slots = " + module("StandaloneSlots") + "\n"
+    source += '  package.loaded["StandaloneTheme"] = ' + module("StandaloneTheme") + '\n'
     source += "  local Menu = " + module("StandaloneSaveMenu") + "\n"
     source += "  local View = " + module("StandaloneSaveView") + "\n  View.festivals=Festivals\n"
     if story_text is not None:
@@ -167,15 +168,11 @@ local ok, failure = xpcall(function()
   local slots = Slots.new(factory)
   local clock = Clock.new()
 '''
-    sources["StandaloneImportAndroid"] = (runtime / "StandaloneImportAndroid.lua").read_text(encoding="utf-8")
-    sources["StandaloneDocuments"] = (runtime / "StandaloneDocuments.lua").read_text(encoding="utf-8")
     source += "  local ImportAndroid = " + module("StandaloneImportAndroid") + "\n"
     source += "  local Documents = " + module("StandaloneDocuments") + "\n"
     source += "  slots.documents = Documents.new(standalone, function() ImportAndroid(trace, true) end)\n"
-    if include_account_import:
-        sources["StandaloneImport"] = (runtime / "StandaloneImport.lua").read_text(encoding="utf-8")
-        source += "  local Import = " + module("StandaloneImport") + "\n"
-        source += "  slots.importer = Import.new(standalone, json, seed, validate, function() ImportAndroid(trace) end)\n"
+    source += "  local Import = " + module("StandaloneImport") + "\n"
+    source += "  slots.importer = Import.new(standalone, json, seed, validate, function() ImportAndroid(trace) end)\n"
     if include_test_slot:
         source += "  slots.testProfile = function()\n    local p = json.decode(" + literal(test_slot_seed()) + ")\n"
         source += '''    local now = clock:now()
@@ -225,7 +222,6 @@ def main() -> None:
     parser.add_argument("--seed", type=Path, default=ROOT / "config/local-seed.json")
     parser.add_argument("--include-test-slot", action="store_true",
                         help="Include a separate full-progress QA slot (requires prepared D415 tables)")
-    parser.add_argument("--with-account-import", action="store_true", help="Add the consent-based Android import entry")
     parser.add_argument("--story-text", type=Path, help="Optional local 30-chapter Chinese transcription")
     parser.add_argument("--output", type=Path, default=ROOT / ".local/packed-build/standalone.lua")
     args = parser.parse_args()
@@ -239,8 +235,7 @@ def main() -> None:
 
     try:
         output = runtime_output(args.output)
-        payload = compose(args.runtime, args.seed, args.story_text, include_test_slot=args.include_test_slot,
-                          include_account_import=args.with_account_import)
+        payload = compose(args.runtime, args.seed, args.story_text, include_test_slot=args.include_test_slot)
         output = runtime_output(output)
         output.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".runtime-", dir=output.parent) as directory:

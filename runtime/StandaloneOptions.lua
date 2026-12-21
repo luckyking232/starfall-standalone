@@ -198,20 +198,9 @@ local function attach(parent,main)
   frame.name,frame.opaque="standalone-photo",true
   frame:SetSize(250,54)
   frame:SetXY((parent.width-250)/2,20)
-  local bg=gui.UIObjectFactory.NewObject(gui.ObjectType.Graph)
-  local dark,gold=engine.Color(.06,.11,.17,.93),engine.Color(.94,.82,.58,1)
-  bg:DrawRect(250,54,1,gold,dark)
-  bg.touchable=false
-  frame:AddChild(bg)
-  local label=gui.UIObjectFactory.NewObject(gui.ObjectType.Text)
-  label.autoSize=gui.AutoSizeType.None
-  label:SetSize(250,54)
-  label.align,label.verticalAlign=gui.AlignType.Center,gui.VertAlignType.Middle
-  local format=label.textFormat
-  format.font,format.size="SOURCEHANSANSSC-NORMAL-2",22
-  label.textFormat,label.color,label.touchable=format,gold,false
-  label.text="单机摆拍 · 保存照片"
-  frame:AddChild(label)
+  local ui=require("StandaloneTheme")
+  ui.key(frame,250,54)
+  ui.text(frame,"单机摆拍 · 保存照片",0,0,250,54,22,ui.ivory,"Center")
   local busy=false
   local hidden={}
   local function update()

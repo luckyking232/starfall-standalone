@@ -11,8 +11,8 @@ from tools.toolchain import lua_command
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("name", ["clock", "items", "wallet", "energy", "mail"])
-def test_economy_modules(name):
+@pytest.mark.parametrize("name", ["clock", "items", "wallet", "energy", "mail", "theme"])
+def test_runtime_modules(name):
     run = subprocess.run([lua_command(), f"tests/lua/{name}_test.lua", "."], cwd=ROOT,
                          capture_output=True, encoding="utf-8", errors="replace", timeout=30)
     assert run.returncode == 0, run.stdout + run.stderr
@@ -55,7 +55,7 @@ def fixture(tmp_path, bootstrap):
     modules = tmp_path / "modules"
     modules.mkdir()
     for name in ("StandaloneJson", "StandaloneItems", "StandaloneClock", "StandaloneSlots", "StandaloneSaveMenu",
-                 "StandaloneSaveView", "StandaloneImportAndroid", "StandaloneDocuments",
+                 "StandaloneTheme", "StandaloneSaveView", "StandaloneImportAndroid", "StandaloneDocuments", "StandaloneImport",
                  "StandaloneWallet", "StandaloneEnergy", "StandaloneMembers",
                  "StandaloneTeams", "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild",
                  "StandaloneGuildBattle", "StandaloneMainline", "StandaloneDungeons", "StandaloneTutorial", "StandaloneTowers", "StandaloneCarnival", "StandaloneEncounters", "StandaloneSocial", "StandaloneOptions", "StandaloneSeals", "StandaloneSealSynthesis",
@@ -113,6 +113,7 @@ return {validProfile=function(profile) return profile.actor.uin==10001 end, inst
 end}
 ''')
     payload = compose(modules, seed)
+    assert 0 < payload.find(b'package.loaded["StandaloneTheme"] =') < payload.index(b"local View = (function()")
     assert payload == compose(modules, seed)
     result = execute(tmp_path, root, prelude, payload)
     assert result.returncode == 0, result.stderr

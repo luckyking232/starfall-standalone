@@ -52,7 +52,7 @@ jobs:
         run: >-
           python -m pytest -q -rs --tb=short
           tests/test_package_apk.py tests/test_resource_chunks.py tests/test_prepare_resources.py
-          tests/test_apk_directory.py tests/test_progress_site.py
+          tests/test_apk_directory.py tests/test_progress_site.py tests/test_readme.py
           tests/test_mainline_config.py tests/test_badge_config.py tests/test_tower_config.py
           tests/test_story_modes_config.py
           tests/test_story_text.py
@@ -81,6 +81,8 @@ jobs:
           tests/test_onboarding.py::test_guide_progress_without_resources
           tests/test_options.py::test_options[isolated]
           tests/test_social.py::test_social[isolated]
+          tests/test_build_packed.py::test_release_build_rejects_stale_runtime_before_packing
+          tests/test_build_packed.py::test_release_verify_checks_both_save_modules
           tests/test_build_packed.py::test_large_offsets_keep_exact_integers_and_the_original_video_entry
           tests/test_build_packed.py::test_duplicate_packed_key_is_rejected
           tests/test_build_packed.py::test_append_verifies_unityfs_prefix_and_the_input_digest

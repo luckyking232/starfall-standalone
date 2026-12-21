@@ -45,7 +45,7 @@ def test_merged_catalog_covers_original_and_jp_bundles():
         assert rows[item["path"]] == (item["size"], item["md5"])
 
 
-def test_packed_manifest_removes_only_the_two_offline_permissions(tmp_path):
+def test_packed_manifest_keeps_import_permissions_and_original_components(tmp_path):
     from test_package_apk import read_binary_elements
 
     official = packed.build.PRODUCTION_INPUTS.source
@@ -89,13 +89,57 @@ def test_packed_manifest_removes_only_the_two_offline_permissions(tmp_path):
         assert dex_names == packed.build.ORIGINAL_DEX
         assert all(assembled.read(name) == name.encode() for name in dex_names)
 
-    removed = Counter({("uses-permission", "android.permission.INTERNET"): 1,
-                       ("uses-permission", "android.permission.READ_PHONE_STATE"): 1})
+    from tools import import_module
+    assert import_module.audit_manifest(rewritten)
+    removed = Counter({("uses-permission", "android.permission.READ_PHONE_STATE"): 1})
     before = permission_nodes(original, original_package)
+    assert before["uses-permission", "android.permission.INTERNET"] == 1
+    assert before["uses-permission", "android.permission.ACCESS_NETWORK_STATE"] == 1
     assert before & removed == removed
     assert permission_nodes(updated, packed.build.PACKAGE) == before - removed
     assert next(attrs["name"] for _, tag, attrs in updated if tag == "application") == original_app
     assert launchers(updated) == launchers(original)
+
+    def components(nodes):
+        return [(tag, attrs.get("name")) for _, tag, attrs in nodes if tag in packed.apk.COMPONENTS]
+
+    assert components(updated) == components(original)
+
+
+@pytest.mark.parametrize("missing", ["documents", "importer"])
+def test_release_build_rejects_stale_runtime_before_packing(tmp_path, missing):
+    from tools.compose_packed_runtime import compose
+    root = packed.project_inputs.ROOT
+    runtime = compose(root / "runtime", root / "config/local-seed.json")
+    runtime = runtime.replace(f"slots.{missing} =".encode(), b"slots.outdated =")
+    source = tmp_path / "fixture.apk"
+    source.touch()
+    with pytest.raises(ValueError, match="compose_packed_runtime"):
+        packed.prepare(source, tmp_path, tmp_path, runtime, None, True)
+
+
+@pytest.mark.parametrize("missing", [None, "import.dex", "documents.dex", "permissions"])
+def test_release_verify_checks_both_save_modules(tmp_path, monkeypatch, capsys, missing):
+    from tools.compose_packed_runtime import compose
+    root = packed.project_inputs.ROOT
+    runtime = tmp_path / "standalone.lua"
+    runtime.write_bytes(compose(root / "runtime", root / "config/local-seed.json"))
+    manifest = (root / "base/official-build23/apk/AndroidManifest.xml").read_bytes()
+    sample = tmp_path / "input.apk"
+    result = tmp_path / "packed.apk"
+    with zipfile.ZipFile(sample, "w") as source:
+        source.writestr(packed.apk.MANIFEST, manifest if missing == "permissions" else packed.rewrite_packed_manifest(manifest))
+    assets = {"assets/standalone/" + name: b"dex\nfixture" for name in ("import.dex", "documents.dex")
+              if name != missing}
+    packed.write_packed_zip(sample, result, runtime.read_bytes(), {}, assets, set())
+    monkeypatch.setattr(sys, "argv", ["build_packed", "--verify-apk", str(result), "--runtime-source-file", str(runtime)])
+    if missing:
+        with pytest.raises(SystemExit, match="^1$"):
+            packed.main()
+        assert missing in capsys.readouterr().err
+    else:
+        packed.main()
+        assert "byte 128" in capsys.readouterr().out
 
 
 def config(rows):

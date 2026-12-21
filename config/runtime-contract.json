@@ -7,7 +7,7 @@
   "launcherClass": "com.pn.sdk.activitys.PnAppStartUpActivity",
   "unityActivityClass": "com.unity3d.player.UnityPlayerActivity",
   "originalCode": "All original six root DEX and all 38 native library compressed payloads remain byte-identical to the pinned official APK.",
-  "removedPermissions": ["android.permission.INTERNET", "android.permission.READ_PHONE_STATE"],
+  "removedPermissions": ["android.permission.READ_PHONE_STATE"],
   "localSaveFiles": {
     "asset": "assets/standalone/documents.dex",
     "format": "PackedStore JSON",
@@ -15,9 +15,9 @@
     "importPolicy": "Validate, preview, then create an independent new slot.",
     "additionalPermissions": []
   },
-  "accountImportBuild": {
-    "flag": "--with-account-import",
-    "removedPermissions": ["android.permission.READ_PHONE_STATE"],
+  "accountImport": {
+    "retainedPermissions": ["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"],
+    "offline": "Offline startup, play and local save files require no login. The importer contacts the service only on player request. Network permission applies to the whole application.",
     "launcher": "unchanged",
     "importActivity": "dialog hosted on the current Unity activity",
     "handoff": "Explicit player consent, one local snapshot, review, then create the next free slot.",
@@ -48,7 +48,7 @@
     "runtimeAsset": "assets/standalone.lua",
     "runtimeAssetOffset": 128,
     "alignment": "Android ZIP alignment extra 0xd935 with 128-byte alignment, verified after zipalign and APK signing.",
-    "runtimeComposition": ["StandaloneJson", "PackedStore", "StandaloneItems", "StandaloneWallet", "StandaloneEnergy", "StandaloneClock", "StandaloneBootstrap", "StandaloneSlots", "StandaloneSaveMenu", "StandaloneSaveView", "StandaloneMembers", "StandaloneTeams", "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild", "StandaloneGuildBattle", "StandaloneMainline", "StandaloneDungeons", "StandaloneTutorial", "StandaloneTowers", "StandaloneCarnival", "StandaloneEncounters", "StandaloneSocial", "StandaloneOptions", "StandaloneSeals", "StandaloneSealSynthesis", "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop", "StandalonePassport", "StandalonePurchase", "StandaloneMarketView", "StandaloneLocalization", "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign", "StandalonePlayer", "StandalonePackages", "StandaloneDailyTasks", "StandaloneTrials", "StandaloneActivities", "StandaloneFestivals", "StandaloneRogue", "StandaloneDepths", "StandaloneJpScripts", "StandaloneActivityStage", "config/local-seed.json"],
+    "runtimeComposition": ["StandaloneJson", "PackedStore", "StandaloneItems", "StandaloneWallet", "StandaloneEnergy", "StandaloneClock", "StandaloneBootstrap", "StandaloneSlots", "StandaloneImportAndroid", "StandaloneDocuments", "StandaloneImport", "StandaloneTheme", "StandaloneSaveMenu", "StandaloneSaveView", "StandaloneMembers", "StandaloneTeams", "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild", "StandaloneGuildBattle", "StandaloneMainline", "StandaloneDungeons", "StandaloneTutorial", "StandaloneTowers", "StandaloneCarnival", "StandaloneEncounters", "StandaloneSocial", "StandaloneOptions", "StandaloneSeals", "StandaloneSealSynthesis", "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop", "StandalonePassport", "StandalonePurchase", "StandaloneMarketView", "StandaloneLocalization", "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign", "StandalonePlayer", "StandalonePackages", "StandaloneDailyTasks", "StandaloneTrials", "StandaloneActivities", "StandaloneFestivals", "StandaloneRogue", "StandaloneDepths", "StandaloneJpScripts", "StandaloneActivityStage", "config/local-seed.json"],
     "sourceApkPath": "Unity Application.dataPath",
     "loader": "Read only 128 plus the exact runtime size from the APK, discard the prefix and execute the Lua chunk."
   },

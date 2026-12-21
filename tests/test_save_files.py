@@ -1,4 +1,5 @@
 """Offline slots round-trip via the very same document handoff as Android."""
+import json
 import os
 import subprocess
 import sys
@@ -17,11 +18,25 @@ def test_file_round_trip(tmp_path):
                    env={**os.environ, "PACKED_STORE_TEST_PYTHON": sys.executable})
 
 
-def test_document_bridge(tmp_path):
-    from tools import import_module
+def test_release_runtime_includes_both_save_bridges():
     from tools.compose_packed_runtime import compose
     payload = compose(ROOT / "runtime", ROOT / "config/local-seed.json")
-    assert b"slots.documents =" in payload and b"slots.importer =" not in payload
+    assert payload.count(b"slots.documents = Documents.new(") == 1
+    assert payload.count(b"slots.importer = Import.new(") == 1
+
+
+def test_release_save_contract():
+    from tools import build_packed, import_module
+    contract = json.loads((ROOT / "config/runtime-contract.json").read_text(encoding="utf-8"))
+    assert set(contract["removedPermissions"]) == build_packed.REMOVE_PERMISSIONS == {"android.permission.READ_PHONE_STATE"}
+    assert set(contract["accountImport"]["additionalAssets"]) | {contract["localSaveFiles"]["asset"]} == import_module.MODULE_FILES
+    assert {"StandaloneDocuments", "StandaloneImportAndroid", "StandaloneImport"} <= set(contract["entry"]["runtimeComposition"])
+    manifest = (ROOT / "base/official-build23/apk/AndroidManifest.xml").read_bytes()
+    assert import_module.audit_manifest(build_packed.rewrite_packed_manifest(manifest))
+
+
+def test_document_bridge():
+    from tools import import_module
     if not os.environ.get("STARFALL_ANDROID_SDK"):
         pytest.skip("requires Android SDK 35")
     code = import_module.build_documents()

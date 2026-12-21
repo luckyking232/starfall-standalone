@@ -1,6 +1,6 @@
 # 在选档页导入本人的在线进度
 
-本功能由带授权组件的单机版提供。导入器只在玩家确认授权后启动登录和查询。Android 的联网权限覆盖整个应用，原包自带的 SDK 也可以访问网络。存档导入需要网络，断网也能继续使用本地存档。想保持整个应用没有联网权限时，可按[默认流程](build.md)构建离线包。
+选档页和游戏内存档管理都提供「在线导入」。导入器只在玩家确认授权后启动登录和查询。Android 的联网权限覆盖整个应用，原包自带的 SDK 也可以访问网络。读取在线角色需要网络。断网时仍可启动游戏、使用本地存档和[导入导出本机文件](save-manager.md#文件备份与恢复)。
 
 ## 玩家操作
 
@@ -34,15 +34,15 @@
 
 ## 构建
 
-保留主仓和资源子模块的[固定输入](build.md)。另外准备 JDK 17、Android SDK 35、Clang、LLD 和 [XL Android 客户端](https://github.com/zzzz259/XL/tree/c0f6bdf5c7bb9671bf9b8841a20917da6f43ff0b/xl_gacha_android)所在的 Git 仓库。默认查找同级目录 `../XL`，可用环境变量 `STARFALL_XL_SOURCE` 指定另一份克隆。构建器仅从固定的 Java 源码树读取依赖，不使用该目录中尚未提交的内容。请遵守所用客户端和渠道 SDK 的授权条件。
+按[构建手册](build.md)准备固定资源、XL 源码树、JDK 17、Android SDK Platform 35 和 Build Tools 35.0.0。正式 APK 自带在线导入组件。已取得 B 服 SDK 客户端参数时，可在构建命令中指定本地文件。
 
 ```sh
 python -m tools.prepare_resources
-python -m tools.compose_packed_runtime --with-account-import
-python -m tools.build_packed --build --with-account-import --runtime-source-file .local/packed-build/standalone.lua --bilibili-config .local/private/bilibili-client.json
+python -m tools.compose_packed_runtime
+python -m tools.build_packed --build --runtime-source-file .local/packed-build/standalone.lua --bilibili-config .local/private/bilibili-client.json
 ```
 
-B 服配置遵循 XL 的 `merchant_id`、`app_id`、`server_id`、`client_key` 四字段约定。仅使用获授权的客户端配置，保存在 Git 之外。B 站还可能校验应用包名和签名。没有配置时省略最后一个参数，构建会明确禁用 B 服入口。无需发布签名私钥、用户凭据或服务器。两个命令的导入开关应当一致。对齐、签名及验证见[构建手册](build.md)。
+B 服配置遵循 XL 的 `merchant_id`、`app_id`、`server_id`、`client_key` 四字段约定。仅使用获准随 APK 分发的客户端参数，配置文件保存在 Git 之外。这四个字段会写入包内的 `assets/bilibili-client.json`，可被读取。禁止提供签名私钥、服务端密钥或用户凭据。B 站还可能校验应用包名和签名。没有配置时省略 `--bilibili-config` 及其路径，B 服按钮会显示「未配置」，官服和 TapTap 入口保留。对齐、签名及验证见[构建手册](build.md)。
 
 ## 实现与核验
 
