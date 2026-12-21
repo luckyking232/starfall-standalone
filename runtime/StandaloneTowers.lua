@@ -107,7 +107,7 @@ function Towers.rotationView(p,shared,now)
     rows[i]={id=id,name=("第 %02d 期"):format(i),passed=run and run.passed or 0}
   end
   return {rows=rows,current=event.id,automatic=event.automatic,selected=p.towers and p.towers.pick or 0,
-    locked=not allowed(p,event.chapter) and "通关无底裂隙第 25 层后开放" or nil,
+    locked=not allowed(p,event.chapter) and "通关无底裂隙第 25 关后开放" or nil,
     info="每期 10 层。本周各期独立保存挑战、队伍血量与领奖进度。"}
 end
 

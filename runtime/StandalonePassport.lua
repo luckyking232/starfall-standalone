@@ -212,7 +212,9 @@ function Passport.recordEvent(draft, shared, now, scene, game)
     local kind, arg = row.task_condition, row.task_parameter
     if (kind == 256 and scene and arg[2] == scene)
         or (kind == 264 and scene and arg[2] == activity and arg[3] == scene)
-        or (kind == 267 and game and arg[2] == activity and arg[3] == game) then
+        -- D415 uses zero for either of an event's two games. Festivals
+        -- verifies membership in this activity before recording the play.
+        or (kind == 267 and game and arg[2] == activity and (arg[3] == 0 or arg[3] == game)) then
       advance(state, row, task, key, 1)
     end
   end)

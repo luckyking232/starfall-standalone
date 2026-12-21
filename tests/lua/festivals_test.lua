@@ -137,4 +137,121 @@ assert(not r.ActivityRewardMiniGameReq(mini,ctx))
 local other=seed()
 other.actor.createStamp=now
 assert(events.current(other).show==2 and not other.festivals)
+-- Exercise both concrete games for every two-game daily task. A zero
+-- selector in BaseTask means either game of the same activity.
+local dual=0
+for _,event in ipairs(catalog) do
+  local ids=event.config.game_id
+  if #ids==2 then
+    dual=dual+1
+    p.festivalId=event.id
+    local function task()
+      local pass=check("GetBattlePassInfo").info[2]
+      for _,item in ipairs(pass.dailyTask) do
+        local base=TableData.GetConfig(item.taskId,"BaseTask")
+        if base.task_condition==267 then
+          assert(base.task_parameter[3]==0)
+          return item
+        end
+      end
+      error("missing mini-game task")
+    end
+    for i,id in ipairs(ids) do
+      ctx.now=now+i*86400
+      assert(task().value==0)
+      assert(not r.ActivityPlayMiniGameReq(mini,ctx))
+      assert(not r.ActivityPlayMiniGameReq({activityId=event.id,gameId=mini.gameId,records=mini.records},ctx))
+      assert(task().value==0)
+      check("ActivityPlayMiniGame",{activityId=event.id,gameId=id,records=mini.records})
+      local row=task()
+      assert(row.value==1 and row.state==ProtoEnum.TASK_STATE.FINISHED,tostring(id))
+      local request={phaseId=event.config.pass_port_id,taskUid=row.uid}
+      assert(check("BattlePassTaskReward",request).exp==100)
+      check("ActivityPlayMiniGame",{activityId=event.id,gameId=ids[3-i],records=mini.records})
+      assert(task().state==ProtoEnum.TASK_STATE.REWARD and not r.BattlePassTaskRewardReq(request,ctx))
+    end
+  end
+end
+assert(dual==8)
+
+-- Exercise D415's real registry, route selection and early InitBtnTxt
+-- controllers. Stand in for the native FairyGUI widgets and window host.
+CS={UnityEngine={Application={}},System={IO={Directory={}}},UIManager={Singleton={}}}
+local ui=dofile("tests/lua/menu_fixture.lua")(".")
+CS.FairyGUI.FillType={Scale=1}
+require("LuaWinRegister")
+require("ActivityDungeonMgr")
+local function noop() end
+function T(id) return tostring(id) end
+UIUtil={GetResUrl=function(asset)return asset end,SetText=noop}
+ChangeUIController,ChangeController=noop,noop
+ld=function(_,done)done()end
+local buttons,opened,waiting,selected
+local function prefix(i) return "Activity"..(i==1 and "" or i) end
+for i=1,4 do
+  local name=prefix(i).."DungeonWindow"
+  local packageName=WinResConfig[name].package
+  package.preload[packageName.."_ActivityDungeonWindowByName"]=function()
+    _G["Get"..packageName.."_ActivityDungeonWindowUis"]=function()
+      buttons=setmetatable({root={GetTransition=noop}},{
+        __index=function(t,k) t[k]=CS.FairyGUI.GComponent();return t[k] end})
+      return {Main=buttons}
+    end
+  end
+  local window=require(name)
+  window.InitBtn,window.UpdateInfo,window.InitRedDot,window.LoadBg=noop,noop,noop,noop
+end
+function OpenWindow(name)
+  opened=name
+  if name==prefix(selected.show).."DungeonWindow" and selected.show<=4 then
+    require(name).OnInit({argTable={},SetViewAsync=function(_,_,_,show)show({Center=noop})end})
+  end
+end
+ActivityDungeonData.GetActivityStageByShowId=function(id)return id==selected.show and {} end
+ActivityDungeonData.GetActivityData=function()return selected.config end
+ActivityDungeonData.GetActivityInfo=function()return check("GetActivityAll").stageAct[1] end
+ActivityDungeonData.SaveShowId=function(id)assert(selected.show==id)end
+ActivityDungeonService={GetActivityAllReq=function(done)done()end}
+PassportService={GetBattlePassInfoReq=function(done)waiting=done end}
+package.loaded.HomeWindow={ShowSchedule=noop}
+package.loaded.ActorInfoWindow={UpdateSetTips=noop}
+package.loaded.LotteryWindow={}
+require("Home_HomeWindowByName")
+GetHome_HomeWindowUis=function(parent)
+  return {Main={BottomLeft={root=parent,ScheduleBtn=CS.FairyGUI.GComponent()}}}
+end
+UIMgr.CreateObject=function()
+  local banner=CS.FairyGUI.GComponent()
+  banner:AddChild(CS.FairyGUI.GComponent()).name="PicLoader"
+  return banner
+end
+local view=require("StandaloneSaveView")
+view.festivals=events
+view.bindHome(noop,error,{session={read=function()return {profile=p}end}})
+local routes=0
+for _,event in ipairs(catalog) do
+  if event.show<=4 or event.map or event.show==6 or event.show==40 then
+    p.festivalId,selected=event.id,event
+    local root=CS.FairyGUI.GComponent()
+    GetHome_HomeWindowUis(root)
+    opened,waiting=nil,nil
+    root:GetChild("local-festival").onClick.handler()
+    if event.show<=4 then
+      assert(opened==prefix(event.show).."DungeonWindow" and buttons.PassBtn.visible)
+      buttons.PassBtn.onClick.handler()
+    elseif event.map then
+      ui.click("route-Passport")
+    else
+      assert(opened==prefix(event.show).."DungeonWindow" and not waiting)
+    end
+    if event.show<=4 or event.map then
+      routes=routes+1
+      assert(waiting)
+      PassportData.infoArr=check("GetBattlePassInfo").info
+      waiting()
+      assert(opened==prefix(event.show).."PassportWindow" and ActivityDungeonMgr.activityIndex==0)
+    end
+  end
+end
+assert(routes==11)
 print("catalog, stages, games, signs",#catalog,stages,games,signs)

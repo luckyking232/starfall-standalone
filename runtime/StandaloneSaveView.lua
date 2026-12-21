@@ -975,6 +975,51 @@ local function festivalPicker(slots,selected,update,page)
   text(panel,"切换后保留各活动进度",450,516,498,50,19,muted,"Right")
 end
 
+local function festivalWindow(event,kind)
+  return WinResConfig["Activity"..(event.show==1 and "" or event.show)..kind.."Window"]
+end
+
+local function openFestivalPass(event)
+  ld("Passport",function()
+    PassportService.GetBattlePassInfoReq(function()
+      if ActivityDungeonData.GetShowId()~=event.show then return end
+      local pass=PassportData.GetActivityPassport()
+      if not pass or pass.passPortId~=event.config.pass_port_id then
+        FloatTipsUtil.ShowWarnTips("当前活动凭证尚未解锁")
+        return
+      end
+      ActivityDungeonMgr.activityIndex=0
+      OpenWindow(festivalWindow(event,"Passport").name)
+    end)
+  end)
+end
+
+-- The first four D415 controllers hide the native PassBtn when setting
+-- up the active event. Story review skips InitBtnTxt and stays unchanged.
+local function bindEarlyPass(event)
+  local entry=festivalWindow(event,"Dungeon")
+  local window=require(entry.name)
+  local init=window.InitBtnTxt
+  if window.localPassInit==init then return end
+  local getter="Get"..entry.package.."_ActivityDungeonWindowUis"
+  local create=_G[getter]
+  local refs=setmetatable({},{__mode="v"})
+  _G[getter]=function(...)
+    local controls=create(...)
+    refs.controls=controls
+    return controls
+  end
+  window.InitBtnTxt=function(...)
+    init(...)
+    local pass=refs.controls and refs.controls.Main.PassBtn
+    if not pass then return end
+    pass.visible=true
+    UIUtil.SetText(pass,TableData.GetConfig(event.config.pass_port_id,"BaseBattlePassport").name())
+    pass.onClick:Set(function() openFestivalPass(event) end)
+  end
+  window.localPassInit=window.InitBtnTxt
+end
+
 -- Seven events normally open a separate network-driven manor. Their
 -- D415 sign-in, challenge, task and exchange windows can run independently.
 local function mapMenu(event)
@@ -1006,8 +1051,12 @@ local function mapMenu(event)
   local info=ActivityDungeonData.GetActivityInfo()
   text(panel,event.name(),395,94,411,54,32,ivory)
   text(panel,"已通关  "..#info.finishStages.."  关",395,148,398,38,20,gold)
+  button(panel,"route-Passport","活动凭证",395,191,227,45,function()
+    View.close()
+    openFestivalPass(event)
+  end)
   local function enter(kind)
-    local win=WinResConfig["Activity"..event.show..kind.."Window"]
+    local win=festivalWindow(event,kind)
     if not win then FloatTipsUtil.ShowWarnTips("此活动没有对应的窗口");return end
     View.close()
     OpenWindow(win.name)
@@ -1032,6 +1081,10 @@ local function bindEventRoutes(events)
   local original=ActivityDungeonMgr.OpenWindow
   View.openEvent=function(show,...)
     for _,event in ipairs(events.catalog()) do
+      if event.show==show and show<=4 then
+        bindEarlyPass(event)
+        break
+      end
       if event.show==show and event.map and ActivityDungeonData.GetActivityStageByShowId(show) then
         ActivityDungeonData.SaveShowId(show)
         local ok,why=pcall(mapMenu,event)
