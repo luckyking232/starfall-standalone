@@ -39,7 +39,7 @@ def test_slot_seed() -> str:
 
 
 def compose(runtime: Path, seed: Path, story_text: Path | None = None, *,
-            include_test_slot: bool = False) -> bytes:
+            include_test_slot: bool = False, include_account_import: bool = False) -> bytes:
     seed_text = seed.read_text(encoding="utf-8")
     def integer(token: str) -> int:
         value = int(token)
@@ -161,6 +161,12 @@ local ok, failure = xpcall(function()
   local slots = Slots.new(factory)
   local clock = Clock.new()
 '''
+    if include_account_import:
+        sources["StandaloneImportAndroid"] = (runtime / "StandaloneImportAndroid.lua").read_text(encoding="utf-8")
+        sources["StandaloneImport"] = (runtime / "StandaloneImport.lua").read_text(encoding="utf-8")
+        source += "  local ImportAndroid = " + module("StandaloneImportAndroid") + "\n"
+        source += "  local Import = " + module("StandaloneImport") + "\n"
+        source += "  slots.importer = Import.new(standalone, json, seed, validate, function() ImportAndroid(trace) end)\n"
     if include_test_slot:
         source += "  slots.testProfile = function()\n    local p = json.decode(" + literal(test_slot_seed()) + ")\n"
         source += '''    local now = clock:now()
@@ -209,6 +215,7 @@ def main() -> None:
     parser.add_argument("--seed", type=Path, default=ROOT / "config/local-seed.json")
     parser.add_argument("--include-test-slot", action="store_true",
                         help="Include a separate full-progress QA slot (requires prepared D415 tables)")
+    parser.add_argument("--with-account-import", action="store_true", help="Add the consent-based Android import entry")
     parser.add_argument("--story-text", type=Path, help="Optional local 30-chapter Chinese transcription")
     parser.add_argument("--output", type=Path, default=ROOT / ".local/packed-build/standalone.lua")
     args = parser.parse_args()
@@ -222,7 +229,8 @@ def main() -> None:
 
     try:
         output = runtime_output(args.output)
-        payload = compose(args.runtime, args.seed, args.story_text, include_test_slot=args.include_test_slot)
+        payload = compose(args.runtime, args.seed, args.story_text, include_test_slot=args.include_test_slot,
+                          include_account_import=args.with_account_import)
         output = runtime_output(output)
         output.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix=".runtime-", dir=output.parent) as directory:

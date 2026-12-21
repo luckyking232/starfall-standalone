@@ -10,6 +10,9 @@ local messages = {
   STORAGE_MIGRATION_FAILED = "升级失败，已保留原件",
   PROFILE_UNINITIALIZED = "存档已不存在",
   STORAGE_ERROR = "读写失败，请检查可用空间",
+  IMPORT_FAILED = "未能获取存档，请重新授权",
+  IMPORT_TIMEOUT = "授权超时，请重试",
+  IMPORT_INVALID = "数据缺失或版本不兼容，未导入",
 }
 
 function Menu.new(slots, view, trace)
@@ -32,6 +35,7 @@ function Menu.new(slots, view, trace)
   end
 
   function menu:close()
+    if slots.importer then slots.importer.cancel() end
     state, serial = nil, serial + 1
     view.close()
   end
@@ -64,7 +68,7 @@ function Menu.new(slots, view, trace)
         end
       end
     end
-    state = {preset = slots.testProfile ~= nil, items = items, row = items[index], active = slots.active, bin = deleted,
+    state = {canImport = slots.importer ~= nil, preset = slots.testProfile ~= nil, items = items, row = items[index], active = slots.active, bin = deleted,
       failure = failure, binCount = binCount, pageSize = pageSize, page = (index - 1) // pageSize + 1,
       pages = math.max(1, (#items + pageSize - 1) // pageSize),
       error = messages[reason or failure] or ((reason or failure) and "操作失败，请重试")}
@@ -118,7 +122,20 @@ function Menu.new(slots, view, trace)
       if not slots.active then return launch(row.id) end
       state.dialog = "switch"
       render()
+    elseif name == "import" and slots.importer and not state.bin and not state.failure then
+      state.dialog = "waiting"
+      render()
+      local waiting=state
+      slots.importer.start(function(profile, reason)
+        if state~=waiting or state.dialog~="waiting" then return end
+        if not profile then return refresh(row and row.id, false, reason) end
+        state.preview=profile
+        state.dialog="import"
+        render()
+      end)
     elseif name == "cancel" then
+      if slots.importer then slots.importer.cancel() end
+      state.preview=nil
       state.dialog = nil
       render()
     elseif name == "confirm" then
@@ -130,7 +147,10 @@ function Menu.new(slots, view, trace)
         return CS.UnityEngine.Application.Quit()
       end
       local result, reason
-      if op == "create" then
+      if op=="import" and state.preview then
+        local profile=state.preview
+        result,reason=slots:create("导入档 "..(#state.items+1),function() return profile end)
+      elseif op == "create" then
         result, reason = slots:create(value ~= "" and value or nil)
       elseif op == "preset" then
         result, reason = slots:create("全流程满配", true)

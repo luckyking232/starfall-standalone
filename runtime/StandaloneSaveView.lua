@@ -86,6 +86,8 @@ end
 
 local dialogs = {
   preset = {"创建满配测试档", "独立新建一份测试进度，不会覆盖已有存档。", "创建"},
+  waiting = {"等待授权", "请在授权页完成登录，返回后可核对进度。"},
+  import = {"确认导入", "将另存为新档，已有进度保持不变。", "新建并导入"},
   create = {"新建存档", "请输入存档名，留空使用默认名称", "新建"},
   rename = {"重命名存档", "仅修改存档名称，最多 12 个字符", "保存"},
   delete = {"删除存档", "移入回收站后，仍可恢复这份存档。", "移入回收站"},
@@ -112,6 +114,15 @@ local function dialog(panel, state, send)
     block(card, 36, 138, 508, 62, surface)
     block(card, 36, 198, 508, 2, gold)
     input = text(card, op == "rename" and row.name or "", 50, 141, 478, 55, 24, ivory, "Left", true)
+  elseif op == "import" then
+    local p=state.preview
+    text(card, ("%s    Lv.%d"):format(p.actor.name,p.actor.level),36,120,508,38,22,gold)
+    text(card, ("成员 %d   物品 %d   徽章 %d   主线 %d 关"):format(#p.cards,#p.items,#p.badges,p.scenes[1].totalPassed),
+      36,166,508,38,18,ivory)
+  elseif op == "waiting" then
+    text(card, "可取消并重新发起，不会写入已有档案。",36,131,508,68,20,gold)
+    button(card, "cancel", "取消导入", 170, 230, 240, 56, send)
+    return
   elseif op == "preset" then
     text(card, "全流程  /  全员满级满技能  /  不穿徽章", 36, 133, 508, 64, 22, gold)
   elseif op ~= "quit" and op ~= "logout" then
@@ -203,7 +214,10 @@ function View.render(state, send)
   text(panel, state.bin and "回收站" or state.active and "存档管理" or "选择存档", 86, 18, 186, 66, 31, ivory)
   text(panel, ("本机  /  %d 份"):format(#state.items), 275, 24, 126, 57, 18, muted)
   if state.preset and not state.bin and not state.failure then
-    button(panel, "preset", "满配测试", 405, 26, 152, 48, send)
+    button(panel, "preset", "满配测试", 405, state.canImport and 503 or 26, 152, 48, send)
+  end
+  if state.canImport and not state.bin and not state.failure then
+    button(panel, "import", "导入存档", 405, 26, 152, 48, send)
   end
   button(panel, "bin", state.bin and "存档列表" or ("回收站  " .. state.binCount), 570, 26, 154, 48, send)
   if state.failure then

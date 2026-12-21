@@ -8,6 +8,16 @@
   "unityActivityClass": "com.unity3d.player.UnityPlayerActivity",
   "originalCode": "All original six root DEX and all 38 native library compressed payloads remain byte-identical to the pinned official APK.",
   "removedPermissions": ["android.permission.INTERNET", "android.permission.READ_PHONE_STATE"],
+  "accountImportBuild": {
+    "flag": "--with-account-import",
+    "removedPermissions": ["android.permission.READ_PHONE_STATE"],
+    "launcher": "unchanged",
+    "importActivity": "dialog hosted on the current Unity activity",
+    "handoff": "Explicit player consent, one local snapshot, review, then create the next free slot.",
+    "rootDexCount": 6,
+    "additionalAssets": ["assets/standalone/import.dex"],
+    "optionalBilibiliConfig": "assets/bilibili-client.json"
+  },
   "resourceVersion": "134405862109014364",
   "versionDisplay": "A162.D415.O170.V6",
   "playerAssets": {

@@ -99,6 +99,8 @@ python -m pytest -q -rs --tb=short
 
 ## 4. 本地构建和签名
 
+以下命令构建无联网权限的版本。同一 APK 内需要官服、TapTap 和 B 服授权导入时，请使用[存档导入构建说明](save-import.md)中的两个命令，沿用本节对齐签名步骤。
+
 ```sh
 python -m tools.compose_packed_runtime
 python -m tools.build_packed --build --runtime-source-file .local/packed-build/standalone.lua

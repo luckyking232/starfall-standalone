@@ -50,8 +50,9 @@ function Slots.new(factory)
     local id = max + 1
     local label = cleanName(name or ("存档 %02d"):format(id))
     if not label then return nil, "INVALID_SLOT_NAME" end
-    if preset and not self.testProfile then return nil, "SEED_INVALID" end
-    local new, reason = factory(id):create(label, preset and self.testProfile)
+    local source = preset == true and self.testProfile or (type(preset)=="function" and preset or nil)
+    if preset and not source then return nil, "SEED_INVALID" end
+    local new, reason = factory(id):create(label, source)
     if not new then return nil, reason end
     return describe(id)
   end
