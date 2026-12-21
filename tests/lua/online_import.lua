@@ -97,6 +97,10 @@
   local file=assert(io.open(arg[1].."/roster.json","rb"))
   local full=json.decode(file:read("a"))
   file:close()
+  full.items[#full.items+1]={itemId=21090326,count=9,expireStamp=0}
+  full.sealWear[1].bigSealAddUpLevel=1
+  local jobKey=tostring(full.sealWear[1].job)
+  full.scenes[1].totalPassed=0
   local saved2=read("slots/2/profile.json")
   ui.click("import");returned(full,2)
   assert(ui.get("confirm"),"full roster failed")
@@ -105,6 +109,10 @@
   assert(#endgame.cards==107 and endgame.actor.level==60 and endgame.scenes[1].totalPassed==287)
   assert(endgame.cards[1].grade==5 and endgame.cards[1].skill2Level["41001101"]==3)
   assert(#endgame.teams[1].cardIds==8 and endgame.seals["1"])
+  assert(endgame.importReserve.items[1].itemId==21090326 and endgame.importReserve.items[1].count==9)
+  assert(endgame.importReserve.sealAmplification[jobKey]==1 and endgame.seals[jobKey].bigSealAddUpLevel==0)
+  assert(#endgame.items==#full.items-1 and validate(endgame))
+  for _,item in ipairs(endgame.items) do assert(item.itemId~=21090326) end
   assert(read("profile.json")==original and read("slots/2/profile.json")==saved2)
 end,debug.traceback)
 assert(ok,failure)

@@ -20,7 +20,7 @@ local function config(name, key)
   return assert(TableData.GetConfig(id(key), name, true))
 end
 
-local function project(src, json, seed, validate, now)
+local function project(src, json, seed, validate, now, step)
   assert(json.isObject(src) and src.schema == 1)
   local function array(t)
     assert(json.isArray(t))
@@ -53,6 +53,7 @@ local function project(src, json, seed, validate, now)
   a.birthday = uint(online.birthday or 0)
   local seq = 0
   local function uid() seq=seq+1; return seq end
+  step("CARDS")
   local byId, faces = {}, {}
   p.cards = json.array()
   for i,c in ipairs(array(src.cards)) do
@@ -96,14 +97,21 @@ local function project(src, json, seed, validate, now)
   end
   if #a.showFashionIds==0 then a.showFashionIds[1]=a.faceId end
 
+  step("ITEMS")
+  local reserve={items=json.array(),sealAmplification={}}
   p.items=json.array()
   for _,r in ipairs(array(src.items)) do
     local expires=uint(r.expireStamp,4294967295)
     if uint(r.count,math.maxinteger)>0 and (expires==0 or expires>now) then
-      config("BaseItem",r.itemId)
-      table.insert(p.items,{itemId=r.itemId,itemUid=uid(),uin=a.uin,count=r.count,expireStamp=expires})
+      if TableData.GetConfig(id(r.itemId),"BaseItem",true) then
+        table.insert(p.items,{itemId=r.itemId,itemUid=uid(),uin=a.uin,count=r.count,expireStamp=expires})
+      else
+        -- Retired event items can remain in the online bag with no local BaseItem.
+        table.insert(reserve.items,{itemId=r.itemId,count=r.count,expireStamp=expires})
+      end
     end
   end
+  step("BADGES")
   p.badges=json.array()
   for i,b in ipairs(array(src.badges)) do
     local levels=map(b.attributeLevels)
@@ -117,39 +125,59 @@ local function project(src, json, seed, validate, now)
       wearCardId=uint(b.wearCardId),locked=b.locked==true,isNew=b.isNew==true,costGold=uint(b.costGold),
       resetViceAttributeLevels=map(b.resetViceAttributeLevels)}
   end
+  step("TEAMS")
   p.teams=json.array()
   for i,t in ipairs(array(src.teams)) do
     local k=id(t.teamId)
     local name=label(t.name~="" and t.name or "队伍"..k):gsub("%s","")
     p.teams[i]={uin=a.uin,teamId=k,name=name,cardIds=ids(t.cardIds)}
   end
+  step("SEALS")
   p.seals={}
   for _,r in ipairs(array(src.sealWear)) do
     local key=tostring(id(r.job))
     assert(not p.seals[key])
+    -- Live records can carry a nonzero amplification value even though
+    -- feature 10214 is locked at level 999 in the frozen client.
+    local amp=uint(r.bigSealAddUpLevel)
+    if amp>0 then reserve.sealAmplification[key]=amp end
     p.seals[key]={sealIds=ids(r.sealIds),bigSealLevel=uint(r.bigSealLevel),
-      bigSealQuality=uint(r.bigSealQuality),bigSealAddUpLevel=uint(r.bigSealAddUpLevel)}
+      bigSealQuality=uint(r.bigSealQuality),bigSealAddUpLevel=0}
   end
+  if #reserve.items>0 or next(reserve.sealAmplification) then p.importReserve=reserve end
+  step("STORY")
   for _,k in ipairs({"storyList","plotIdLst","storyMonsterIds","clickedStoryEventId"}) do p[k]=ids(src[k]) end
   p.cardEvents=json.array()
   for i,v in ipairs(array(src.cardEvents)) do
     assert(byId[v.cardId])
     p.cardEvents[i]={uin=a.uin,cardId=v.cardId,eventIds=ids(v.eventIds)}
   end
+  step("MAINLINE")
   local s=array(src.scenes)[1]
   assert(#src.scenes==1 and s.sceneType==1)
   local chapter=config("BaseChapter",s.currentChapter)
   assert(chapter.type==1)
   local stage=uint(s.currentStage)
-  local validStage=stage==0
-  for _,sid in ipairs(chapter.stages) do if sid==stage then validStage=true end end
-  assert(validStage)
+  local passed=stage==0 and #chapter.stages or nil
+  for i,sid in ipairs(chapter.stages) do if sid==stage then passed=i-1;break end end
+  assert(passed)
+  -- Live scene summaries may return zero for totalPassed in later chapters.
+  -- Count the same linked stages used by Mainline when clearing a stage.
+  local prev=chapter.pre
+  while prev and prev>0 do
+    local row=config("BaseChapter",prev)
+    assert(row.type==1 and (not row.pre or row.pre<prev))
+    passed=passed+#row.stages
+    prev=row.pre
+  end
   local scene=p.scenes[1]
   scene.currentChapter,scene.currentStage=s.currentChapter,stage
-  scene.totalPassed=uint(s.totalPassed)
+  uint(s.totalPassed)
+  scene.totalPassed=passed
   scene.rewardedChapter=uint(s.rewardedChapter or 0)
   scene.currentStageOpen=stage>0
   -- Recreate codec object markers for the same validation used on disk.
+  step("PROFILE")
   p=json.decode(json.encode(p))
   assert(validate(p))
   return p
@@ -191,8 +219,9 @@ function Import.new(dir, json, seed, validate, show)
       if not ok or not json.isObject(src) or src.request~=key then return done(nil,"IMPORT_INVALID") end
       if src.status=="cancelled" then return done(nil) end
       if src.status=="error" then return done(nil,"IMPORT_FAILED") end
-      local good,p=pcall(project,src,json,seed,validate,now)
-      if not good then return done(nil,"IMPORT_INVALID") end
+      local section="ACTOR"
+      local good,p=pcall(project,src,json,seed,validate,now,function(name) section=name end)
+      if not good then return done(nil,"IMPORT_"..section) end
       done(p)
     end
     UpdateManager.AddUpdateHandler(watch)

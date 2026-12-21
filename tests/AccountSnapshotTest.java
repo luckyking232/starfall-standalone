@@ -2,11 +2,37 @@ package cn.starfall.gacha.local;
 
 import static cn.starfall.gacha.local.Wire.*;
 import java.io.IOException;
+import java.io.ByteArrayInputStream;
+import java.net.Socket;
+import java.nio.ByteBuffer;
 import java.util.*;
 import java.nio.charset.StandardCharsets;
 
 public final class AccountSnapshotTest {
     static final byte[] EMPTY = new byte[0];
+    static Socket replyStream(byte[] frame) {
+        return new Socket() {
+            final ByteArrayInputStream input=new ByteArrayInputStream(frame);
+            @Override public void setSoTimeout(int timeout) {}
+            @Override public ByteArrayInputStream getInputStream() { return input; }
+        };
+    }
+    static void checkLargeReply() throws Exception {
+        int expected=101701;
+        for(int size:new int[]{32,65522,65523,130621}) {
+            byte[] body=new byte[size];
+            body[size-1]=77;
+            byte[] packet=join(blob(1,join(integer(1,expected),integer(3,5))),blob(2,body));
+            byte[] frame=join(ByteBuffer.allocate(8).putInt(packet.length).putInt(expected & 65535).array(),packet);
+            assert Arrays.equals(Wire.response(replyStream(frame),expected).body,body);
+        }
+        for(int length:new int[]{-1,0,3145729}) {
+            try {
+                Wire.response(replyStream(ByteBuffer.allocate(8).putInt(length).putInt(0).array()),expected);
+                throw new AssertionError("invalid length accepted");
+            } catch(IOException ex) { assert "INVALID_FRAME".equals(ex.getMessage()); }
+        }
+    }
     static byte[] msg(long uid) {
         return join(integer(1, 1), blob(2, join(blob(1, "never-store".getBytes(StandardCharsets.UTF_8)),
                 integer(2, uid), integer(4, 32), blob(6, "Alice".getBytes(StandardCharsets.UTF_8)),
@@ -35,6 +61,7 @@ public final class AccountSnapshotTest {
         } catch (IOException expected) {}
     }
     public static void main(String[] args) throws Exception {
+        checkLargeReply();
         Set<Integer> calls = new HashSet<>();
         Map<String,Object> out = AccountSnapshot.collect(msg(8900102), (id, body) -> {
             assert calls.add(id);

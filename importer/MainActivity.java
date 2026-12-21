@@ -59,6 +59,11 @@ public final class MainActivity extends ImportPanel {
             case "BILI_CONFIG_MISSING": msg="此构建未配置 B 服授权。"; break;
             case "ACTOR_NOT_FOUND": msg="当前账号没有角色，请核对登录渠道。"; break;
             case "ENTER_REJECTED": msg="游戏服务未接受本次登录，请重新授权。"; break;
+            case "AUTH_REJECTED": msg="登录凭据未通过游戏验证，请重新授权。"; break;
+            case "CREDENTIAL_EXPIRED": msg="本次登录已过期，请重新授权。"; break;
+            case "SERVER_MAINTENANCE": msg="游戏服务正在维护，请稍后重试。"; break;
+            case "INVALID_FRAME": msg="游戏回包长度异常，未能读取角色数据。"; break;
+            case "READ_FAILED": msg="已登录，游戏服务未能返回完整进度。"; break;
             case "INVALID_SNAPSHOT": msg="角色数据不完整或身份不一致，未导入。"; break;
             case "STORAGE_ERROR": msg="无法暂存进度，请检查设备空间。"; break;
             default: msg="授权或读取未完成。请检查网络、渠道与服务状态后重试。";
@@ -191,7 +196,7 @@ public final class MainActivity extends ImportPanel {
         if (closed || querying || session.isEmpty() || !consent.isChecked() ||
                 !"waiting".equals(login.optString("phase"))) return;
         querying=true;
-        phase("querying","正在读取角色进度，可随时取消…");
+        phase("querying",bili ? "已收到 B 服授权，正在读取角色进度…" : "已取得登录凭据，正在读取角色进度…");
         worker=new Thread(() -> {
             owner.set(this);
             try {

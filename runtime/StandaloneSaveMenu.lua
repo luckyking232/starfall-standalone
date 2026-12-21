@@ -13,6 +13,15 @@ local messages = {
   IMPORT_FAILED = "未能获取存档，请重新授权",
   IMPORT_TIMEOUT = "授权超时，请重试",
   IMPORT_INVALID = "数据缺失或版本不兼容，未导入",
+  IMPORT_ACTOR = "角色信息不完整，未导入",
+  IMPORT_CARDS = "成员或衣装与本地配置不兼容",
+  IMPORT_ITEMS = "背包数据异常，未导入",
+  IMPORT_BADGES = "徽章数据异常，未导入",
+  IMPORT_TEAMS = "队伍数据异常，未导入",
+  IMPORT_SEALS = "刻印数据异常，未导入",
+  IMPORT_STORY = "事迹数据异常，未导入",
+  IMPORT_MAINLINE = "主线关卡与本地配置不兼容",
+  IMPORT_PROFILE = "角色已读取，未通过存档校验",
 }
 
 function Menu.new(slots, view, trace)

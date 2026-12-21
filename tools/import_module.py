@@ -24,10 +24,18 @@ def source(name: str) -> bytes:
         raise ValueError("unexpected login dependency")
     checkout = Path(os.environ.get("STARFALL_XL_SOURCE", ROOT.parent / "XL"))
     try:
-        return subprocess.check_output(["git", "-C", checkout, "show", f"{TREE}:{name}.java"],
-                                       stderr=subprocess.DEVNULL)
+        raw = subprocess.check_output(["git", "-C", checkout, "show", f"{TREE}:{name}.java"],
+                                      stderr=subprocess.DEVNULL)
     except (OSError, subprocess.CalledProcessError):
         raise ValueError("Missing pinned XL Android login module. Set STARFALL_XL_SOURCE to its Git checkout.") from None
+    if name == "Wire":
+        # The first four bytes are one big-endian length. An inventory response
+        # can exceed 64 KiB even though the original history queries did not.
+        old = b"int magic=h.getShort()&65535,n=h.getShort()&65535;if(magic!=0||n==0)"
+        if raw.count(old) != 1:
+            raise ValueError("Unexpected XL response reader")
+        raw = raw.replace(old, b"int n=h.getInt();if(n<=0||n>3145728)")
+    return raw
 
 
 def available() -> bool:

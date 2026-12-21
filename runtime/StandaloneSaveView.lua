@@ -119,6 +119,14 @@ local function dialog(panel, state, send)
     text(card, ("%s    Lv.%d"):format(p.actor.name,p.actor.level),36,120,508,38,22,gold)
     text(card, ("成员 %d   物品 %d   徽章 %d   主线 %d 关"):format(#p.cards,#p.items,#p.badges,p.scenes[1].totalPassed),
       36,166,508,38,18,ivory)
+    if p.importReserve then
+      local jobs=0
+      for _ in pairs(p.importReserve.sealAmplification) do jobs=jobs+1 end
+      local details={}
+      if #p.importReserve.items>0 then details[#details+1]=#p.importReserve.items.." 项物品" end
+      if jobs>0 then details[#details+1]=jobs.." 个职介的刻印增幅" end
+      text(card,table.concat(details,"、").."将保留，暂不生效",36,198,508,26,15,gold)
+    end
   elseif op == "waiting" then
     text(card, "可取消并重新发起，不会写入已有档案。",36,131,508,68,20,gold)
     button(card, "cancel", "取消导入", 170, 230, 240, 56, send)
