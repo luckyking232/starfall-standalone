@@ -7,15 +7,35 @@
   "launcherClass": "com.pn.sdk.activitys.PnAppStartUpActivity",
   "unityActivityClass": "com.unity3d.player.UnityPlayerActivity",
   "originalCode": "All original six root DEX and all 38 native library compressed payloads remain byte-identical to the pinned official APK.",
-  "removedPermissions": ["android.permission.INTERNET", "android.permission.READ_PHONE_STATE"],
+  "removedPermissions": ["android.permission.READ_PHONE_STATE"],
+  "localSaveFiles": {
+    "asset": "assets/standalone/documents.dex",
+    "format": "PackedStore JSON",
+    "maximumBytes": 16777216,
+    "importPolicy": "Validate, preview, then create an independent new slot.",
+    "additionalPermissions": []
+  },
+  "accountImport": {
+    "retainedPermissions": ["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE"],
+    "offline": "Offline startup, play and local save files require no login. The importer contacts the service only on player request. Network permission applies to the whole application.",
+    "launcher": "unchanged",
+    "importActivity": "dialog hosted on the current Unity activity",
+    "handoff": "Explicit player consent, one local snapshot, review, then create the next free slot.",
+    "rootDexCount": 6,
+    "additionalAssets": ["assets/standalone/import.dex"],
+    "optionalBilibiliConfig": "assets/bilibili-client.json"
+  },
   "resourceVersion": "134405862109014364",
-  "versionDisplay": "A162.D415.O170.V6",
+  "catalogTimestamp": "134406862109014366",
+  "versionDisplay": "A162.D416.O170.V6",
   "playerAssets": {
     "packed": true,
     "updatable": false,
     "splitMode": 1,
     "volume": "assets/PlayerAssets/playerassets.assets",
-    "layout": "Original volume prefix, then 7523 frozen incremental bundles in hash order. Each appended offset points 32 bytes into its source file to the UnityFS header.",
+    "catalogKeys": 13161,
+    "incrementalBundles": 7626,
+    "layout": "Original volume prefix, then the frozen incremental bundles in hash order. Each appended offset points 32 bytes into its source file to the UnityFS header.",
     "offsetType": "64-bit integer",
     "zeroOffsets": "Preserve the four original independent MP4 entries with offset zero.",
     "firstLaunch": "Original xasset reads bundled frozen versions and copies four catalogs into persistent Bundles. Game bundles load directly from the APK volume."
@@ -28,7 +48,7 @@
     "runtimeAsset": "assets/standalone.lua",
     "runtimeAssetOffset": 128,
     "alignment": "Android ZIP alignment extra 0xd935 with 128-byte alignment, verified after zipalign and APK signing.",
-    "runtimeComposition": ["StandaloneJson", "PackedStore", "StandaloneItems", "StandaloneWallet", "StandaloneEnergy", "StandaloneClock", "StandaloneBootstrap", "StandaloneSlots", "StandaloneSaveMenu", "StandaloneSaveView", "StandaloneMembers", "StandaloneTeams", "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild", "StandaloneGuildBattle", "StandaloneMainline", "StandaloneDungeons", "StandaloneTutorial", "StandaloneTowers", "StandaloneCarnival", "StandaloneEncounters", "StandaloneSocial", "StandaloneOptions", "StandaloneSeals", "StandaloneSealSynthesis", "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop", "StandalonePassport", "StandalonePurchase", "StandaloneMarketView", "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign", "StandalonePlayer", "StandalonePackages", "StandaloneDailyTasks", "config/local-seed.json"],
+    "runtimeComposition": ["StandaloneJson", "PackedStore", "StandaloneItems", "StandaloneWallet", "StandaloneEnergy", "StandaloneClock", "StandaloneBootstrap", "StandaloneSlots", "StandaloneImportAndroid", "StandaloneDocuments", "StandaloneImport", "StandaloneTheme", "StandaloneSaveMenu", "StandaloneSaveView", "StandaloneMembers", "StandaloneTeams", "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild", "StandaloneGuildBattle", "StandaloneMainline", "StandaloneDungeons", "StandaloneTutorial", "StandaloneTowers", "StandaloneCarnival", "StandaloneEncounters", "StandaloneSocial", "StandaloneOptions", "StandaloneSeals", "StandaloneSealSynthesis", "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop", "StandalonePassport", "StandalonePurchase", "StandaloneMarketView", "StandaloneLocalization", "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign", "StandalonePlayer", "StandalonePackages", "StandaloneDailyTasks", "StandaloneTrials", "StandaloneActivities", "StandaloneFestivals", "StandaloneRogue", "StandaloneDepths", "StandaloneJpScripts", "StandaloneActivityStage", "config/local-seed.json"],
     "sourceApkPath": "Unity Application.dataPath",
     "loader": "Read only 128 plus the exact runtime size from the APK, discard the prefix and execute the Lua chunk."
   },
@@ -80,7 +100,7 @@
     "dailyTasks": "Level 8 opens five slots. Day rollover resets daily tasks and daily milestones, retaining total claims. Wallet gold debits and real member level gains advance active objectives in the producer draft. Successful material battles and sweeps advance objective 202. Task, mainline and material XP change actor.exp and actor.level. Grant level rewards atomically.",
     "initialSign": "Activity 70060410 unlocks after 50110106. A slot stores the paid count (1 through 9) and the latest paid 05:00 UTC+8 day. Use group 10 in BaseActivityCheckIn. No free progress on login or missed days.",
     "supply": "Daily supply IDs belong to one save and one 05:00 day in the shared UTC+8 calendar. Use the original four meal windows and the shared energy cap. Commit the full batch or none. Display dates in that same calendar.",
-    "recruitment": "Slot-local schema 1. Expose the beginner, permanent and D419 selector pools only. Carry pity across the 46 choices. Spend tickets first and pay any shortfall in opals. Settle rewards, counters, history and receipt atomically. If the first permanent draw is a single, use BaseFixed 70010005 and charge the usual price. No welcome currency.",
+    "recruitment": "Slot-local schema 1. Offer beginner and permanent pools, two weekly specials, one weekly collection, the independent five-star selector and the two JP collaboration banners 24000021/24000022 (one per UP character). Carry selector pity across all 57 choices, including the two collaboration characters 10000199/10000200. Spend tickets first and pay any shortfall in opals. Settle rewards, counters, history and receipt atomically. bottom_main_type=2 history queries merge selector and collaboration records while preserving each record's poolId. No welcome currency.",
     "market": "Optional per-slot shop, purchase and passport records use schema 1. Prices, grants and ranks come from the pinned tables. D415 controls use the original static ShopPic artwork from build 23 and the current regular passport banner. Commit currency, inventory, ownership, limits and the receipt together. unboundFashions retains timestamps until recruitment.",
     "localPurchases": "RMB labels grant local entitlements only. No order, payment SDK call, remote account or external receipt is involved. Normal in-game prices debit the local wallet. Repeat the regular passport phases on a configurable 42-day cycle. Task 504 counts the results of completed pool draws in the same transaction, excluding member grants and retries.",
     "mainline": "Follow BaseChapter and its ordered stages. Mainline preparations use player burst 1001. Require completed plot parts or a matching live battle, debit energy and grant configured first rewards once. Chapter rewards use a separate sequential claim. At a level gate keep the cleared chapter with currentStage=0 until eligible. The last chapter ends at zero.",
@@ -90,8 +110,12 @@
     "carnival": "Ten groups of six tasks unlock by local game day. Record real progress in producer transactions. Award each task and each point milestone once.",
     "encounters": "Separate offline opponents, combat, rankings, schedules and reward histories for Arena, friendly matches, RaidBoss and WorldBoss. Simulated matches cannot claim live rewards.",
     "social": "Friends, chat and ranks are simulated within a slot. No real users or outgoing messages. No sales for inventory entries without a configured price.",
-    "guild": "Offline NPC companies only. Persist membership, contributions, attendance and per-season records. Training and war use live battle results."
+    "adventure": "Manor, dispatch, abyss dungeons, rogue runs, mountain collection and the selected festival are local to one slot. The schedule reads existing daily, tower and encounter state.",
+    "guild": "Offline NPC companies only. Persist membership, contributions, attendance and per-season records. Training and war use live battle results.",
+    "jpScripts": "Install the 278 JP-only Lua assets from the D416 assets_lualogic_jp bundle into package.preload before LoginMgr loads, then decode and hand each original game-format chunk to the client VM. This avoids the duplicate-name bundle conflict and enables Jp1/CrossoverAct01 modules.",
+    "jpActivity": "StandaloneActivityStage projects Jp1 activity 70060581 (BaseActivityStageConfig 70440081, show_id 101) in profile.activityStage: a 30-day window anchored ten days before first use, 42 tasks, CrossoverAct01 mini-game requests, daily sign-in, activity shop, normal/cream/boss chapters, JP passports 70041810/70041813 and activity plot review. The D415 weekly festival projections remain separate.",
+    "localization": "Runtime Chinese overrides for entries whose frozen CN word rows still contain Japanese: BaseWord_cn 517 rows (452 distinct texts) and BasePlotWord_cn 804 rows (535 distinct texts). Data is in config/localization-zh.json; the runtime rewrites only existing row.name values on first table load, keeping IDs, sub_name, format tokens, newlines and every other table untouched. The ACE music credit 80882001 is preserved verbatim."
   },
-  "scope": "Local accounts, multiple slots, growth, clothing, ordinary teams, explicit formations, wallet, energy, badges, seals, story collections, local guilds, mail, offline notices, per-slot exchange codes, home market, regular passports, recruitment, daily supplies, daily training, team XP, material battles and sweeps, the nine-day starter sign-in and local profile edits. Includes the guided opening, towers, starting commissions, offline boss and arena battles, local social simulation, inventory packs, options and photography. Team level starts at 1. The main story covers the 25 configured chapters and their rewards.",
+  "scope": "Local accounts, multiple slots, growth, clothing, ordinary teams, explicit formations, wallet, energy, badges, seals, story collections, local guilds, mail, offline notices, per-slot exchange codes, home market, regular passports, recruitment, daily supplies, daily training, team XP, material battles and sweeps, the nine-day starter sign-in and local profile edits. Includes the guided opening, towers, starting commissions, offline boss and arena battles, local social simulation, inventory packs, options, photography, the activity schedule, selected festival, abyss exploration, JP collaboration pools and selector additions, Jp1 activity support and runtime Chinese word-table overrides. Team level starts at 1. The main story covers the 25 configured chapters and their rewards.",
   "previousExperimentContract": "docs/research/native-host-contract-v1.json"
 }

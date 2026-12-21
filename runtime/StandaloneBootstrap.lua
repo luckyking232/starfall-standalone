@@ -157,10 +157,11 @@ local function buildReplies(profile, cards, fashions, dayBoundary)
           local info = scene.curChapterInfo
           if info and info.chapterId == id then
             result[#result+1] = info
-          elseif scene == main or (info and scene.currentStage == 0) then
+          elseif scene == main or id < scene.currentChapter or (info and scene.currentStage == 0) then
             local row = {chapterId=id, stages={}, stageOpenProgress=0}
             for _, sid in ipairs(chapter.stages) do
               if scene == main and not passed(sid) then break end
+              if scene.parallel and not (profile.supplyClears and profile.supplyClears[tostring(sid)]) then break end
               row.stages[#row.stages+1] = {uin=actor.uin, stageId=sid, sceneType=scene.sceneType, chapterId=id}
               row.stageOpenProgress = sid
             end
@@ -226,6 +227,10 @@ local function settle(draft, allocate, shared, now)
     local events, reason = shared.clockModule.settle(draft, shared.clock, now, energy and energy.buyDay)
     if not events then return nil, reason end
   end
+  if shared.depths then shared.depths.settle(draft,shared.clock,now) end
+  if shared.activities then shared.activities.settle(draft,shared.clock,now) end
+  if shared.activityStage then shared.activityStage.settle(draft,shared,now) end
+  if shared.passport and shared.passport.settle then shared.passport.settle(draft,shared,now) end
   if shared.guild then shared.guild.settle(draft, now) end
   if shared.encounters then shared.encounters.settle(draft,shared,now) end
   if shared.player then shared.player.settle(draft, shared, now) end
@@ -240,7 +245,7 @@ end
 -- including when two requests were queued before the first one committed.
 function Bootstrap.bind(replies, snapshot, json, modules, shared)
   local function write(name, apply, after, projectResult)
-    replies[name] = function(request, context)
+    local handler = function(request, context)
       if not context.session or not integer(context.sequence, 0) then return nil, "SESSION_CLOSED" end
       local key = table.concat({name, snapshot.session, context.sequence}, ":")
       local saved, reason = context.session:transact(key, request, function(draft, allocate)
@@ -261,6 +266,8 @@ function Bootstrap.bind(replies, snapshot, json, modules, shared)
       end
       return result, nil, after and function() after(saved.profile, request, saved) end, saved
     end
+    replies[name] = handler
+    return handler
   end
   -- Several member and badge screens persist their own sorting/hint
   -- preferences through this existing account call. Only the owning slot
@@ -289,13 +296,14 @@ function Bootstrap.bind(replies, snapshot, json, modules, shared)
   -- tutorial is locked. Reuse the mode reads from this exact slot revision.
   -- Do not invent manor completion or a second copy of any activity state.
   if shared and shared.encounters and shared.towers then
-    replies.GetFeatureScheduleReq=function(_,context)
-      local overview={}
+    local schedule=replies.GetFeatureScheduleReq
+    replies.GetFeatureScheduleReq=function(req,context)
+      local overview=schedule and schedule(req,context) or {}
       local reads={limitChallenge="GetLimitChallengeInfoReq",dailyTask="GetCommonTaskInfoReq",
         arena="ArenaGetAllReq",bossInfo="GetBossInfoReq",supplyInfo="GetSupplyInfoReq",
         worldBoss="GetWorldBossAllInfoReq"}
       for field,name in pairs(reads) do
-        if replies[name] then overview[field]=replies[name]({},context) end
+        if replies[name] and overview[field]==nil then overview[field]=replies[name]({},context) end
       end
       return overview
     end
@@ -303,6 +311,7 @@ function Bootstrap.bind(replies, snapshot, json, modules, shared)
 end
 
 function Bootstrap.install(store, trace, menu, json, modules, shared)
+  if shared and shared.localization then shared.localization.install(trace) end
   local net, pb = require("Net"), require("pb")
   if net.standalone then return end
   -- Build 23 names both sides CheckItemEnoughReq in the generated lookup
@@ -422,9 +431,12 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
     if shared and shared.seals and not pcall(shared.seals.rejected, name, menu and menu.slots.session) then
       trace("seal-refresh-error " .. tostring(name))
     end
+    if shared and shared.activities and shared.activities.recover then
+      pcall(shared.activities.recover,name,menu and menu.slots.session)
+    end
     -- The small mail/code toast clips the actionable part after a long
     -- protocol name. Retain the full context in the local diagnostic log.
-    local short = name == "UseItemReq" or name == "UseExchangeCodeReq" or name == "DeleteMailReq"
+    local short = name == "FetchSceneChapterRewardReq" or name == "UseItemReq" or name == "UseExchangeCodeReq" or name == "DeleteMailReq"
         or name == "ChangeNameReq" or name == "SetBirthdayReq" or name == "ChangeHeadReq"
         or name == "SetProfileDisplayCardsReq" or name == "SetProfileShowResourceReq"
         or name == "FetchMailAttachmentReq" or name == "MarkMailReadReq"
@@ -436,7 +448,8 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
         or name == "BuyShopGoodsReq" or name == "BuySealShopGoodsReq" or name == "BuyGiftReq"
         or name == "GetGiftRewardReq" or name == "FetchWeekPayRewardReq" or name == "RewardAgreementReq"
         or (type(name) == "string" and (name:find("BattlePass", 1, true) or name:find("Gacha", 1, true)))
-    warn(tostring(name) .. " (" .. reason .. ")", short and reason)
+    local tip = code == codes.RC_NO_MSG_HANDLER and "单机版暂未开放此操作，请返回上一页" or short and reason
+    warn(tostring(name) .. " (" .. reason .. ")", tip)
     if onError then onError(code) end
   end
 
@@ -497,7 +510,12 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
   -- Send the committed item changes before delivering either success response.
   local function publish(saved, name)
     local previousExpiry, previousUid, oldStamp = mailDue, nextMailUid, dailyStamp
-    local cards, fashions = project(saved)
+    local cards, fashions
+    if (name=="SealBigLevelupReq" or name=="SealBigQualityUpReq") and not saved.replayed
+        and shared.growth and projectedRevision and saved.revision==projectedRevision+1 then
+      cards,fashions=shared.growth.project(saved.profile,shared,saved.receipt.result.job)
+    end
+    cards,fashions=project(saved,cards,fashions)
     if name=="CreateActorReq" then return true end
     local trainingChanged = shared.dailyTasks and dailyStamp and oldStamp ~= dailyStamp
     local battle = name == "ChallengeStageReq" and saved.receipt.result
@@ -505,7 +523,9 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
     local material = name == "SweepStageReq" or (battle and battle.win and shared.dungeons
       and shared.dungeons.supports(battle.sceneType))
     local tower = battle and battle.win and battle.sceneType==2
-    local teamChanged = (trainingChanged and name == "CommonTaskRewardReq" or firstClear or material or tower)
+    local mailClaim = name == "FetchMailAttachmentReq" and ActorData and ActorData.GetLevel and ActorData.GetExp
+    local activityWin = battle and battle.win and shared.activities and shared.activities.supports(battle.sceneType)
+    local teamChanged = (activityWin or trainingChanged and name == "CommonTaskRewardReq" or firstClear or material or tower or mailClaim)
         and (ActorData.GetLevel() ~= saved.profile.actor.level or ActorData.GetExp() ~= saved.profile.actor.exp)
     if (firstClear or teamChanged) and not saved.replayed and shared.clearHomeStage then
       local scene = saved.profile.scenes[1]
@@ -525,6 +545,12 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
       change.syncKey = shared.syncKey
       push("SyncItemsRsp", change)
     end
+    if not saved.replayed and shared.activities and shared.activities.notify then
+      shared.activities.notify(name,saved,push,shared)
+      if saved.receipt.result.refreshFestival then
+        push("GetActivityAllRsp",replies.GetActivityAllReq(nil,{now=saved.profile.clock.seen}))
+      end
+    end
     if shared.seals then shared.seals.publish(saved.profile, name, change) end
     if shared.growth then shared.growth.sync(saved, cards, fashions, shared, push) end
     if shared.player then shared.player.sync(saved.profile, name, push) end
@@ -532,7 +558,7 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
     if shared.carnival then shared.carnival.sync(saved,name,push,replies) end
     if shared.towers and not saved.replayed then
       if battle and battle.sceneType==2 and battle.win then
-        push("GetSceneInfoRsp",replies.GetSceneInfoReq({sceneTypes={2}}))
+        push("GetSceneInfoRsp",replies.GetSceneInfoReq({sceneTypes={2}},{now=saved.profile.clock.seen}))
       elseif battle and battle.sceneType==10 then
         push("GetLimitChallengeInfoRsp",replies.GetLimitChallengeInfoReq({},{now=saved.profile.clock.seen}))
       end
@@ -540,8 +566,8 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
     if teamChanged and EnergyData and EnergyData.info then
       push("GetEnergyRecoverInfoRsp", replies.GetEnergyRecoverInfoReq())
     end
-    if teamChanged and (name == "CommonTaskRewardReq" or material or tower) and shared.mainline then
-      push("GetSceneInfoRsp", replies.GetSceneInfoReq({sceneTypes={ProtoEnum.SCENE_TYPE.MAIN_LINE}}))
+    if teamChanged and (name == "CommonTaskRewardReq" or material or tower or mailClaim or activityWin) and shared.mainline then
+      push("GetSceneInfoRsp", replies.GetSceneInfoReq({sceneTypes={ProtoEnum.SCENE_TYPE.MAIN_LINE}},{now=saved.profile.clock.seen}))
     end
     if firstClear and not saved.replayed then
       local result = saved.receipt.result
@@ -561,13 +587,93 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
       RedDotMgr.UpdateNode(RED_DOT_DATA_TYPE.TASK)
     end
     if shared.passport and not saved.replayed and (name == "DoGachaReq" or name == "DoActGachaReq"
-        or name == "CommonTaskRewardReq" or firstClear or material) then
+        or name == "CommonTaskRewardReq" or firstClear or material or name == "ActivityPlayMiniGameReq"
+        or (battle and battle.refreshFestival)) then
       shared.passport.refresh(replies, saved.profile.clock.seen, push)
     end
     -- A producer can send mail in its own transaction. Also evict expired
     -- entries from the client cache when the shared timer reaches a deadline.
     if shared.mail and (previousUid ~= nextMailUid or previousExpiry <= saved.profile.clock.seen) then
       shared.mail.refresh(replies, saved.profile.clock.seen, push)
+    end
+  end
+
+  if menu and shared and shared.mail and shared.mail.workshop then
+    local slots=menu.slots
+    slots.workshop=shared.mail.workshop
+    function slots.deliver(expected,req)
+      if not expected or expected~=slots.session or not expected:isCurrent() or starting then
+        return nil,"SESSION_CLOSED"
+      end
+      local now=currentTime()
+      local saved,reason=expected:transact(nil,{kind="workshop"},function(draft,allocate)
+        local ok,err=settle(draft,allocate,shared,now)
+        if not ok then return nil,err end
+        return slots.workshop.post(draft,req,shared,now)
+      end)
+      if not saved then return nil,reason end
+      local ok,err=pcall(publish,saved,"LocalDelivery")
+      if not ok then trace("workshop-refresh "..tostring(err)) end
+      return saved.receipt.result.mailUid,not ok and "REFRESH" or nil
+    end
+  end
+
+  if menu and shared and shared.encounters and shared.encounters.rotation then
+    local rot=shared.encounters.rotation
+    local slots=menu.slots
+    local function rotationView(p,now)
+      local view=rot.view(p,shared,now)
+      if shared.towers then view.fault=shared.towers.rotationView(p,shared,now) end
+      return view
+    end
+    function slots.rotationView(expected)
+      if not expected or expected~=slots.session or not expected:isCurrent() or starting then return nil,"SESSION_CLOSED" end
+      local snapshot,code=expected:read()
+      if not snapshot then return nil,code end
+      return rotationView(snapshot.profile,currentTime())
+    end
+    function slots.changeRotation(expected,kind,id)
+      if not expected or expected~=slots.session or not expected:isCurrent() or starting then
+        return nil,"SESSION_CLOSED"
+      end
+      local now=currentTime()
+      local saved,code=expected:transact(nil,{kind="bossRotation",mode=kind,id=id},function(draft,allocate)
+        local ok,reason=settle(draft,allocate,shared,now)
+        if not ok then return nil,reason end
+        if kind=="fault" and shared.towers then
+          local battle=expected.mainBattle
+          if battle and battle.init.sceneType==10 then return nil,"IN_BATTLE" end
+          return shared.towers.choose(draft,id)
+        end
+        local active=draft.encounters.active
+        local war=draft.guild and draft.guild.activeBattle
+        if (active and expected.encounterSeq==active.init.seqId and
+            (active.init.sceneType==7 and kind=="raid" or active.init.sceneType==34 and kind=="world"))
+          or (kind=="war" and war and expected.guildBattleSeq==war.init.seqId) then return nil,"IN_BATTLE" end
+        return rot.change(draft,shared,now,kind,id)
+      end)
+      if not saved then return nil,code end
+      if kind=="fault" then
+        if expected.towerPeriod then expected.prepareStage,expected.prepareMap=nil,nil end
+        expected.towerPeriod,expected.towerResets=nil,nil
+      elseif kind=="war" then expected.guildPrepare=nil
+      else expected.encounterPrepare=nil end
+      local ok,why=pcall(function()
+        publish(saved,"LocalBossRotation")
+        local ctx={now=now}
+        if kind=="fault" and TimeLimitedTowerData then
+          push("GetLimitChallengeInfoRsp",replies.GetLimitChallengeInfoReq({},ctx))
+        elseif kind=="world" and WorldBossData then
+          push("GetWorldBossAllInfoRsp",replies.GetWorldBossAllInfoReq({},ctx))
+          push("GetWorldBossRankRsp",replies.GetWorldBossRankReq({startIndex=0},ctx))
+        elseif kind=="raid" and RaidBossData and saved.profile.actor.level>=20 then
+          push("GetBossInfoRsp",replies.GetBossInfoReq({},ctx))
+        elseif kind=="war" and GuildWarData then
+          push("GetGuildWarAllInfoRsp",replies.GetGuildWarAllInfoReq({},ctx))
+        end
+      end)
+      if not ok then trace("boss-refresh "..tostring(why)) end
+      return rotationView(saved.profile,now)
     end
   end
 
@@ -603,6 +709,42 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
     return true
   end
 
+  -- Programmatic overlays (the passport picker) commit through the same
+  -- transaction path as wire requests even though the name has no protocol
+  -- command. Only the local UI calls this, never Net.Send.
+  local localSequence = 0
+  local function localRequest(name, request)
+    local session = menu and menu.slots.session
+    if starting or not session then return nil, "SESSION_CLOSED" end
+    local current = generation
+    if projectedRevision ~= session:revision() then
+      local latest, reason = session:read()
+      if not latest then return nil, reason end
+      project(latest)
+    end
+    local now = currentTime()
+    local settled, failure = advance(session, now)
+    if not settled then return nil, failure end
+    if current ~= generation or session ~= menu.slots.session then return nil, "SESSION_CLOSED" end
+    local handler = replies and replies[name]
+    if not handler then return nil, "RC_NO_MSG_HANDLER" end
+    localSequence = localSequence + 1
+    local result, reason, after, saved = handler(request or {},
+      {session=session, sequence=localSequence, now=now})
+    if result == nil then return nil, reason end
+    if saved and not pcall(publish, saved, name) then
+      trace("refresh-error " .. name)
+      return nil, "REFRESH_ERROR"
+    end
+    if after and not pcall(after) then trace("refresh-error " .. name) end
+    if name == "PassportSelectPhase" and shared and shared.passport and shared.passport.announce then
+      local ok, err = pcall(shared.passport.announce, replies, now, push)
+      if not ok then trace("passport-announce-error " .. tostring(err)) end
+    end
+    return result
+  end
+  if shared then shared.localRequest = localRequest end
+
   if shared then
     local lastCheck
     tick = function()
@@ -631,6 +773,8 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
     COUNTER_EXHAUSTED = "存档计数已达上限，无法保存",
     INVALID_MEMBER = "请检查当前存档的成员和已解锁内容",
     INVALID_TEAM = "请检查编队名称和成员",
+    ROGUE_INVALID = "请检查当前远途的节点、成员和可用资源",
+    DEPTHS_INVALID = "请检查深渊关卡进度和奖励领取状态",
     INVALID_FORMATION = "请检查当前关卡的站位、队长和总攻顺序",
     INVALID_ITEM = "物品不可用",
     PACKAGE_DROP_UNKNOWN = "该礼包的随机掉落暂未开放",
@@ -678,6 +822,15 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
     EXCHANGE_CODE_USED = "兑换码已使用",
     INVALID_GROWTH = "请检查成员等级、消耗与开放条件",
     INVALID_GACHA = "招募未开放或次数已用完",
+    HOOK_EMPTY = "收益还在积累，或今日快速采集次数已用完",
+    SWEEP_LOCKED = "请先通关当前开放的物资关卡",
+    ACTIVITY_LOCKED = "团队等级尚未达到开放条件",
+    CHAPTER_REWARD_LOCKED = "请按顺序领取已通关的章节奖励",
+    TRIAL_LIMIT = "今日挑战次数已用完",
+    DISPATCH_INVALID = "请检查派遣的职业、等级和所选时长",
+    DISPATCH_EARLY = "派遣尚未结束",
+    ARENA_INVALID = "请刷新对手或等待明日恢复次数",
+    ACTIVITY_MAP = "此区域尚未开放",
     GACHA_CHOICE = "请先选择本次招募的目标",
     GACHA_EXTRA = "启程奖励未满足条件或已领取",
     MEMBER_CAP = "已达当前阶段上限",
@@ -692,6 +845,7 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
     PASSPORT_LIMIT = "已达到本期等级或本周名望上限",
     PASSPORT_LOCKED = "当前凭证尚未解锁或已购买",
     PASSPORT_EMPTY = "暂无可领取的奖励",
+    INVALID_PASSPORT_PHASE = "请选择有效的凭证期次",
     PURCHASE_LOCKED = "未满足购买或领取条件",
     PURCHASE_LIMIT = "已达购买上限",
     PURCHASE_CLAIMED = "当前没有可领取的奖励",
@@ -725,6 +879,7 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
     GUILD_MEMBER_MAX = "该探险队人数已满",
     GUILD_HAS_IN = "已经加入探险队",
     GUILD_NO_RECORD = "本机没有这场战斗记录",
+    FESTIVAL_INVALID = "请核对当前活动、领取进度和兑换次数",
     BATTLE_UNAVAILABLE = "单机版暂未开放此关卡",
     MAINLINE_INVALID = "请从当前主线关卡重新进入",
     MAINLINE_REWARD_LOCKED = "请通关后按顺序领取章节奖励",
@@ -770,6 +925,19 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
     local function active()
       return current == generation and (not menu or session == menu.slots.session)
     end
+    local seals=shared and shared.seals
+    if seals and session and not resend then
+      local function refreshSeal()
+        if active() and not session.sealHold then seals.redraw() end
+      end
+      if name=="SealBigLevelupReq" and type(request)=="table" then
+        if not sequence and seals.hold(session,request,onResponse,function(job,level)
+          if active() then localSend(name,{job=job,toLevel=level},refreshSeal,onError) end
+        end) then return end
+        if seals.needsRefresh(onResponse,request) then onResponse=refreshSeal end
+      end
+      if session.sealHold and name~="HeartBeatReq" then seals.flushHold(session) end
+    end
     local command = rawget(Proto.MsgIdByName, name)
     local responseName = command and rawget(Proto.MsgNameByID, command + 100000)
     local responseId = responseName and command + 100000
@@ -785,7 +953,13 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
     end
     -- Combat tutorials freeze Unity time while the player selects a skill.
     -- MsgWaiter still uses real time, so dispatch must use the same clock.
-    LeanTween.delayedCall(0.001, function()
+    local walking=name=="ManorReportPositionReq" and session and type(request)=="table"
+        and (not request.mapId or request.mapId==0 or request.mapId==75000001)
+    if walking then
+      session.pendingPosition=sequence
+      request={mapId=request.mapId,coordinate=request.coordinate}
+    end
+    LeanTween.delayedCall(walking and 0.22 or 0.001, function()
       if not active() then return end
       if not (responseName and replies and replies[name]) then
         refuse(name, responseId, sequence, codes.RC_NO_MSG_HANDLER, "当前版本未实现此功能", onError)
@@ -808,7 +982,11 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
           if not settled then return nil, reason end
           if not active() then return nil, "SESSION_CLOSED" end
         end
-        local result, reason, complete, saved = replies[name](request or {}, {
+        -- Walking reports arrive once per tile. Acknowledge queued intermediate
+        -- tiles, keeping one durable transaction for the most recent position.
+        local handler=replies[name]
+        if walking and session.pendingPosition~=sequence then handler=function() return {} end end
+        local result, reason, complete, saved = handler(request or {}, {
           session = session, sequence = sequence, resend = resend, now = now,
         })
         if result == nil then return nil, reason end
@@ -848,6 +1026,11 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
       if not active() then return end
       dispatch(responseId, responseName, envelope, current)
       if after and active() and not pcall(after) then trace("refresh-error " .. name) end
+      if shared and shared.activityStage and shared.activityStage.afterDispatch and active() then
+        if not pcall(shared.activityStage.afterDispatch, committed, name, push, replies) then
+          trace("refresh-error activity " .. name)
+        end
+      end
     end):setIgnoreTimeScale(true)
   end
 
@@ -1047,7 +1230,14 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
   if shared and shared.mail then shared.mail.install(trace) end
   if shared and shared.notices then shared.notices.install(trace) end
   if shared and shared.passport then shared.passport.install(trace, shared) end
+  if shared and shared.marketView and shared.marketView.install then
+    local ok, failure = pcall(shared.marketView.install, shared, trace)
+    if not ok then trace("market-install-error " .. tostring(failure)) end
+  end
   if shared and shared.story and shared.story.install then shared.story.install(trace) end
+  if shared and shared.activityStage and shared.activityStage.installClient then
+    shared.activityStage.installClient(trace)
+  end
   trace("installed")
 end
 

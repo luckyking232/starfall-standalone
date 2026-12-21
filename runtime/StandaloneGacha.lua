@@ -2,7 +2,18 @@
 local Gacha = {}
 local recordLimit, hardPity, tenPullPity = 50, 70, 10
 local beginner, regular, choice = "beginner", "regular", "choice"
-local groups = {beginner, regular, choice}
+local collab21, collab22 = "collab21", "collab22"
+local groups = {beginner, regular, choice, "special", "collection", collab21, collab22}
+local legacyKey={novice=beginner,standard=regular,special="special",collection="collection"}
+local collabPools = {[collab21]=24000021, [collab22]=24000022}
+local collabByPool = {[24000021]=collab21, [24000022]=collab22}
+local collabModes = {
+  [24001211]=collab21, [24001212]=collab21,
+  [24001221]=collab22, [24001222]=collab22,
+}
+local function limit(key)
+  return (key=="special" or key=="collection") and 100 or recordLimit
+end
 
 local function integer(n, low, high)
   return math.type(n) == "integer" and n >= low and n <= (high or 2147483647)
@@ -23,16 +34,96 @@ local function blank(json)
   return state
 end
 
--- Kept separate from prototype saves containing an unversioned global gacha.pity.
--- Never grant currency or change an existing profile while answering a query.
-local function writable(draft, json)
-  if not draft.recruitment then draft.recruitment = blank(json) end
-  return draft.recruitment
+-- Slots written before the rotation and collaboration groups stay readable;
+-- return a view and commit the upgrade only from writable().
+local groupTemplate = '{"count":0,"miss5":0,"miss4":0,"guaranteed":false,"records":[]}'
+local function withRotations(source,json)
+  for _,key in ipairs({"special","collection",collab21,collab22}) do
+    if source[key]==nil then
+      local state={}
+      for k,v in pairs(source) do state[k]=v end
+      for _,name in ipairs({"special","collection",collab21,collab22}) do
+        if state[name]==nil then state[name]=json.decode(groupTemplate) end
+      end
+      return state
+    end
+  end
+  return source
+end
+
+-- Read older shop/gacha saves without touching them. Convert only inside a
+-- successful transaction. Group ten entries by their original batch ID.
+local function current(profile,shared)
+  local old=profile.gacha
+  if profile.recruitment then return withRotations(profile.recruitment,shared.json) end
+  local state=blank(shared.json)
+  if not old or old.schema~=1 or not old.pools then return state end
+  local catalog=shared.gachaCatalog
+  state.extra,state.modes=old.choice or 0,old.modes
+  for k,v in pairs(old.pity) do
+    local g=state[legacyKey[k]]
+    if g then
+      g.miss4,g.miss5,g.guaranteed=v.miss4,v.miss5,v.featured
+      if k=="novice" then g.miss5=0 end
+    end
+  end
+  for id,v in pairs(old.pools) do
+    local pid=tonumber(id)
+    local key=catalog.legacyKind(pid) or (pid==catalog.beginner and beginner or regular)
+    local g=state[key]
+    g.count=g.count+v.count
+    local last,batch
+    for _,row in ipairs(v.records) do
+      if not last or not row.batch or batch~=row.batch then
+        last={poolId=pid,ids=shared.json.array(),timestamp=row.timestamp,index=row.index}
+        g.records[#g.records+1]=last
+        batch=row.batch
+      end
+      last.ids[#last.ids+1]=row.gachaDrop[1].itemId
+    end
+  end
+  for _,key in ipairs(groups) do
+    local g=state[key]
+    table.sort(g.records,function(a,b)
+      if a.timestamp~=b.timestamp then return a.timestamp<b.timestamp end
+      if a.poolId~=b.poolId then return a.poolId<b.poolId end
+      return a.index<b.index
+    end)
+    local tail=g.count
+    for i=#g.records,1,-1 do
+      local r=g.records[i]
+      r.index,tail=tail,tail-#r.ids
+    end
+    while #g.records>limit(key) do table.remove(g.records,1) end
+    if tail>0 then g.truncated=true end
+  end
+  return state
+end
+
+local function beforeCollab(state)
+  return not state or (state[collab21]==nil and state[collab22]==nil)
+end
+
+local function writable(draft, shared)
+  local state=current(draft,shared)
+  -- Freeze the old batch totals once, before the first new draw. Keep the
+  -- original shared pity, indices and history, even if the log rolled over.
+  if beforeCollab(draft.recruitment) then
+    for id in pairs(collabModes) do
+      local stats=state.modes[tostring(id)]
+      if stats then stats.collectionTotal=stats.total end
+    end
+  end
+  if draft.gacha and draft.gacha.schema==1 and draft.gacha.pools then draft.gacha=nil end
+  draft.recruitment=state
+  return state
 end
 
 local function belongs(catalog, key, id)
   if key == choice then return catalog.choice(id) end
-  return id == catalog[key]
+  if collabPools[key] then return id == collabPools[key] end
+  if key == "collection" then return catalog.legacyKind(id)==key end
+  return id == catalog[key] or key==catalog.kind(id)
 end
 
 function Gacha.valid(profile, json, catalog)
@@ -41,7 +132,11 @@ function Gacha.valid(profile, json, catalog)
   if not json.isObject(state) or state.schema ~= 1 or not json.isObject(state.modes)
       or (state.chosen ~= 0 and not catalog.choice(state.chosen))
       or not integer(state.extra,0) then return false end
-  local counts = {beginner=0, regular=0, choice=0}
+  local legacy=beforeCollab(state)
+  local oldDraws={[collab21]=0,[collab22]=0}
+  state=withRotations(state,json)
+  local counts = {}
+  for _,key in ipairs(groups) do counts[key] = 0 end
   for k,v in pairs(state.modes) do
     local id = tonumber(k)
     if not integer(id,1) or tostring(id) ~= k or not json.isObject(v)
@@ -49,10 +144,25 @@ function Gacha.valid(profile, json, catalog)
     local key
     if id == 24001012 then key = beginner
     elseif id == 24001021 or id == 24001022 then key = regular
+    elseif collabModes[id] then key = collabModes[id]
     elseif catalog.choice(24000000 + (id - 24001000) // 10) and (id%10 == 1 or id%10 == 2) then
       key = choice
-    else return false end
-    counts[key] = counts[key] + v.total * (id%10 == 1 and 1 or 10)
+    elseif (id%10==1 or id%10==2) then key=catalog.kind(24000000+(id-24001000)//10)
+    end
+    if not key then return false end
+    local size=id%10 == 1 and 1 or 10
+    local old=0
+    if v.collectionTotal~=nil then
+      if legacy or not collabModes[id] or not integer(v.collectionTotal,1,v.total) then return false end
+      old=v.collectionTotal
+    elseif legacy and collabModes[id] then
+      old=v.total
+    end
+    if old>0 then
+      oldDraws[key]=oldDraws[key]+old*size
+      counts.collection=counts.collection+old*size
+    end
+    counts[key] = counts[key] + (v.total-old)*size
   end
   if counts.beginner > 30 or (state.extra ~= 0 and (counts.beginner ~= 30
       or not includes({10000131,10000132,10000117,10000148}, state.extra)))
@@ -61,18 +171,24 @@ function Gacha.valid(profile, json, catalog)
     local g = state[key]
     if not json.isObject(g) or not integer(g.count,0) or g.count ~= counts[key]
         or not integer(g.miss5,0,math.min(hardPity-1,g.count))
-        or not integer(g.miss4,0,math.min(tenPullPity-1,g.miss5))
-        or type(g.guaranteed) ~= "boolean" or (key ~= choice and g.guaranteed)
-        or not json.isArray(g.records) or #g.records > recordLimit then return false end
+        or not integer(g.miss4,0,math.min(tenPullPity-1,g.count))
+        or type(g.guaranteed) ~= "boolean" or ((key==beginner or key==regular) and g.guaranteed)
+        or not json.isArray(g.records) or #g.records > limit(key) then return false end
     local tail = g.count
     for i=#g.records,1,-1 do
       local r = g.records[i]
       if not json.isObject(r) or not belongs(catalog,key,r.poolId) or not integer(r.timestamp,0,math.maxinteger)
-          or r.index ~= tail or not json.isArray(r.ids) or (#r.ids ~= 1 and #r.ids ~= 10) then return false end
+          or r.index ~= tail or not json.isArray(r.ids) or (#r.ids < 1 or #r.ids > 10) then return false end
       for _,id in ipairs(r.ids) do if not integer(id,10000001,10999999) then return false end end
+      local banner=key=="collection" and collabByPool[r.poolId]
+      if banner then
+        oldDraws[banner]=oldDraws[banner]-#r.ids
+        if oldDraws[banner]<0 then return false end
+      end
       tail = tail - #r.ids
     end
-    if tail < 0 or (#g.records < recordLimit and tail ~= 0) then return false end
+    if key=="collection" and oldDraws[collab21]+oldDraws[collab22]>tail then return false end
+    if tail < 0 or (#g.records < limit(key) and tail ~= 0 and not g.truncated) then return false end
   end
   return true
 end
@@ -81,9 +197,10 @@ local function available(profile)
   return profile.actor.level >= config("BaseFeature",10103).level
 end
 
-local function poolShow(state, key, catalog)
+local function poolShow(state, key, catalog, id)
   local group = state[key]
-  return {poolId=key==choice and state.chosen or catalog[key], actId=key==choice and catalog.activity or 0,
+  local poolId = key==choice and state.chosen or collabPools[key] or id or catalog[key]
+  return {poolId=poolId, actId=key==choice and catalog.activity or 0,
     gachaCount=group.count, floorMax=key==beginner and 0 or hardPity, floorCount=group.miss5,
     isReach=group.guaranteed, extraRewarded=key==beginner and state.extra or 0, point=0, exchangeList={}}
 end
@@ -93,12 +210,18 @@ local function info(profile, day, shared)
   local result = {openList={}, poolList={}, dailyGachaCount={}, totalGachaCount={}, dailyFreeCount={}}
   if not available(profile) then return result end
   catalog.install()
-  local state = profile.recruitment or blank(shared.json)
+  local state = current(profile,shared)
   for _,key in ipairs(groups) do
-    if key ~= beginner or state.extra == 0 then
-      result.openList[key==choice and catalog.activity or catalog[key]] = -1
+    if key==regular or key==choice or (key==beginner and state.extra==0) or collabPools[key] then
+      local poolId = key==choice and catalog.activity or collabPools[key] or catalog[key]
+      result.openList[poolId] = -1
       result.poolList[#result.poolList+1] = poolShow(state,key,catalog)
     end
+  end
+  local open,expires=catalog.week(shared.clock, day)
+  for _,id in ipairs(open) do
+    result.openList[id]=expires
+    result.poolList[#result.poolList+1]=poolShow(state,catalog.kind(id),catalog,id)
   end
   for id,stats in pairs(state.modes) do
     result.totalGachaCount[tonumber(id)] = stats.total
@@ -112,15 +235,25 @@ end
 local cache = {}
 local function buckets(pool)
   if cache[pool.id] then return cache[pool.id] end
-  local result = {}
-  if pool.bottom_main_type == 2 then result.up = pool.main_card_ids[1] end
+  local result = {up={}}
+  -- The two event tiers may carry different featured flags.
+  for star,index in pairs({[5]=4,[4]=7}) do
+    local flags={}
+    for flag in pool.content[index]:gmatch("%d+") do flags[#flags+1]=flag end
+    local n=0
+    result.up[star]={}
+    for token in pool.content[index-1]:gmatch("%d+") do
+      n=n+1
+      if flags[n]=="80614005" then table.insert(result.up[star],tonumber(token)) end
+    end
+  end
   for star,index in pairs({[5]=3,[4]=6,[3]=9,[2]=11}) do
     local list = {}
     for token in pool.content[index]:gmatch("%d+") do
       local id = tonumber(token)
       local card = config("BaseCard",id)
       if not card or math.max(2,card.star) ~= star then return nil end
-      if id ~= result.up then list[#list+1] = id end
+      if not includes(result.up[star] or {},id) then list[#list+1] = id end
     end
     if #list == 0 then return nil end
     result[star] = list
@@ -142,10 +275,11 @@ local function roll(group, list)
   else star = 2 end
   group.miss5 = star == 5 and 0 or group.miss5+1
   group.miss4 = star >= 4 and 0 or group.miss4+1
-  if star == 5 and list.up then
-    local won = group.guaranteed or math.random() < 0.5
-    group.guaranteed = not won
-    if won then return list.up end
+  local featured=list.up[star]
+  if featured and #featured>0 then
+    local won = (star==5 and group.guaranteed) or math.random() < 0.5
+    if star==5 then group.guaranteed = not won end
+    if won then return featured[#featured==1 and 1 or math.random(#featured)] end
   end
   return list[star][math.random(#list[star])]
 end
@@ -177,16 +311,23 @@ local function draw(draft, request, allocate, now, shared, activity)
   if not available(draft) then return nil,"INVALID_GACHA" end
   local catalog, id = shared.gachaCatalog, request.gachaMode
   catalog.install()
-  local state = writable(draft,shared.json)
+  local state = writable(draft,shared)
   local key, poolId
   if activity then
     if request.actId ~= catalog.activity or state.chosen == 0 then return nil,"GACHA_CHOICE" end
     key,poolId = choice,state.chosen
   elseif includes(config("BaseGacha",catalog.regular).gacha_mode,id) then
     key,poolId = regular,catalog.regular
-  elseif state.extra == 0 then
-    key,poolId = beginner,catalog.beginner
-  else return nil,"INVALID_GACHA" end
+  elseif collabModes[id] then
+    key,poolId = collabModes[id],collabPools[collabModes[id]]
+  elseif state.extra==0 and includes(config("BaseGacha",catalog.beginner).gacha_mode,id) then
+    key,poolId=beginner,catalog.beginner
+  else
+    for _,pid in ipairs(catalog.week(shared.clock,shared.clock:day(now))) do
+      if includes(config("BaseGacha",pid).gacha_mode,id) then key,poolId=catalog.kind(pid),pid; break end
+    end
+    if not key then return nil,"INVALID_GACHA" end
+  end
   local pool = config("BaseGacha",poolId)
   if not includes(pool.gacha_mode,id) then return nil,activity and "GACHA_CHOICE" or "INVALID_GACHA" end
   local mode = config("BaseGachaMode",id)
@@ -227,8 +368,8 @@ local function draw(draft, request, allocate, now, shared, activity)
   state.modes[tostring(id)] = stats
   local records = group.records
   records[#records+1] = {poolId=poolId, ids=ids, index=group.count, timestamp=now}
-  if #records > recordLimit then table.remove(records,1) end
-  return {drops=drops, poolId=poolId, poolInfo={poolShow(state,key,catalog)}, day=day}
+  if #records > limit(key) then table.remove(records,1) end
+  return {drops=drops, poolId=poolId, poolInfo={poolShow(state,key,catalog,poolId)}, day=day}
 end
 
 local function drawResult(result, profile, _, shared)
@@ -251,18 +392,50 @@ function Gacha.bind(replies, profile, write, json, shared)
   end
   replies.GetGachaRecordsReq = function(request)
     local id, result = request.poolId,{records={}}
-    local key = id == 2 and choice or id == catalog.regular and regular or id == catalog.beginner and beginner
-    if not key or not available(profile) then return nil,"INVALID_GACHA" end
-    if not profile.recruitment then return result end
+    -- Weekly collections send their own ID, even though their original
+    -- bottom_main_type matches the selector and collaboration banners.
+    local keys
+    if id==2 then keys={choice, collab21, collab22}
+    elseif id==1 then keys={"special"}
+    elseif id==catalog.regular then keys={regular}
+    elseif id==catalog.beginner then keys={beginner}
+    elseif catalog.kind(id) then keys={catalog.kind(id)}
+    elseif collabByPool[id] then keys={collabByPool[id]}
+    elseif catalog.choice(id) then keys={choice}
+    end
+    if not keys or not available(profile) then return nil,"INVALID_GACHA" end
+    if not profile.recruitment and not profile.gacha then return result end
     catalog.install()
-    local records = profile.recruitment[key].records
-    for i=#records,1,-1 do
-      local record, items = records[i],{}
+    local state = current(profile,shared)
+    local function push(record)
+      local items = {}
       for j,cardId in ipairs(record.ids) do
         items[j] = {tupleType=ProtoEnum.TUPLE_TYPE.CARD,itemId=cardId,count=1}
       end
       result.records[#result.records+1] = {poolId=record.poolId, timestamp=record.timestamp,
         gachaDrop=items, uin=profile.actor.uin, index=record.index, recordId=record.index}
+    end
+    if #keys==1 then
+      local records = state[keys[1]].records
+      for i=#records,1,-1 do push(records[i]) end
+    else
+      -- bottom_main_type=2 sends poolId=2 for the selector and the two JP
+      -- collaboration banners; each record keeps its own poolId.
+      local rows, order = {}, 0
+      for _,key in ipairs(keys) do
+        local records = state[key].records
+        for i=#records,1,-1 do
+          order = order + 1
+          rows[#rows+1] = {record=records[i], order=order}
+        end
+      end
+      table.sort(rows, function(a,b)
+        if a.record.timestamp ~= b.record.timestamp then
+          return a.record.timestamp > b.record.timestamp
+        end
+        return a.order < b.order
+      end)
+      for _,row in ipairs(rows) do push(row.record) end
     end
     return result
   end
@@ -271,7 +444,7 @@ function Gacha.bind(replies, profile, write, json, shared)
       return nil,"GACHA_CHOICE"
     end
     catalog.install()
-    local state = writable(draft,json)
+    local state = writable(draft,shared)
     state.chosen = request.choosePool
     return {poolInfo=poolShow(state,choice,catalog)}
   end)
@@ -282,7 +455,7 @@ function Gacha.bind(replies, profile, write, json, shared)
     return draw(draft,request,allocate,now,shared,true)
   end, nil, drawResult)
   write("GetGachaExtraReq", function(draft, request, _, allocate, now)
-    local state = draft.recruitment
+    local state = writable(draft,shared)
     local pool = config("BaseGacha",catalog.beginner)
     if not available(draft) or not state or state.extra ~= 0 or state.beginner.count ~= pool.extra_time
         or request.gachaId ~= catalog.beginner or not includes(pool.extra_card_ids,request.cardId) then

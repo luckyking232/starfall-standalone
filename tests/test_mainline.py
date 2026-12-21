@@ -12,9 +12,11 @@ from tools.toolchain import lua_command
 
 def test_mainline_rules_without_resources():
     tables = {}
+    chapters = json.loads((ROOT / "tools" / "BaseChapter.json").read_bytes())
+    reward_stages = [chapters[str(i)]["chapter_reward_stage"] for i in range(50000101, 50000126)]
     for name, ids in (
-        ("BaseStage", [50110101, 50110102, 50110109]),
-        ("BaseChapter", range(50000101, 50000105)),
+        ("BaseStage", [50110101, 50110102, 50110109, *reward_stages]),
+        ("BaseChapter", [*range(50000101, 50000126), *range(50000201, 50000241)]),
     ):
         source = json.loads((ROOT / "tools" / f"{name}.json").read_bytes())
         tables[name] = {str(i): source[str(i)] for i in ids}

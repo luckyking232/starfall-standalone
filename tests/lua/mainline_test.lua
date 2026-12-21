@@ -89,6 +89,8 @@ local function start()
   local init=send("PrepareBattleReq",req).initData
   assert(init.actorLeft.burstId==1001 and BattleData.burstLeft==1001)
   assert(#init.randomSeeds==4096 and init.mapId==10402 and BattleData.stageId==50110102)
+  assert(init.actorLeft.burstId==TableData.GetConfig(70010029,"BaseFixed").int_value)
+  assert(BattleData.burstLeft==1001,"missing usable burst gauge")
   local rows=BattleData.GetAllUnitData()
   assert(#rows==4 and rows[1].uid>=10000 and rows[1].id==10000101)
   local enemies={}

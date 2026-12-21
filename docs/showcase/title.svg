@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 154" width="620" height="154" role="img" aria-labelledby="title">
+  <title id="title">星落单机版 · Starfall Standalone</title>
+  <defs>
+    <linearGradient id="sky" x2=".75" y2="1">
+      <stop stop-color="#369e9b"/>
+      <stop offset="1" stop-color="#556da8"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".3" y2="1">
+      <stop stop-color="#f1cb81"/>
+      <stop offset="1" stop-color="#ad7943"/>
+    </linearGradient>
+    <path id="star" d="M0-24C2-5 4-3 18 0 4 2 2 5 0 24-2 5-4 2-18 0-4-3-2-5 0-24"/>
+    <g id="wing">
+      <path d="M13 82 142 81 124 83Z" fill="url(#gold)"/>
+      <path d="M81 26Q129 54 137 63Q118 49 81 26Z" fill="url(#sky)"/>
+      <use href="#star" transform="translate(109 61) scale(.76)" fill="url(#gold)"/>
+      <use href="#star" transform="translate(65 70) scale(.23)" fill="url(#sky)"/>
+      <circle cx="133" cy="37" r="2.4" fill="#c49954"/>
+      <circle cx="95" cy="94" r="1.8" fill="#5e8ca1"/>
+    </g>
+  </defs>
+  <use href="#wing" transform="translate(-11 0)"/>
+  <use href="#wing" transform="translate(631 0) scale(-1 1)"/>
+  <g fill="url(#sky)" transform="translate(139 13) skewX(-5)">
+    <!-- 星 -->
+    <path fill-rule="evenodd" d="M21 7 31 11H74L79 6 89 13 85 17V47L76 49V45H31V48L21 50ZM31 14V26H76V14ZM31 29V42H76V29Z"/>
+    <path d="M22 50 34 54 30 57 27 62H49V48L62 50 58 54V62H80L86 55 96 64H25Q18 73 7 78 17 66 22 50M20 77H49V63H58V77H75L81 70 91 80H58V94H88L95 86 106 97H4L2 94H49V80H22Z"/>
+    <!-- 落 -->
+    <g transform="translate(111)">
+      <path d="M4 16H30V6L43 8 39 11V16H66V6L79 8 75 11V16H87L93 9 104 19H75V26L66 28V19H39V25L30 27V19H6Z"/>
+      <path d="M10 30Q33 33 27 42 24 46 20 42Q17 36 10 30M4 48Q26 50 21 59 17 64 14 59Q10 52 4 48M8 71Q15 73 19 67L34 43 23 72Q21 77 24 88 27 101 17 99 13 98 14 89 16 77 8 73Z"/>
+      <path d="M51 25 62 29 58 32 55 36H79L84 31 94 39 89 41Q82 50 73 56 86 61 106 62L98 71Q80 67 67 60 51 69 30 73 49 65 61 56 54 50 50 43 42 50 34 53 45 40 51 25M52 40Q58 47 67 52 75 45 79 39H53Z" fill-rule="evenodd"/>
+      <path d="M45 68 54 72H82L86 68 95 74 92 78V99L83 101V96H54V99L45 101ZM54 75V93H83V75Z" fill-rule="evenodd"/>
+    </g>
+  </g>
+  <!-- 单机版 -->
+  <g fill="none" stroke="#508198" stroke-width="3.1" transform="translate(368 55)">
+    <path d="m5 1 5 7m10 0 5-7M3 11h24v14H3ZM3 18h24M15 11v29M0 32h30"/>
+    <path transform="translate(39)" d="M0 11h14M7 1v39M7 12Q5 22 0 29M7 17l6 7M11 39q7-7 7-22V5h10v30q0 3 3 3t3-8"/>
+    <path transform="translate(82)" d="M4 3v21q0 9-3 15M4 15h11M11 1v14M4 23h8v16M15 39q5-8 5-23V6l13-3M20 15h12Q30 31 20 39M21 15q3 17 13 24"/>
+  </g>
+  <text x="312" y="139" text-anchor="middle" font-family="Georgia,serif" font-size="15" letter-spacing="5.8" fill="#537f96">STARFALL STANDALONE</text>
+</svg>

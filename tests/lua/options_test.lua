@@ -1,3 +1,4 @@
+package.path="runtime/?.lua;"..package.path
 local json=dofile("runtime/StandaloneJson.lua")
 local Options=dofile("runtime/StandaloneOptions.lua")
 local original=arg[2] and arg[2]~=""

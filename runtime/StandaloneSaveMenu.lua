@@ -10,6 +10,23 @@ local messages = {
   STORAGE_MIGRATION_FAILED = "升级失败，已保留原件",
   PROFILE_UNINITIALIZED = "存档已不存在",
   STORAGE_ERROR = "读写失败，请检查可用空间",
+  IMPORT_FAILED = "未能获取存档，请重新授权",
+  IMPORT_TIMEOUT = "授权超时，请重试",
+  IMPORT_INVALID = "数据缺失或版本不兼容，未导入",
+  IMPORT_ACTOR = "角色信息不完整，未导入",
+  IMPORT_CARDS = "成员或衣装与本地配置不兼容",
+  IMPORT_ITEMS = "背包数据异常，未导入",
+  IMPORT_BADGES = "徽章数据异常，未导入",
+  IMPORT_TEAMS = "队伍数据异常，未导入",
+  IMPORT_SEALS = "刻印数据异常，未导入",
+  IMPORT_STORY = "事迹数据异常，未导入",
+  IMPORT_MAINLINE = "主线关卡与本地配置不兼容",
+  IMPORT_PROFILE = "角色已读取，未通过存档校验",
+  FILE_INVALID = "文件损坏或不是单机存档",
+  FILE_LARGE = "文件超过 16 MiB 限制",
+  FILE_DENIED = "目录拒绝访问，请改选 Documents",
+  FILE_ERROR = "无法读写文件，请重试",
+  FILE_TIMEOUT = "文件操作超时，请重试",
 }
 
 function Menu.new(slots, view, trace)
@@ -32,6 +49,8 @@ function Menu.new(slots, view, trace)
   end
 
   function menu:close()
+    if slots.documents then slots.documents.cancel() end
+    if slots.importer then slots.importer.cancel() end
     state, serial = nil, serial + 1
     view.close()
   end
@@ -46,7 +65,11 @@ function Menu.new(slots, view, trace)
   end
 
   local function refresh(selected, deleted, reason)
-    local rows, failure = slots:list()
+    local rows, failure, highest = slots:list()
+    if slots.testProfile and highest == 0 and not failure and not deleted and not reason then
+      local initial, why = slots:create("全流程满配", true)
+      if initial then rows = {initial} else reason = why end
+    end
     local items, index, last = {}, 1, -1
     local binCount = 0
     for _, row in ipairs(rows or {}) do
@@ -60,7 +83,7 @@ function Menu.new(slots, view, trace)
         end
       end
     end
-    state = {items = items, row = items[index], active = slots.active, bin = deleted,
+    state = {canImport = slots.importer ~= nil, files = slots.documents ~= nil, preset = slots.testProfile ~= nil, items = items, row = items[index], active = slots.active, bin = deleted,
       failure = failure, binCount = binCount, pageSize = pageSize, page = (index - 1) // pageSize + 1,
       pages = math.max(1, (#items + pageSize - 1) // pageSize),
       error = messages[reason or failure] or ((reason or failure) and "操作失败，请重试")}
@@ -92,7 +115,7 @@ function Menu.new(slots, view, trace)
 
   action = function(name, value)
     local row = state.row
-    state.error = nil
+    state.error, state.fileSaved = nil, nil
     if name == "close" then
       menu:close()
     elseif name == "retry" then
@@ -114,7 +137,44 @@ function Menu.new(slots, view, trace)
       if not slots.active then return launch(row.id) end
       state.dialog = "switch"
       render()
+    elseif (name == "file-import" or name == "file-export") and slots.documents and not state.bin and not state.failure then
+      local outgoing, reason
+      if name == "file-export" then
+        outgoing, reason = slots:exportFile(row)
+        if not outgoing then return refresh(row and row.id,false,reason) end
+      end
+      state.dialog = "file-wait"
+      render()
+      local waiting = state
+      slots.documents.start(outgoing, row and row.id or 0, protect(function(status, bytes)
+        if state ~= waiting or state.dialog ~= "file-wait" then return end
+        if status == "loaded" then
+          local preview, failure = slots:previewFile(bytes)
+          if not preview then return refresh(row and row.id,false,failure) end
+          state.document, state.preview, state.dialog = bytes, preview, "file-load"
+        elseif status == "saved" or status == "cancel" then
+          state.dialog, state.fileSaved = nil, status == "saved"
+        else
+          return refresh(row and row.id,false,status)
+        end
+        render()
+      end))
+    elseif name == "import" and slots.importer and not state.bin and not state.failure then
+      state.dialog = "waiting"
+      render()
+      local waiting=state
+      slots.importer.start(function(profile, reason)
+        if state~=waiting or state.dialog~="waiting" then return end
+        if not profile then return refresh(row and row.id, false, reason) end
+        state.preview=profile
+        state.dialog="import"
+        render()
+      end)
     elseif name == "cancel" then
+      if slots.documents then slots.documents.cancel() end
+      state.document=nil
+      if slots.importer then slots.importer.cancel() end
+      state.preview=nil
       state.dialog = nil
       render()
     elseif name == "confirm" then
@@ -126,8 +186,15 @@ function Menu.new(slots, view, trace)
         return CS.UnityEngine.Application.Quit()
       end
       local result, reason
-      if op == "create" then
+      if op=="file-load" and state.document then
+        result,reason=slots:importFile(state.document,state.preview.slotName)
+      elseif op=="import" and state.preview then
+        local profile=state.preview
+        result,reason=slots:create("导入档 "..(#state.items+1),function() return profile end)
+      elseif op == "create" then
         result, reason = slots:create(value ~= "" and value or nil)
+      elseif op == "preset" then
+        result, reason = slots:create("全流程满配", true)
       elseif op == "rename" then
         result, reason = slots:rename(row, value)
       elseif op == "delete" then

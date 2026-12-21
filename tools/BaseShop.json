@@ -1,0 +1,9 @@
+{
+  "23000001": {"bar_res":{"1":21000201},"id":23000001,"name":{"__fn__":["T",80612001]},"name_english":{"__fn__":["T",80612101]},"open_condition":{"1":"70020100:1"},"show_type":1,"sort_index":2,"type":1},
+  "23000002": {"bar_res":{"1":21000202},"id":23000002,"name":{"__fn__":["T",80612002]},"name_english":{"__fn__":["T",80612102]},"open_condition":{"1":"70020100:1"},"show_type":1,"sort_index":3,"type":2},
+  "23000003": {"bar_res":{"1":21000060,"2":21000064},"id":23000003,"name":{"__fn__":["T",80612003]},"name_english":{"__fn__":["T",80612103]},"open_condition":{"1":"70020100:12"},"show_type":1,"sort_index":4,"type":7},
+  "23000101": {"bar_res":{"1":21000302},"id":23000101,"open_condition":{"1":"70020100:1"},"show_type":2,"sort_index":1,"type":3},
+  "23000102": {"bar_res":{"1":21000301},"id":23000102,"open_condition":{"1":"70020100:1"},"show_type":2,"sort_index":1,"type":4},
+  "23000103": {"bar_res":{"1":21000025},"id":23000103,"open_condition":{"1":"70020100:30"},"show_type":2,"sort_index":1,"type":5},
+  "23000104": {"bar_res":{"1":21000031,"2":21000023},"id":23000104,"open_condition":{"1":"70020100:30"},"show_type":2,"sort_index":1,"type":6}
+}

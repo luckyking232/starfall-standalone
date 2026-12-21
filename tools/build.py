@@ -93,7 +93,7 @@ def production_inputs() -> ReleaseInputs:
 PRODUCTION_INPUTS = production_inputs()
 PRODUCTION_IDENTITY = FixedInputs(
     *project_inputs.APK_IDENTITY,
-    11, 1588042570, 7528, 2491789177, 7897630, 38,
+    11, 1588042570, project_inputs.FROZEN_BUNDLES + 5, 2534071345, 7897630, 38,
 )
 
 

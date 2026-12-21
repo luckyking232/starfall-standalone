@@ -1,5 +1,25 @@
 # 星落单 APK 施工状态
 
+## 2026-12-21 · 单一安装包与存档管理
+
+- [#142](https://github.com/luckyking232/starfall-standalone/issues/142) 将离线游玩、文件备份与授权导入合为一个正式 APK。安装包保留联网权限，读写本机存档、游戏和文件备份均可断网使用。[构建手册](docs/build.md)列出了固定的 XL 源码与所需工具。
+- [存档界面](docs/save-manager.md#界面资源)与游戏内自制弹窗共用原版图集。玩家从[首页](README.md)进入[玩法指南](docs/game-guide.md)，工程说明和验收记录保留在独立文档。
+
+## 2026-12-21 · 本地存档文件
+
+- [#140](https://github.com/luckyking232/starfall-standalone/issues/140) 在选档和游戏内存档管理增加[文件导入和导出](docs/save-manager.md#文件备份与恢复)。使用 Android 系统文件选择器，断网同样可用。校验后另建存档，保留原档、实例编号及已处理操作记录。
+
+## 2026-12-21 · 日服联动与存档兼容
+
+- [日服功能](docs/jp-merge.md)接入 Jp1、两期常开联动池和中文词表。资源仓 [#5](https://github.com/luckyking232/starfall-standalone-assets/pull/5) 已晋级，主仓固定同树提交 `6aace374`。快照标识沿用 D415，目录为 D416。
+- [#136](https://github.com/luckyking232/starfall-standalone/issues/136) 涉及的旧典藏抽数、保底和历史保留在原组。日服凭证独立校验、归档与过期控制和国服活动、常规凭证选期共存。验收范围见 [#132](https://github.com/luckyking232/starfall-standalone/pull/132)。
+
+## 2026-12-21 · 选档页授权导入测试包
+
+- [存档导入](docs/save-import.md)可在选档和游戏内存档管理发起。导入构建保留联网权限，提供官服、TapTap、B 服入口，B 服依赖本地客户端配置。当时另有无联网权限的构建，现已合并为上文的单一安装包。
+- 先确认授权，读取后核对预览，再另建一档。MuMu 隔离实例用模拟数据验证 60 级、107 名成员、主线 287 关的预览、新建、断网进入和重启读档。原有三档及备份六份摘要一致。
+- 真实 TapTap 账号已在玩家授权下由宿主验证登录及 11 组只读查询。修复超过 64 KiB 的徽章回包、缺少物品表配置、增幅未开放、主线累计数缺失。导入预览明示暂不生效的数据。官服和 TapTap 的登录窗口已实测，玩家录屏也显示均已触发读取。新包现场登录到确认导入的连续流程、官服独立回包和 B 服客户端授权仍需分开验收。
+
 ## 2026-12-16 · 新手流程、长线玩法与本地互动
 
 - [#118](https://github.com/luckyking232/starfall-standalone/issues/118) 新建档按原登录分支播序章，走布阵、总攻、升级、首抽和再次出战。新档起点为团队 1 级。保留已有档的进度，不补播。详见[流程与录像定位](docs/onboarding.md)。

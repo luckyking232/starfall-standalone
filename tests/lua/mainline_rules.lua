@@ -90,3 +90,48 @@ assert(s.currentChapter==50000103 and not s.currentStageOpen)
 p.actor.level=12
 settle(p,json)
 assert(s.currentChapter==50000104 and s.currentStage==50110401 and s.currentStageOpen)
+
+-- Exercise all original chapter payouts with the production wallet.
+local function claim(kind,id)
+  return handlers.FetchSceneChapterRewardReq({sceneType=kind,chapterId=id})
+end
+require("StandaloneTowers").bind(handlers,p,write,json,shared)
+p.scenes[1].rewardedChapter=0
+p.scenes[1].currentChapter,p.scenes[1].currentStage=50000125,0
+p.scenes[2]={sceneType=2,currentChapter=50000240,currentStage=0,unlocked=true,totalPassed=200}
+for k,n in ipairs({25,40}) do
+  local offset=50000000+k*100
+  assert(not claim(k,offset+2))
+  for i=1,n do
+    local ch=tables.BaseChapter[tostring(offset+i)]
+    local amounts=shared.rewards.append(list(ch.chapter_reward))
+    ch.chapter_reward=list(ch.chapter_reward)
+    local old={}
+    for _,item in ipairs(amounts) do old[item.itemId]=count(item.itemId) end
+    assert(claim(k,offset+i).rewardedChapter==offset+i)
+    assert(not claim(k,offset+i))
+    for _,item in ipairs(amounts) do assert(count(item.itemId)==old[item.itemId]+item.count) end
+  end
+end
+
+-- Exchange one token at a time, respecting the roster's star bracket.
+tables.BaseCard={["10000170"]={id=10000170,star=5,convert_item=21070170}}
+local config=TableData.GetConfig
+TableData.GetConfig=function(id,name)
+  if name=="BaseItem" then
+    if id==21070003 then return {id=id,type=103,effect_value="5"} end
+    if id==21070001 then return {id=id,type=103,effect_value="1|2|3"} end
+    if id==21070170 then return {id=id,type=104,effect_value="10000170|1:21000202:16"} end
+  end
+  return config(id,name)
+end
+shared.rewards.bind(handlers,p,write,json,shared)
+local function exchange(id,n)
+  return handlers.ExchangeCardFragmentReq({itemId=id,count=n,targetItemId=21070170})
+end
+assert(shared.rewards.apply(p,{},{{tupleType=1,itemId=21070003,count=3},{tupleType=1,itemId=21070001,count=1}},
+  shared,function()uid=uid+1;return uid end,1797282000))
+assert(not exchange(21070001,1) and not exchange(21070003,0) and not exchange(21070003,4))
+assert(count(21070001)==1 and count(21070003)==3 and count(21070170)==0)
+assert(exchange(21070003,1).item.itemId==21070170)
+assert(count(21070003)==2 and count(21070170)==1)

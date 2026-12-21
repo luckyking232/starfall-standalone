@@ -10,7 +10,7 @@
 | --- | --- |
 | 准备资源和构建未签名 APK | Git、CPython 3.13、[固定 Python 依赖](../requirements.txt)。目录化历史基线使用 Windows 3.13.5/zlib 1.3.1 与 WSL 3.13.15/zlib 1.3.2 验证底包重建 |
 | Lua 源码和原版消费者回归 | Lua 5.4（已验证 5.4.8）。显式设 `STARFALL_LUA`，或在 `PATH` 上提供 `lua5.4`、`lua54`、`lua` |
-| 本地签名及完整宿主测试 | JDK 17、Android SDK Build Tools 35.0.0。全量测试另需 Android SDK Platform 35 |
+| 正式打包、签名及完整宿主测试 | JDK 17、Android SDK Platform 35、Build Tools 35.0.0 和下文指定的 XL 源码树 |
 | 历史原生宿主测试 | `PATH` 上的 LLVM `clang`、`ld.lld`、`llvm-readelf`（已验证 Clang 23.1.4） |
 
 Windows PowerShell 可用下列方式选择自己的工具安装。把示例路径换成实际安装位置。SDK 也可由 `ANDROID_HOME` 或 `ANDROID_SDK_ROOT` 指定，JDK 可以直接在 `PATH` 上发现。
@@ -43,8 +43,8 @@ python -m tools.prepare_resources
 | 主底包目录 | `base/official-build23`，含原 `apk/` 的非 `assets/` 文件、两份二进制容器元数据和原清单，共 850 文件 / 210,027,675 字节 |
 | 主底包清单 | `base/official-build23/manifest.json`，`apk-directory-v1`，8,777,034 字节，SHA-256 `34ead8158c3558d6576207f0236ffbfa54ed26af7efba32acc9beb3636ee3f93` |
 | 资源底包目录 | `resources/game/base/official-build23`，含 `apk/assets/` 和 `bundles/`。子模块提交由主仓库 gitlink 固定 |
-| 固定资源清单 | `resources/game/inventory.json`，schema 3，只列资源侧文件，共 20,815 项 / 4,141,645,155 字节，SHA-256 `8d54314f153d7ab2a4164b4db3cb1c73a2183727db5c480ec8de7618d066e689` |
-| 冻结增量 | `resources/game/frozen`，版本 `134405862109014364`（`A162.D415.O170.V6`），7,528 个散文件 |
+| 固定资源清单 | `resources/game/inventory.json`，schema 3，只列资源侧文件，共 20,918 项 / 4,183,843,149 字节，SHA-256 `47bd9644b22a694f1f594dfe1a49d259252a9907c22c943c9a84b0402a081fc9` |
+| 冻结增量 | `resources/game/frozen`，快照 `134405862109014364`，实际目录 `134406862109014366`（`A162.D416.O170.V6`），7,632 个文件（含 staging-manifest.json） |
 | 还原的官方底包 | `.local/inputs/mumu-official-2.0.0-build23.apk`，1,703,386,193 字节，SHA-256 `ab9a6977a701aa6e7c4bef8777d47f0dde18910cfff21d8bc88c73908cdeb7ad` |
 | 测试参考 | `.local/reference`，从两份固定原版 bundle 提取客户端 Lua 模块和配置表，转换为标准 Lua 5.4 可读的格式供宿主回归使用。参见[核对参考文件数量](developer-guide.md#核对参考文件数量) |
 
@@ -68,17 +68,28 @@ python -m tools.apk_directory restore --manifest base/official-build23/manifest.
 
 日常构建使用 `tools.prepare_resources`，由它校验两份固定清单、管理缓存和生成参考。准备器继续支持旧 schema 1 的分段输入和 schema 2 的单目录输入。需要原样复现 schema 2 基线时，使用[历史固定标签](directory-base-acceptance.md#固定复现基线)及该标签内的手册。
 
+### 在线导入组件的固定源码
+
+正式打包还需 [XL Android 登录客户端](https://github.com/zzzz259/XL/tree/440f9e624281fc7a9cdfac6500ac16d972a095a2/xl_gacha_android) 的 Git 对象。已有完整克隆时，设置环境变量 `STARFALL_XL_SOURCE` 指向其仓库根目录。默认位置是主仓库同级的 `../XL`。首次准备可在主仓库根目录执行下列命令，跳过 XL 工作树检出。
+
+```sh
+git clone --no-checkout https://github.com/zzzz259/XL.git ../XL
+git -C ../XL rev-parse 440f9e624281fc7a9cdfac6500ac16d972a095a2:xl_gacha_android/src/cn/starfall/gacha/local
+```
+
+第二条应输出 `5560ce4533c842b4848858fca4e63b932f675185`。[构建器](../tools/import_module.py) 直接按这个树对象读取 Java 源码，不使用 XL 工作树的改动。缺少该对象时构建会停止。构建无需启动 XL 服务，也无需提供玩家账号。请遵守所用客户端和渠道 SDK 的授权条件。
+
 ## 3. 运行检查
 
 ### 源码检查
 
-GitHub Actions 的 `Source checks` 使用 Python 3.13、Lua 5.4 和小型测试夹具。运行同一批本地测试时可使用尚未初始化子模块的工作树。以下为 Bash 写法，PowerShell 可把参数写在同一行。
+GitHub Actions 的 `Source checks` 使用 Python 3.13、Lua 5.4 和小型测试夹具。下面的核心检查可在尚未初始化子模块的工作树运行，不需要 XL、JDK 或 Android SDK。完整列表见 [checks.yml](../.github/workflows/checks.yml)。以下为 Bash 写法，PowerShell 可把参数写在同一行。
 
 ```sh
 python -m pytest -q -rs --tb=short \
   tests/test_package_apk.py tests/test_resource_chunks.py tests/test_apk_directory.py \
   tests/test_prepare_resources.py tests/test_progress_site.py \
-  tests/test_packed_runtime.py tests/test_packed_store.py \
+  tests/test_packed_runtime.py tests/test_packed_store.py tests/test_save_files.py \
   tests/test_build_packed.py::test_large_offsets_keep_exact_integers_and_the_original_video_entry \
   tests/test_build_packed.py::test_duplicate_packed_key_is_rejected \
   tests/test_build_packed.py::test_append_verifies_unityfs_prefix_and_the_input_digest \
@@ -91,7 +102,7 @@ python -m pytest -q -rs --tb=short \
 
 ### 本地全量测试
 
-资源准备完成后，装齐 Lua、Android SDK、JDK 和 LLVM，再运行全套测试。`-rs` 会列出跳过项及原因，汇报结果时注明。全量测试增加真实冻结资源、原版 Lua 消费者、JVM、原生宿主和 Android 签名对齐夹具等校验。
+资源和 XL 源码准备完成后，装齐 Lua、Android SDK、JDK 和 LLVM，再运行全套测试。`-rs` 会列出跳过项及原因，汇报结果时注明。全量测试增加真实冻结资源、原版 Lua 消费者、JVM、原生宿主和 Android 签名对齐夹具等校验。
 
 ```sh
 python -m pytest -q -rs --tb=short
@@ -99,12 +110,18 @@ python -m pytest -q -rs --tb=short
 
 ## 4. 本地构建和签名
 
+正式版只构建一个 APK。玩家可断网启动、游玩和[导入导出本地文件](save-manager.md#文件备份与恢复)，也可以在存档页主动授权[在线导入](save-import.md)。打包时将系统文件选择器编译为 `assets/standalone/documents.dex`，在线导入组件编译为 `assets/standalone/import.dex`。APK 保留联网和网络状态权限，移除电话状态权限，无需额外存储权限。
+
 ```sh
 python -m tools.compose_packed_runtime
 python -m tools.build_packed --build --runtime-source-file .local/packed-build/standalone.lua
 ```
 
-核心输出为 `.local/packed-build/starfall-packed-unsigned.apk` 和同目录的 `inventory.json`。复现时用相同源码、资源和工具版本构建，核对未签名包清单中的资源卷、APK 条目、原六个 DEX 和 38 个原生库的压缩载荷散列。原官方底包仍在缓存目录。以下用本机开发证书和 Android 工具生成 `dist/starfall-standalone-home.apk`。
+上述命令包含官服和 TapTap 登录。B 服按钮在缺少客户端参数时显示「未配置」。如有获准随 APK 分发的 [B 服 SDK 参数](save-import.md#构建)，在第二条命令末尾追加 `--bilibili-config .local/private/bilibili-client.json`。文件内容按白名单写入 APK，禁止放入服务器密钥、签名私钥或用户凭据。
+
+仅在内部验收时，如需内置满配测试存档，第一条命令改用 `python -m tools.compose_packed_runtime --include-test-slot`。它从仓库初始配置和已准备的国服表格生成独立模板，不读取设备存档。首次安装时会在空存档列表中创建一份。已有进度可用「满配测试」另建，普通「新建存档」仍从序章开始。满配档不穿徽章，保留活动通行证任务和奖励供测试。
+
+核心输出为 `.local/packed-build/starfall-packed-unsigned.apk` 和同目录的 `inventory.json`。复现时使用相同的源码、资源、工具版本、组合参数与 B 服配置，核对未签名包清单中的资源卷、APK 条目、原六个 DEX 和 38 个原生库的压缩载荷散列。原官方底包仍在缓存目录。以下用本机开发证书和 Android 工具生成 `dist/starfall-standalone-home.apk`。
 
 PowerShell 示例使用第 1 节配置的 SDK 和 JDK。`keytool` 仅在首次创建开发密钥时运行，交互读取口令。后续本地升级继续使用同一把开发密钥。
 
@@ -130,6 +147,6 @@ if ($LASTEXITCODE) { throw 'zipalign verification failed' }
 python -m tools.build_packed --verify-apk $signed --runtime-source-file .local/packed-build/standalone.lua
 ```
 
-在 Linux 上调用 SDK 同目录下的 `zipalign`、`apksigner`，使用同样的参数与顺序。最后一条应显示 `assets/standalone.lua` 仍从 APK 第 128 字节开始且内容匹配。最终 APK 的文件散列随证书和签名工具而变。自己生成的开发证书有独立身份，覆盖升级需要与现有安装使用同一签名。密钥、口令与本地 APK 都留在本机。
+在 Linux 上调用 SDK 同目录下的 `zipalign`、`apksigner`，使用同样的参数与顺序。最后一条应显示 `assets/standalone.lua` 仍从 APK 第 128 字节开始且内容匹配。验证器同时检查两份存档 DEX 的条目和文件头、联网权限、电话状态权限和渠道应用可见性。最终 APK 的文件散列随证书和签名工具而变。自己生成的开发证书有独立身份，覆盖升级需要与现有安装使用同一签名。密钥、口令与本地 APK 都留在本机。
 
 签名校验是宿主证据。安装后另行验收独立包名、断网首次准备和冷启、原界面导航实点及存档重启。已有 [MuMu 验收记录](standalone-home-acceptance.md) 标出当时的 APK 散列，`dist` 和 `.local` 下的文件与设备详细证据由维护者本地保存。

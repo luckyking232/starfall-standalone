@@ -15,4 +15,5 @@ __pycache__/
 .env
 .env.*
 *.pb
+bilibili-client.json
 

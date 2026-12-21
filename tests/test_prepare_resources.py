@@ -10,6 +10,31 @@ import pytest
 from tools import build, resource_chunks
 
 
+def test_published_inventory_keeps_the_cn_snapshot_with_jp_bundles():
+    from tools import project_inputs as inputs
+
+    assert inputs.INVENTORY_SHA256 == "47bd9644b22a694f1f594dfe1a49d259252a9907c22c943c9a84b0402a081fc9"
+    assert inputs.RESOURCE_VERSION == "134405862109014364"
+    merge = json.loads((inputs.ROOT / "config/jp-merge.json").read_text(encoding="utf-8"))
+    identity = build.PRODUCTION_IDENTITY
+    assert str(merge["resourceVersion"]) == inputs.RESOURCE_VERSION
+    assert identity.bundle_files == merge["mergedManifest"]["bundles"] + 5
+    assert identity.bundle_files + identity.player_files == merge["mergedManifest"]["files"]
+    assert identity.bundle_bytes == 2534071345
+
+
+def test_packed_catalog_pin_matches_the_runtime_contract():
+    from tools import build_packed as packed, project_inputs as inputs
+
+    contract = json.loads((inputs.ROOT / "config/runtime-contract.json").read_text(encoding="utf-8"))
+    assert packed.FROZEN_VERSIONS_MD5 == "323f7dabced5a7203a07a53b59d35d74"
+    assert contract["resourceVersion"] == inputs.RESOURCE_VERSION
+    assert contract["catalogTimestamp"] == "134406862109014366"
+    assert contract["versionDisplay"] == "A162.D416.O170.V6"
+    assert contract["playerAssets"]["incrementalBundles"] == inputs.FROZEN_BUNDLES == 7626
+    assert contract["playerAssets"]["catalogKeys"] == inputs.FROZEN_CATALOG_KEYS == 13161
+
+
 def json_file(path, value):
     path.write_text(json.dumps(value), encoding="utf-8")
 

@@ -17,7 +17,7 @@ import zipfile
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tools import apk_directory, build, package_apk as apk, project_inputs
+from tools import apk_directory, build, import_module, package_apk as apk, project_inputs
 
 
 ASSETS = "assets/PlayerAssets/"
@@ -27,10 +27,10 @@ RUNTIME_OFFSET = 128
 UNITYFS_OFFSET = 32
 UNITYFS = b"UnityFS\x00"
 STUB_SIZE = 193
-FROZEN_VERSIONS_MD5 = "7f339db6e8889d6f27d2eaaebeb78596"
+FROZEN_VERSIONS_MD5 = "323f7dabced5a7203a07a53b59d35d74"
 HASH = re.compile(r"[0-9a-f]{32}\Z")
 CATEGORIES = {"Arts", "Data", "Other", "Video"}
-REMOVE_PERMISSIONS = {"android.permission.INTERNET", "android.permission.READ_PHONE_STATE"}
+REMOVE_PERMISSIONS = {"android.permission.READ_PHONE_STATE"}
 DEFAULT_OUTPUT = build.ROOT / ".local/packed-build"
 
 
@@ -39,7 +39,22 @@ def md5_bytes(data: bytes) -> str:
 
 
 def rewrite_packed_manifest(original: bytes) -> bytes:
-    return apk.rewrite_manifest(original, build.PACKAGE, build.LABEL, remove_permissions=REMOVE_PERMISSIONS)
+    data = apk.rewrite_manifest(original, build.PACKAGE, build.LABEL, remove_permissions=REMOVE_PERMISSIONS)
+    return import_module.manifest(data)
+
+
+def require_save_bridges(runtime: bytes) -> None:
+    for registration in (b"slots.importer = Import.new(", b"slots.documents = Documents.new("):
+        if registration not in runtime:
+            raise ValueError("Missing save support. Regenerate the runtime with python -m tools.compose_packed_runtime.")
+
+
+def verify_save_assets(archive: zipfile.ZipFile) -> None:
+    if not import_module.audit_manifest(archive.read(apk.MANIFEST)):
+        raise ValueError("Invalid account import permissions or package visibility")
+    for name in import_module.MODULE_FILES:
+        if archive.namelist().count(name) != 1 or not archive.read(name).startswith(b"dex\n"):
+            raise ValueError(f"Missing, duplicate or invalid save module: {name}")
 
 
 def extend_offsets(config: bytes, original_size: int, additions: dict[str, int]) -> tuple[bytes, int]:
@@ -297,7 +312,14 @@ def pack_contents(source: zipfile.ZipFile, path: Path, original_md5: str, stage_
 
 
 def prepare(source_path: Path, stage_root: Path, output_dir: Path, runtime: bytes,
-            patched_bundle: Path | None, write_apk: bool, *, output_roots: tuple[Path, ...] = ()) -> dict:
+            patched_bundle: Path | None, write_apk: bool, *, output_roots: tuple[Path, ...] = (),
+            bilibili_config: Path | None = None) -> dict:
+    if write_apk:
+        require_save_bridges(runtime)
+        save_assets = import_module.build(bilibili_config)
+        expected = import_module.MODULE_FILES | ({import_module.BILI_CONFIG} if bilibili_config else set())
+        if set(save_assets) != expected:
+            raise ValueError("unexpected save module outputs")
     output_roots = (*output_roots, stage_root, project_inputs.resource_root(), project_inputs.base_root(),
                     project_inputs.ROOT / "resources/game", project_inputs.BASE_ROOT)
     identity = build.PRODUCTION_IDENTITY
@@ -335,7 +357,8 @@ def prepare(source_path: Path, stage_root: Path, output_dir: Path, runtime: byte
         required = {key: size for key, size in catalog_sizes.items() if key not in original_keys}
         staged = {name: row for name, row in rows.items() if name.startswith("Bundles/") and name.endswith(".bundle")}
         expected_stage = {f"Bundles/{key}.bundle": (size, key) for key, size in required.items()}
-        if len(catalog_sizes) != 13058 or len(required) != 7523 or staged != expected_stage:
+        if (len(catalog_sizes) != project_inputs.FROZEN_CATALOG_KEYS
+                or len(required) != project_inputs.FROZEN_BUNDLES or staged != expected_stage):
             raise ValueError("staged bundles do not exactly cover the frozen catalog outside original PlayerAssets")
         videos = {row["key"] for row in config_value["data"] if row["offset"] == 0}
         if len(videos) != 4:
@@ -396,12 +419,14 @@ def prepare(source_path: Path, stage_root: Path, output_dir: Path, runtime: byte
                                                                  if re.fullmatch(r"classes[0-9]*\.dex", name)} != build.ORIGINAL_DEX:
                 raise ValueError("source APK does not have the six fixed DEX files and 38 native libraries")
             stock.update(build.ORIGINAL_DEX | {build.SDK_CONFIG} | {ASSETS + key + ".bundle" for key in videos})
+            additions.update(save_assets)
             before = build.compressed_digests(source_raw, source, stock)
             unsigned = output_dir / "starfall-packed-unsigned.apk"
             payloads = write_packed_zip(source_path, unsigned, runtime, replacements, additions, removals,
                                         output_roots=output_roots)
             verify_runtime_entry(unsigned, runtime)
             with unsigned.open("rb") as assembled_raw, zipfile.ZipFile(assembled_raw) as assembled:
+                verify_save_assets(assembled)
                 if before != build.compressed_digests(assembled_raw, assembled, stock) or payloads[PACK_ASSET] != pack["sha256"]:
                     raise ValueError("bytes written to APK do not match the original or prepared payloads")
                 if assembled.getinfo(PACK_ASSET).compress_type != apk.STORED:
@@ -426,12 +451,13 @@ def main() -> None:
     modes.add_argument("--prepare", action="store_true", help="write validated expanded resource volume and index")
     modes.add_argument("--build", action="store_true", help="prepare resources and write the unsigned APK")
     modes.add_argument("--emit-stub", action="store_true", help="write only the 193-byte login TextAsset")
-    modes.add_argument("--verify-apk", type=Path, help="verify raw runtime location after zipalign and signing")
+    modes.add_argument("--verify-apk", type=Path, help="verify runtime, save modules and permissions after signing")
     parser.add_argument("--runtime-source-file", type=Path, required=True)
     inputs = build.production_inputs()
     parser.add_argument("--source", type=Path, default=inputs.source)
     parser.add_argument("--stage-root", type=Path, default=inputs.stage_root)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--bilibili-config", type=Path, help="Optional Bilibili SDK client parameters embedded in the APK")
     parser.add_argument("--patched-lua-bundle", type=Path, help="require an external bundle to match the generated bytes")
     args = parser.parse_args()
     try:
@@ -441,7 +467,10 @@ def main() -> None:
         runtime.decode("utf-8")
         if args.verify_apk:
             offset = verify_runtime_entry(args.verify_apk, runtime)
-            print(f"Verified {RUNTIME_ASSET} at byte {offset} with {len(runtime)} bytes")
+            require_save_bridges(runtime)
+            with zipfile.ZipFile(args.verify_apk) as archive:
+                verify_save_assets(archive)
+            print(f"Verified {RUNTIME_ASSET} at byte {offset} with {len(runtime)} bytes, save modules and permissions")
             return
         output_dir = args.output_dir.resolve()
         resource_roots = [inputs.stage_root.parent, project_inputs.ROOT / "resources/game"]
@@ -469,13 +498,13 @@ def main() -> None:
         output_paths = [_checked_output(output_dir / name, output_roots)
                         for name in ("playerassets.assets", "playerassets.json", "inventory.json",
                                      "starfall-packed-unsigned.apk")]
-        inputs = [args.runtime_source_file, args.source, *(path for path in [patched] if path is not None)]
+        inputs = [args.runtime_source_file, args.source, *(path for path in [patched, args.bilibili_config] if path is not None)]
         if any(apk.same_file(output, item) for output in output_paths for item in inputs):
             raise ValueError("a packed build output aliases an input file")
         stage_root = args.stage_root.resolve(strict=True)
         output_dir.mkdir(parents=True, exist_ok=True)
         inventory = prepare(args.source.resolve(strict=True), stage_root, output_dir, runtime, patched, args.build,
-                            output_roots=output_roots)
+                            output_roots=output_roots, bilibili_config=args.bilibili_config)
         with atomic_output(output_dir / "inventory.json", output_roots) as output:
             output.write(build.json_bytes(inventory) + b"\n")
         print(f"Prepared {len(inventory['resources'])} bundles, {inventory['packedVolume']['size']} packed bytes in {output_dir}")

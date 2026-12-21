@@ -137,7 +137,11 @@ end
 assert(received>=5 and count(21010001)==5000+7*amount and count(21000002)==1)
 assert(ActorData.GetLevel()==10 and ActorData.GetExp()==35)
 -- Level ten wakes up the home screen's optional exploration status read.
-assert(not send("GetManorInfoSimpleReq",{}).manorInfo)
+local manor=assert(send("GetManorInfoSimpleReq",{}).manorInfo)
+assert(manor.mapId==75000001 and not manor.rookieFinished and not manor.rookieReward)
+local overview=send("GetFeatureScheduleReq",{})
+assert(overview.manor.manorInfo.mapId==manor.mapId)
+assert(overview.manor.manorInfo.coordinate==manor.coordinate)
 refresh()
 assert(AdventureData.GetPassedStageInfo(stage).challengeCount==7)
 assert(send("GetCommonTaskInfoReq",{}).taskList[3].task.value==1)

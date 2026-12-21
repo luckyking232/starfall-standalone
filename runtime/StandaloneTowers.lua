@@ -43,33 +43,46 @@ local function ensure(p)
   return p.towers
 end
 
-local function period(shared,now)
+local function period(shared,now,p)
   local clock=shared.clock
   local week=clock:key("week",now)
   local key=week//rotation.weeks
   local start=clock:start("week",now)-week%rotation.weeks*604800
-  local activity=config("BaseActivity",rotation.first+key%rotation.count)
+  local automatic=rotation.first+key%rotation.count
+  local pick=p.towers and p.towers.pick or 0
+  local activity=config("BaseActivity",pick==0 and automatic or pick)
   local chapterId,ids=nil,{}
   for value in activity.parameter:gmatch("%d+") do
     if chapterId then ids[#ids+1]=tonumber(value) else chapterId=tonumber(value) end
   end
-  return {key=key,start=start,stop=start+rotation.weeks*604800,id=activity.id,
+  return {key=key,automatic=automatic,variant=activity.id~=automatic and tostring(activity.id) or nil,
+    start=start,stop=start+rotation.weeks*604800,id=activity.id,
     chapter=config("BaseChapter",chapterId),tasks=ids}
 end
 local function active(p,event)
   local run=p.towers and p.towers.run
+  if event.variant then
+    local variants=p.towers and p.towers.variants
+    run=variants and variants[event.variant]
+  end
   if run and run.key==event.key then return run end
 end
 local function enter(p,event)
   local run=active(p,event)
   if run then return run end
   local state=ensure(p)
+  run={key=event.key,passed=0,best=0,resets=0,claimed={},left={},right={},stamps={}}
+  if event.variant then
+    state.variants=state.variants or {}
+    state.variants[event.variant]=run
+    return run
+  end
   local old=state.run
   if old then
     state.history[tostring(old.key)]={best=old.best,resets=old.resets,claimed=old.claimed}
   end
-  state.run={key=event.key,passed=0,best=0,resets=0,claimed={},left={},right={},stamps={}}
-  return state.run
+  state.run=run
+  return run
 end
 local function allowed(p,chapter)
   for condition in chapter.open_condition:gmatch("[^|]+") do
@@ -83,6 +96,27 @@ local function allowed(p,chapter)
   end
   return true
 end
+-- Keep the automatic run in its legacy location. Pinning this week's
+-- automatic selection must not create a second set of claims.
+function Towers.rotationView(p,shared,now)
+  local event=period(shared,math.max(now,p.clock and p.clock.seen or 0),p)
+  local rows={}
+  for i=1,rotation.count do
+    local id=rotation.first+i-1
+    local run=active(p,{key=event.key,variant=id~=event.automatic and tostring(id) or nil})
+    rows[i]={id=id,name=("第 %02d 期"):format(i),passed=run and run.passed or 0}
+  end
+  return {rows=rows,current=event.id,automatic=event.automatic,selected=p.towers and p.towers.pick or 0,
+    locked=not allowed(p,event.chapter) and "通关无底裂隙第 25 关后开放" or nil,
+    info="每期 10 层。本周各期独立保存挑战、队伍血量与领奖进度。"}
+end
+
+function Towers.choose(p,id)
+  if id~=0 and not integer(id,rotation.first,rotation.first+rotation.count-1) then return nil,LOCKED end
+  ensure(p).pick=id
+  return {activityId=id}
+end
+
 local function cursor(p)
   local n=Towers.passed(p)
   local c=config("BaseChapter",FIRST+math.min(n,COUNT-1)//5)
@@ -102,7 +136,7 @@ function Towers.current(p,req,now,shared)
     local c,id=cursor(p)
     if s.id==id and s.chapter_id==c.id and allowed(p,c) then return s end
   elseif req.sceneType==LIMIT then
-    local event=period(shared,now)
+    local event=period(shared,now,p)
     local run=active(p,event)
     local c=event.chapter
     if s.chapter_id==c.id and allowed(p,c) and now>=event.start+(s.unlock_time or 0)
@@ -149,7 +183,7 @@ local function limitInfo(p,event,json)
   for i=1,run and run.passed or 0 do out.passStages[i]=event.chapter.stages[i] end
   for i,id in ipairs(event.tasks) do
     local done=run and i<=run.best
-    out.tasks[i]={uin=p.actor.uin,uid=event.start*100+i,taskId=id,startStamp=event.start,
+    out.tasks[i]={uin=p.actor.uin,uid=event.start*100+i+(event.variant and (event.id-rotation.first+1)*100 or 0),taskId=id,startStamp=event.start,
       value=done and 1 or 0,state=done and (run.claimed[tostring(i)] and 2 or 1) or 0}
   end
   return out
@@ -174,7 +208,7 @@ function Towers.win(p,stage,result,allocate,now,shared)
     state.count=state.count+1
     result.currentChapter=cursor(p).id
   else
-    local run=enter(p,period(shared,now))
+    local run=enter(p,period(shared,now,p))
     run.passed=run.passed+1
     run.stamps[tostring(stage.id)]=now
     run.best=math.max(run.best,run.passed)
@@ -221,7 +255,7 @@ local function bindRead(r,p,json,shared)
         local index=#out.sceneInfos+1
         for i,s in ipairs(out.sceneInfos) do if s.sceneType==kind then index=i break end end
         local now=kind==LIMIT and (ctx and ctx.now or shared.clock:now()) or nil
-        out.sceneInfos[index]=scene(p,json,now and period(shared,now),now)
+        out.sceneInfos[index]=scene(p,json,now and period(shared,now,p),now)
       end
     end
     return out
@@ -252,7 +286,7 @@ local function bindRead(r,p,json,shared)
   r.GetLimitChallengeInfoReq=function(_,ctx)
     local now=ctx and ctx.now or shared.clock:now()
     installChapterView()
-    return limitInfo(p,period(shared,math.max(now,p.clock and p.clock.seen or 0)),json)
+    return limitInfo(p,period(shared,math.max(now,p.clock and p.clock.seen or 0),p),json)
   end
 end
 local function bindClaims(r,write,json,shared)
@@ -273,7 +307,7 @@ local function bindClaims(r,write,json,shared)
     return claim(req,ctx)
   end
   write("RewardLimitChallengeTaskReq",function(p,req,_,allocate,now)
-    local event=period(shared,now)
+    local event=period(shared,now,p)
     local run=active(p,event)
     if not run or not validTime(p,now) or not allowed(p,event.chapter) then return nil,LOCKED end
     for i,task in ipairs(limitInfo(p,event,json).tasks) do
@@ -290,7 +324,7 @@ local function bindClaims(r,write,json,shared)
     return nil,LOCKED
   end)
   write("ResetLimitChallengeReq",function(p,_,session,_,now)
-    local event=period(shared,now)
+    local event=period(shared,now,p)
     local run=active(p,event)
     if not validTime(p,now) or not run or not allowed(p,event.chapter)
         or run.passed==0 and not next(run.left) then return nil,LOCKED end
@@ -304,7 +338,7 @@ end
 local function formation(p,req,session,now,shared,json)
   local stage=session and session.prepareStage
   local s=Towers.current(p,{sceneType=LIMIT,stageId=stage},now,shared)
-  local event=period(shared,now)
+  local event=period(shared,now,p)
   local run=active(p,event)
   if not s or req.prepareStoreSceneType~=LIMIT or session.prepareMap~=s.map_id
       or session.towerPeriod~=event.key or session.towerResets~=(run and run.resets or 0)
@@ -325,7 +359,7 @@ function Towers.start(p,req,session,allocate,now,shared,json)
   if not stage or req.sceneType~=LIMIT or session.guildPrepare then return nil,err or LOCKED end
   local saved,reason=formation(p,req,session,now,shared,json)
   if not saved then return nil,reason end
-  local event=period(shared,now)
+  local event=period(shared,now,p)
   local simulate=req.simulate==true
   local init,failure=shared.battle.initialize(p,p.cards,saved,stage,LIMIT,simulate,allocate,shared,json)
   if not init then return nil,failure end
@@ -350,7 +384,7 @@ end
 -- The shared resolver has already verified scene, sequence, roster, outcome
 -- and frame count. Read live HP here, never the request's teamState tables.
 function Towers.finish(p,battle,result,won,abort,now,shared)
-  local event=period(shared,now)
+  local event=period(shared,now,p)
   local run=active(p,event)
   local init=battle.init
   if not run or init.simulate or battle.period~=event.key or battle.resets~=run.resets
@@ -409,7 +443,7 @@ local function bindFormation(r,p,write,json,shared)
     if req.sceneType~=LIMIT then return get(req,ctx) end
     local s=Towers.current(p,req,ctx.now,shared)
     if not s or not ctx.session or req.prepareStoreSceneType~=LIMIT then return nil,LOCKED end
-    local event=period(shared,ctx.now)
+    local event=period(shared,ctx.now,p)
     local run=active(p,event)
     ctx.session.prepareStage,ctx.session.prepareMap=s.id,s.map_id
     ctx.session.towerPeriod,ctx.session.towerResets=event.key,run and run.resets or 0
@@ -441,7 +475,7 @@ local function bindFormation(r,p,write,json,shared)
   write("SaveStagePrepareInfoReq",function(draft,req,session,_,now)
     local saved,err=formation(draft,req,session,now,shared,json)
     if not saved then return nil,err end
-    enter(draft,period(shared,now)).formation=saved
+    enter(draft,period(shared,now,draft)).formation=saved
     return {}
   end)
   local store=r.SaveStagePrepareInfoReq
@@ -475,19 +509,13 @@ local function validTeam(rows,left,owned,json)
   end
   return true
 end
-local function validRun(p,s,json)
-  local run=s.run
-  if run==nil then return not next(s.history) end
+local function validRun(p,s,json,run,index)
   if not validScores(run,json) or not integer(run.key,0) or not integer(run.passed,0,run.best)
       or not json.isObject(run.stamps) or s.count<25 then return false end
-  local first=51170101+(run.key%rotation.count)*100
+  local first=51170101+(index or run.key%rotation.count)*100
   for key,stamp in pairs(run.stamps) do
     local id=tonumber(key)
     if not integer(id,first,first+run.passed-1) or tostring(id)~=key or not integer(stamp,1) then return false end
-  end
-  for key,row in pairs(s.history) do
-    if not integer(tonumber(key),0,run.key-1) or tostring(tonumber(key))~=key
-        or not validScores(row,json) then return false end
   end
   local owned={}
   for _,card in ipairs(p.cards or {}) do owned[tostring(card.cardUid)]=card.cardId end
@@ -521,7 +549,26 @@ function Towers.valid(p,json)
     if not integer(id,50120101,Towers.stageId(s.count)) or tostring(id)~=key
         or not integer(id%100,1,5) or not integer(stamp,1) then return false end
   end
-  return validRun(p,s,json)
+  if s.pick~=nil and s.pick~=0 and not integer(s.pick,rotation.first,rotation.first+rotation.count-1) then
+    return false
+  end
+  if s.variants~=nil then
+    if not json.isObject(s.variants) then return false end
+    for key,run in pairs(s.variants) do
+      local id=tonumber(key)
+      if not integer(id,rotation.first,rotation.first+rotation.count-1) or tostring(id)~=key
+          or not validRun(p,s,json,run,id-rotation.first) or run.key%rotation.count==id-rotation.first then
+        return false
+      end
+    end
+  end
+  if s.run==nil then return not next(s.history) end
+  if not validRun(p,s,json,s.run) then return false end
+  for key,row in pairs(s.history) do
+    if not integer(tonumber(key),0,s.run.key-1) or tostring(tonumber(key))~=key
+        or not validScores(row,json) then return false end
+  end
+  return true
 end
 function Towers.bind(r,p,write,json,shared)
   bindFormation(r,p,write,json,shared)

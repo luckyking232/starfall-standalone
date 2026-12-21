@@ -11,8 +11,8 @@ from tools.toolchain import lua_command
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("name", ["clock", "items", "wallet", "energy", "mail"])
-def test_economy_modules(name):
+@pytest.mark.parametrize("name", ["clock", "items", "wallet", "energy", "mail", "theme"])
+def test_runtime_modules(name):
     run = subprocess.run([lua_command(), f"tests/lua/{name}_test.lua", "."], cwd=ROOT,
                          capture_output=True, encoding="utf-8", errors="replace", timeout=30)
     assert run.returncode == 0, run.stdout + run.stderr
@@ -55,13 +55,15 @@ def fixture(tmp_path, bootstrap):
     modules = tmp_path / "modules"
     modules.mkdir()
     for name in ("StandaloneJson", "StandaloneItems", "StandaloneClock", "StandaloneSlots", "StandaloneSaveMenu",
-                 "StandaloneSaveView", "StandaloneWallet", "StandaloneEnergy", "StandaloneMembers",
+                 "StandaloneTheme", "StandaloneSaveView", "StandaloneImportAndroid", "StandaloneDocuments", "StandaloneImport",
+                 "StandaloneWallet", "StandaloneEnergy", "StandaloneMembers",
                  "StandaloneTeams", "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild",
                  "StandaloneGuildBattle", "StandaloneMainline", "StandaloneDungeons", "StandaloneTutorial", "StandaloneTowers", "StandaloneCarnival", "StandaloneEncounters", "StandaloneSocial", "StandaloneOptions", "StandaloneSeals", "StandaloneSealSynthesis",
                  "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop",
                  "StandalonePassport", "StandalonePurchase", "StandaloneMarketView",
-                 "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign",
-                 "StandalonePlayer", "StandalonePackages", "StandaloneDailyTasks"):
+                 "StandaloneLocalization", "StandaloneGachaCatalog", "StandaloneGacha", "StandaloneDailySupply", "StandaloneInitialSign",
+                 "StandalonePlayer", "StandalonePackages", "StandaloneDailyTasks", "StandaloneTrials", "StandaloneActivities", "StandaloneFestivals", "StandaloneRogue", "StandaloneDepths",
+                 "StandaloneJpScripts", "StandaloneActivityStage"):
         (modules / f"{name}.lua").write_bytes((ROOT / f"runtime/{name}.lua").read_bytes())
     (modules / "PackedStore.lua").write_text('''
 return {new=function(root, json, seed, mkdir, validate)
@@ -111,11 +113,12 @@ return {validProfile=function(profile) return profile.actor.uin==10001 end, inst
 end}
 ''')
     payload = compose(modules, seed)
+    assert 0 < payload.find(b'package.loaded["StandaloneTheme"] =') < payload.index(b"local View = (function()")
     assert payload == compose(modules, seed)
     result = execute(tmp_path, root, prelude, payload)
     assert result.returncode == 0, result.stderr
     assert (root / "StarfallStandalone/diagnostics/lua.log").read_text(encoding="utf-8").splitlines() == [
-        "entry packed", "installed-fixture"]
+        "entry packed", "play-jp-scripts 278", "installed-fixture"]
 
 
 @pytest.mark.parametrize(("message", "expected"), [

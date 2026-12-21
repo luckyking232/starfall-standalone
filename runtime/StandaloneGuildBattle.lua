@@ -127,9 +127,13 @@ end
 function Battle.initialize(p, cards, saved, stage, scene, simulate, allocate, shared, json)
   local own = units(p, cards, saved.cardUid2Pos, shared, json)
   if not own or #own == 0 then return nil, INVALID end
+  -- Burst order only controls who goes first. The original simulation
+  -- needs this separate group to create the gauge and accrue energy.
+  local burst=TableData.GetConfig(70010029,"BaseFixed",true)
+  if not burst or not positive(burst.int_value) then return nil,INVALID end
   local init = {seqId=allocate(), stageId=stage.id, sceneType=scene, limitFrame=stage.limit_frame or 0,
     mapId=stage.map_id, quickBattle=false, simulate=simulate, specialBattleIndex=0,
-    actorLeft={uin=p.actor.uin, unitList=own, leaderCardId=saved.leaderCardId,
+    actorLeft={uin=p.actor.uin, unitList=own, burstId=burst.int_value, leaderCardId=saved.leaderCardId,
       attrItemIds=p.actor.attrItemIds, handBookGrowId=p.actor.activeHandBookGrowId or 0,
       burstOrderSetting=saved.burstOrderSetting},
     actorRight={uin=0, monsterGroupId=stage.monster_group_list[1], unitList=json.array()}}
@@ -206,6 +210,10 @@ local function resolve(active, req, json)
       local entry = left[unit.uid]
       if not entry or unit.originId ~= entry.id then return end
       left[unit.uid], n = nil, n+1
+      if init.sceneType==9 then
+        result.rogueHp=result.rogueHp or {}
+        result.rogueHp[tostring(entry.id)]=math.max(0,math.min(entry.maxHp,math.floor(unit:GetHp())))
+      end
       result.units[n] = {cardUid=entry.uid, pos=entry.pos, damage=math.tointeger(unit.damageRecord)}
       if entry.uin == init.actorLeft.uin then
         result.cardIds[#result.cardIds+1] = entry.id

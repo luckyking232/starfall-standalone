@@ -43,16 +43,40 @@ function Slots.new(factory)
     end
   end
 
-  function slots:create(name)
+  function slots:create(name, preset)
     local rows, failure, max = self:list()
     if failure then return nil, failure end
     if max == math.maxinteger then return nil, "COUNTER_EXHAUSTED" end
     local id = max + 1
     local label = cleanName(name or ("存档 %02d"):format(id))
     if not label then return nil, "INVALID_SLOT_NAME" end
-    local new, reason = factory(id):create(label)
+    local source = preset == true and self.testProfile or (type(preset)=="function" and preset or nil)
+    if preset and not source then return nil, "SEED_INVALID" end
+    local new, reason = factory(id):create(label, source)
     if not new then return nil, reason end
     return describe(id)
+  end
+
+  function slots:exportFile(row)
+    if not row or not validId(row.id) or row.deleted or row.error then return nil, "INVALID_SLOT" end
+    return factory(row.id):exportFile(row.revision)
+  end
+
+  function slots:previewFile(bytes)
+    local snapshot, reason = factory(1):previewFile(bytes)
+    if not snapshot then return nil, reason end
+    snapshot.slotName = cleanName(snapshot.slotName) or "导入存档"
+    return snapshot
+  end
+
+  function slots:importFile(bytes, name)
+    local _, failure, max = self:list()
+    if failure then return nil, failure end
+    if max == math.maxinteger then return nil, "COUNTER_EXHAUSTED" end
+    local slot = max + 1
+    local result, reason = factory(slot):importFile(bytes, cleanName(name) or "导入存档")
+    if not result then return nil, reason end
+    return describe(slot)
   end
 
   function slots:rename(row, name)

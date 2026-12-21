@@ -116,7 +116,12 @@ function Rewards.apply(draft, costs, grants, shared, allocate, now)
       local ok, reason = grantMember(draft, id, shared, allocate, now, items, goods)
       if not ok then return nil, reason end
     elseif kind == types.BADGE then
-      local added, reason = shared.badges.grant(draft, id, n, allocate, shared.json, shared.badgeRules)
+      local added, reason
+      if grant.localForge then
+        added, reason = shared.mail.workshop.forge(draft, id, n, allocate, shared.json, grant.localForge)
+      else
+        added, reason = shared.badges.grant(draft, id, n, allocate, shared.json, shared.badgeRules)
+      end
       if not added then return nil, reason end
       for _, row in ipairs(added) do
         goods[#goods+1] = {tupleType=kind, itemId=id, uid=row.badgeUid, count=1}
@@ -144,7 +149,7 @@ end
 
 function Rewards.append(rows,output)
   output=output or {}
-  for _,spec in ipairs(rows) do
+  for _,spec in ipairs(rows or {}) do
     local kind,id,n=spec:match("^(%d+):(%d+):(%d+)$")
     output[#output+1]={tupleType=tonumber(kind),itemId=tonumber(id),count=tonumber(n)}
   end
@@ -172,7 +177,12 @@ function Rewards.applyTeam(p,costs,specs,shared,allocate,now)
     end
     actor.exp=actor.level==60 and 0 or exp
   end
-  local items,reason=Rewards.apply(p,costs,grants,shared,allocate,now)
+  local items,reason
+  if amount>0 and #grants==0 and not next(costs) then
+    items=shared.json.array()
+  else
+    items,reason=Rewards.apply(p,costs,grants,shared,allocate,now)
+  end
   if not items then return nil,reason end
   if amount>0 then
     items[#items+1]={tupleType=ProtoEnum.TUPLE_TYPE.ITEM,itemId=XP,count=amount}
@@ -181,6 +191,21 @@ function Rewards.applyTeam(p,costs,specs,shared,allocate,now)
 end
 
 function Rewards.bind(replies, profile, write, json, shared)
+  write("ExchangeCardFragmentReq",function(draft,req,_,allocate,now)
+    local source=config("BaseItem",req.itemId)
+    local target=config("BaseItem",req.targetItemId)
+    if not source or source.type~=103 or not target or target.type~=104 or not positive(req.count) then
+      return nil,"INVALID_GROWTH"
+    end
+    local card=config("BaseCard",tonumber(target.effect_value:match("^%d+")))
+    if not card or card.convert_item~=target.id or not ("|"..source.effect_value.."|"):find("|"..card.star.."|",1,true) then
+      return nil,"INVALID_GROWTH"
+    end
+    local function stack(id) return {tupleType=ProtoEnum.TUPLE_TYPE.ITEM,itemId=id,count=req.count} end
+    local result,reason=Rewards.apply(draft,{stack(source.id)},{stack(target.id)},shared,allocate,now)
+    if not result then return nil,reason end
+    return {item=result[1]}
+  end)
   write("FashionBuyReq", function(draft, request, _, allocate, now)
     local row = Rewards.fashionProduct(request.buyFashionId)
     if not row or row.shop_type ~= 1 or draft.actor.level < config("BaseFeature",10107).level then

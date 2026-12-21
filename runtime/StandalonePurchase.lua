@@ -44,6 +44,7 @@ function Purchase.valid(profile, json)
       if type(id) ~= "string" or not id:match("^%d%d%d%d%d%d%d%d$") then return false end
       if name == "products" then
         if not s.first or not object(v) or not int(v.count, 1) or not stamp(v.stamp) then return false end
+        if v.passStart ~= nil and (not stamp(v.passStart) or v.passStart > v.stamp) then return false end
       elseif name == "gifts" then
         if not stamp(v) then return false end
       elseif name == "steps" then
@@ -75,8 +76,13 @@ local function count(v, product)
   if not r then return 0 end
   if isPass(product.type) then
     local pass = v.shared.passport
-    if not pass or not pass.isActive(product.passport_id, v.p, v.now)
-        or r.stamp < pass.period(v.p, v.now) then return 0 end
+    if not pass or not pass.isActive(product.passport_id, v.p, v.now) then return 0 end
+    -- Manual and automatic runs of the same product can overlap in calendar
+    -- time. Older saves only had the fixed rotation and stored the sale time.
+    local start = pass.periodFor(v.p, v.now, product.passport_id)
+    if r.passStart ~= nil then
+      if r.passStart ~= start then return 0 end
+    elseif r.stamp < start then return 0 end
   end
   local kind = periods[product.sell_limit_type]
   if kind and r.stamp < v.clock:start(kind, v.now) then return 0 end
@@ -217,8 +223,10 @@ function Purchase.buy(draft, id, shared, allocate, now)
   if bought >= MAX or s.amount > MAX - row.price then return nil, "COUNTER_EXHAUSTED" end
   s.amount = s.amount + row.price
   s.first = s.first or v.now
-  s.products[tostring(id)] = {count=row.type == 2 and 1 or bought + 1, stamp=v.now}
-  if row.type == 8 and #grants == 0 then
+  local record = {count=row.type == 2 and 1 or bought + 1, stamp=v.now}
+  if isPass(row.type) then record.passStart = shared.passport.periodFor(draft, v.now, row.passport_id) end
+  s.products[tostring(id)] = record
+  if (row.type == 8 or isPass(row.type)) and #grants == 0 then
     draft.purchase = s
     return {reward={}, stamp=v.now}
   end
@@ -415,7 +423,7 @@ local function recommendations(v)
   end
   local month = config("BasePayProduct", MONTH_CARD)
   if v.shared.marketView then
-    local ok, reason = pcall(v.shared.marketView.prepare, v.shared.trace)
+    local ok, reason = pcall(v.shared.marketView.prepare, v.shared.trace, v.shared)
     if not ok then v.shared.trace("market-prepare-error "..tostring(reason)) end
   end
   if available(v, month) then
@@ -425,9 +433,12 @@ local function recommendations(v)
     for _, product in pairs(TableData.GetTable("BasePayProduct")) do
       if product.type == 4 and available(v, product) then
         local pass = config("BaseBattlePassport", product.passport_id)
-        local _, finish = v.shared.passport.period(v.p, v.now)
-        add(pass.id, "深渊凭证", "Passport", pass.fashion_pic, "6:"..product.id, finish)
-        break
+        -- Only regular phases have home artwork and the home passport window.
+        if pass.group_id == 1 then
+          local _, finish = v.shared.passport.period(v.p, v.now)
+          add(pass.id, "深渊凭证", "Passport", pass.fashion_pic, "6:"..product.id, finish)
+          break
+        end
       end
     end
   end

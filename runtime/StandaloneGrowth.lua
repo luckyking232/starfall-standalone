@@ -145,15 +145,48 @@ function Growth.card(profile, id, shared)
   if row then return projectOne(profile, row, shared, combatParams(profile, shared)) end
 end
 
-function Growth.project(profile, shared)
+-- BaseFashion.unlock_item marks outfits granted only when all listed
+-- prerequisite outfits are owned. The JP special oath page checks the
+-- synthesized id through CardData.FashionIsContain, so include it in the
+-- wardrobe response as the server does.
+local function addUnlockedFashions(all)
+  for id, row in pairs(TableData.GetTable("BaseFashion")) do
+    local needs = row.unlock_item
+    if all[id] == nil and type(needs) == "table" and #needs > 0 then
+      local stamp
+      for _, needId in ipairs(needs) do
+        local value = all[needId]
+        if not value then stamp = nil break end
+        if stamp == nil or value > stamp then stamp = value end
+      end
+      if stamp then all[id] = stamp end
+    end
+  end
+  return all
+end
+
+function Growth.addUnlockedFashions(all)
+  return addUnlockedFashions(all)
+end
+
+function Growth.project(profile, shared, sealJob)
   local cards, all = {}, {}
   for id, stamp in pairs(profile.unboundFashions or {}) do all[tonumber(id)] = stamp end
   local params = combatParams(profile, shared)
   for i, row in ipairs(profile.cards) do
-    local card = projectOne(profile, row, shared, params)
+    -- Only a main-seal level/rank changed. The other jobs still use their
+    -- last projected card, which is separate from the mutable Unity cache.
+    local old = sealJob and shared.lastCards and shared.lastCards[row.cardUid]
+    local card
+    if old and old.cardId==row.cardId and cfg("BaseCard",row.cardId).type~=sealJob then
+      card=old
+    else
+      card=projectOne(profile, row, shared, params)
+    end
     cards[i] = card
     for id, stamp in pairs(card.ownFashionIds) do all[id] = stamp end
   end
+  addUnlockedFashions(all)
   return cards, all
 end
 
