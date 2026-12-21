@@ -582,7 +582,8 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
       RedDotMgr.UpdateNode(RED_DOT_DATA_TYPE.TASK)
     end
     if shared.passport and not saved.replayed and (name == "DoGachaReq" or name == "DoActGachaReq"
-        or name == "CommonTaskRewardReq" or firstClear or material) then
+        or name == "CommonTaskRewardReq" or firstClear or material or name == "ActivityPlayMiniGameReq"
+        or (battle and battle.refreshFestival)) then
       shared.passport.refresh(replies, saved.profile.clock.seen, push)
     end
     -- A producer can send mail in its own transaction. Also evict expired
@@ -615,11 +616,16 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
   if menu and shared and shared.encounters and shared.encounters.rotation then
     local rot=shared.encounters.rotation
     local slots=menu.slots
+    local function rotationView(p,now)
+      local view=rot.view(p,shared,now)
+      if shared.towers then view.fault=shared.towers.rotationView(p,shared,now) end
+      return view
+    end
     function slots.rotationView(expected)
       if not expected or expected~=slots.session or not expected:isCurrent() or starting then return nil,"SESSION_CLOSED" end
       local snapshot,code=expected:read()
       if not snapshot then return nil,code end
-      return rot.view(snapshot.profile,shared,currentTime())
+      return rotationView(snapshot.profile,currentTime())
     end
     function slots.changeRotation(expected,kind,id)
       if not expected or expected~=slots.session or not expected:isCurrent() or starting then
@@ -629,6 +635,11 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
       local saved,code=expected:transact(nil,{kind="bossRotation",mode=kind,id=id},function(draft,allocate)
         local ok,reason=settle(draft,allocate,shared,now)
         if not ok then return nil,reason end
+        if kind=="fault" and shared.towers then
+          local battle=expected.mainBattle
+          if battle and battle.init.sceneType==10 then return nil,"IN_BATTLE" end
+          return shared.towers.choose(draft,id)
+        end
         local active=draft.encounters.active
         local war=draft.guild and draft.guild.activeBattle
         if (active and expected.encounterSeq==active.init.seqId and
@@ -637,12 +648,17 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
         return rot.change(draft,shared,now,kind,id)
       end)
       if not saved then return nil,code end
-      if kind=="war" then expected.guildPrepare=nil
+      if kind=="fault" then
+        if expected.towerPeriod then expected.prepareStage,expected.prepareMap=nil,nil end
+        expected.towerPeriod,expected.towerResets=nil,nil
+      elseif kind=="war" then expected.guildPrepare=nil
       else expected.encounterPrepare=nil end
       local ok,why=pcall(function()
         publish(saved,"LocalBossRotation")
         local ctx={now=now}
-        if kind=="world" and WorldBossData then
+        if kind=="fault" and TimeLimitedTowerData then
+          push("GetLimitChallengeInfoRsp",replies.GetLimitChallengeInfoReq({},ctx))
+        elseif kind=="world" and WorldBossData then
           push("GetWorldBossAllInfoRsp",replies.GetWorldBossAllInfoReq({},ctx))
           push("GetWorldBossRankRsp",replies.GetWorldBossRankReq({startIndex=0},ctx))
         elseif kind=="raid" and RaidBossData and saved.profile.actor.level>=20 then
@@ -652,7 +668,7 @@ message QuickBossChallengeRsp { repeated .DropTuple rewards = 1; }
         end
       end)
       if not ok then trace("boss-refresh "..tostring(why)) end
-      return rot.view(saved.profile,shared,now)
+      return rotationView(saved.profile,now)
     end
   end
 

@@ -124,13 +124,61 @@ local window={UpdateTipsList=function()return curSettingList,uis end}
 package.loaded.ActorInfoWindow=window
 local slots={active=2,workshop=GM,session={isCurrent=function()return true end},
   rotationView=function()return E.rotation.view(p,shared,now) end}
+-- Reuse a single selector button, including transitions to a generic cover.
+local function child(parent,name)
+  local node=CS.FairyGUI.GComponent()
+  node.name=name
+  return parent:AddChild(node)
+end
+local panel=CS.FairyGUI.GComponent()
+local banners=child(child(child(panel,"Main"),"CardShowRegion"),"BannerList")
+local tab=child(banners,"selector")
+local loader=child(tab,"BannerLoader")
+banners.numChildren=2
+child(banners,"regular")
+function banners:GetChildAt(i)return self.children[i+1] end
+local pool=0
+local catalog=require("StandaloneGachaCatalog")
+catalog.install()
+local lottery={InitBannerList=function()end,SortGacha=function()return {{actId=catalog.activity},{}} end}
+package.loaded.LotteryWindow=lottery
+GetLottery_LotteryWindowUis=function() return {} end
+local scrolled=0
+banners.scrollPane=true
+function banners:ScrollToView(i)assert(i==0);scrolled=scrolled+1 end
+LotteryData={curPage=0,GetGachaPoolByActId=function(id)assert(id==catalog.activity);return {poolId=pool} end}
+HEAD_ICON_TYPE_ENUM={SQUARE=1}
+CS.FairyGUI.FillType={Scale=1}
+local face
+UIUtil={GetResUrl=function(resource) return resource end,SetHeadByFaceId=function(id,portrait,kind)
+  assert(kind==1 and portrait.width==portrait.height)
+  face=id
+end}
 local v=require("StandaloneSaveView")
 v.books={{"章节","[]"}}
 v.bindHome(function()end,function(t)assert(not t:find("error"),t) end,slots)
+GetLottery_LotteryWindowUis(panel)
+lottery.InitBannerList()
+assert(tab:GetChild("cn-choice") and #tab.children==2)
+for i=0,54 do
+  pool=catalog.first+i
+  lottery.InitBannerList()
+  local expected=TableData.GetConfig(pool,"BaseGacha")
+  assert(loader.url==expected.banner and #tab.children==2 and not tab:GetChild("cn-choice").touchable)
+  if i>=46 then
+    assert(face==TableData.GetConfig(expected.main_card_ids[1],"BaseCard").fashion_id+1)
+  end
+end
+assert(scrolled==55 and not banners:GetChildAt(1):GetChild("cn-choice"))
 ui.attach()
 window.UpdateTipsList()
 window.UpdateTipsList()
-assert(#curSettingList==6 and list.height>400)
+assert(#curSettingList==7 and list.height>400)
+local picked=false
+v.openFestival=function()picked=true end
+assert(curSettingList[7].btnTxt=="切换活动")
+curSettingList[7].clickFunc()
+assert(picked)
 for i=4,6 do
   local button={onClick={Set=function(self,f) self.handler=f end}}
   window.UpdateSetTips(button,curSettingList[i])

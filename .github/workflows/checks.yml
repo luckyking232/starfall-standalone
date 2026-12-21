@@ -61,6 +61,7 @@ jobs:
           tests/test_dispatch_config.py
           tests/test_shop_config.py
           tests/test_challenge_config.py
+          tests/test_drop_table.py
           tests/test_expedition_config.py
           tests/test_manor_config.py
           tests/test_rogue_config.py

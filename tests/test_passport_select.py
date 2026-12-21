@@ -10,7 +10,7 @@ from tools.toolchain import lua_command
 REQUIRED = (
     "BaseBattlePass", "BaseBattlePassLevel", "BaseBattlePassReward", "BaseBattlePassport",
     "BaseTask", "BaseFeature", "BaseItem", "BasePayProduct", "BaseFashion", "BaseCard",
-    "TableData", "Protoc", "Proto",
+    "TableData", "Protoc", "Proto", "BaseActivity", "BaseActivityStageConfig",
 )
 
 

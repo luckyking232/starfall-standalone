@@ -245,4 +245,42 @@ for round, offset in ipairs({0, 14}) do
   end
 end
 
+-- 10. An active festival can coexist with a selected regular phase. Switching
+-- the regular pass must not drop the festival or reset either reward mask.
+local events = require("StandaloneFestivals")
+shared.festivals = events
+change(function(p)
+  p.actor.createStamp = now - day
+  p.festivalId = 70060502
+  p.passport, p.passportArchive = nil, nil
+  Passport.recordEvent(p, shared, now, nil, 70441002)
+  return {}
+end)
+local eventId = events.current(snapshot.profile).config.pass_port_id
+local eventKey = tostring(eventId)
+local eventOnly = clone(snapshot.profile)
+assert(eventOnly.passport == nil and Passport.valid(eventOnly, json))
+eventOnly.eventPassports[eventKey].level = 11
+assert(not Passport.valid(eventOnly, json), "event data must be checked even without a regular pass")
+change(function(p)
+  p.eventPassports[eventKey].level = 1
+  return {}
+end)
+local eventClaim = {phaseId=eventId, rewardAll=true}
+local earned = send("BattlePassGetRewardReq", eventClaim)
+assert(earned.info.passPortId == eventId and #earned.goods > 0)
+pick(first)
+send("BattlePassGetRewardReq", {phaseId=first, rewardAll=true})
+pick(second)
+restart()
+local both = send("GetBattlePassInfoReq").info
+assert(#both == 2 and both[1].passPortId == second and both[2].passPortId == eventId)
+assert(both[2].lv == 1 and both[2].rewards[1].rewardLvs[1] == 1 and both[2].rewards[2].rewardLvs[1] == 1)
+send("BattlePassGetRewardReq", eventClaim, "PASSPORT_EMPTY")
+send("PassportSelectPhase", {phaseId=eventId}, "INVALID_PASSPORT_PHASE")
+pick(first)
+restart()
+send("BattlePassGetRewardReq", {phaseId=first, rewardAll=true}, "PASSPORT_EMPTY")
+send("BattlePassGetRewardReq", eventClaim, "PASSPORT_EMPTY")
+
 print("PASSPORT_SELECT_OK")

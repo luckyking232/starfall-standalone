@@ -85,6 +85,7 @@ local function status(row)
 end
 
 local dialogs = {
+  preset = {"创建满配测试档", "独立新建一份测试进度，不会覆盖已有存档。", "创建"},
   create = {"新建存档", "请输入存档名，留空使用默认名称", "新建"},
   rename = {"重命名存档", "仅修改存档名称，最多 12 个字符", "保存"},
   delete = {"删除存档", "移入回收站后，仍可恢复这份存档。", "移入回收站"},
@@ -111,6 +112,8 @@ local function dialog(panel, state, send)
     block(card, 36, 138, 508, 62, surface)
     block(card, 36, 198, 508, 2, gold)
     input = text(card, op == "rename" and row.name or "", 50, 141, 478, 55, 24, ivory, "Left", true)
+  elseif op == "preset" then
+    text(card, "全流程  /  全员满级满技能  /  不穿徽章", 36, 133, 508, 64, 22, gold)
   elseif op ~= "quit" and op ~= "logout" then
     text(card, ("%02d    %s"):format(row.id, row.name), 36, 133, 508, 64, 25, gold)
   end
@@ -198,7 +201,10 @@ function View.render(state, send)
   diamond(panel, 55, 39, 17, gold)
   diamond(panel, 55, 44, 10, ink)
   text(panel, state.bin and "回收站" or state.active and "存档管理" or "选择存档", 86, 18, 186, 66, 31, ivory)
-  text(panel, ("本机  /  %d 份"):format(#state.items), 280, 24, 216, 57, 18, muted)
+  text(panel, ("本机  /  %d 份"):format(#state.items), 275, 24, 126, 57, 18, muted)
+  if state.preset and not state.bin and not state.failure then
+    button(panel, "preset", "满配测试", 405, 26, 152, 48, send)
+  end
   button(panel, "bin", state.bin and "存档列表" or ("回收站  " .. state.binCount), 570, 26, 154, 48, send)
   if state.failure then
     button(panel, "retry", "重试", 737, 26, 148, 48, send)
@@ -584,7 +590,7 @@ local function workshop(slots,trace,forge)
       s.catalog=result
       s.pick=nil
       render()
-      toast(id==0 and "已恢复自动轮换" or "已切换首领")
+      toast(id==0 and "已恢复自动轮换" or k=="fault" and "已切换灾兆断层" or "已切换首领")
     end
     local function openMode()
       if opt.locked then toast(opt.locked) return end
@@ -592,7 +598,14 @@ local function workshop(slots,trace,forge)
         return session:isCurrent() and slots.session==session
       end
       View.close()
-      if k=="world" then
+      if k=="fault" then
+        ld("TimeLimitedTower",function()
+          if not ready() then return end
+          TimeLimitedTowerService.GetTimeLimitedTowerInfoReq(function()
+            if ready() then OpenWindow(WinResConfig.TimeLimitedTowerWindow.name) end
+          end)
+        end)
+      elseif k=="world" then
         ld("WorldBoss")
         if EnterClampUtil.WhetherToEnter(FEATURE_ENUM.WORLD_BOSS,true) then
           WorldBossService.GetWorldBossAllInfoReq(function()
@@ -611,33 +624,48 @@ local function workshop(slots,trace,forge)
         if EnterClampUtil.WhetherToEnter(FEATURE_ENUM.HOME_GUILD_WAR,true) then GuildWarMgr.OpenGuildWarWindow() end
       end
     end
-    for i,tab in ipairs({{"world","噩梦投影"},{"raid","幻象禁地"},{"war","强敌来袭"}}) do
-      btn(p,tab[2],30+(i-1)*370,82,360,52,function()
+    local tabs={{"world","噩梦投影"},{"raid","幻象禁地"},{"war","强敌来袭"}}
+    if s.catalog.fault then tabs[4]={"fault","灾兆断层"} end
+    local width=1110//#tabs
+    for i,tab in ipairs(tabs) do
+      btn(p,tab[2],30+(i-1)*width,82,width-10,52,function()
         s.mode,s.pick=tab[1],nil
         render()
       end,k==tab[1] and "on" or nil,23)
     end
-    label(p,k=="war" and "选择首领阵容" or "选择首领",33,149,300,38,21,amber)
-    label(p,(k=="war" and "%d 组可选" or "%d 位可选"):format(#opt.rows),519,149,171,38,18,dim,"Right")
-    local stride=k=="raid" and 79 or 106
-    for i,row in ipairs(opt.rows) do
-      local h=stride-10
-      local pane=tile(p,30,194+(i-1)*stride,666,h,function() s.pick=row.id;render() end,
-        s.pick==row.id and "on" or nil)
-      local c=s.pick==row.id and amber or dim
-      label(pane,("%02d"):format(i),7,0,70,h,24,c,"Center")
-      block(pane,74,14,1,h-28,edge)
-      label(pane,row.name,96,h/2-32,412,35,23,white)
-      label(pane,row.note,96,h/2+3,549,29,17,dim)
-      if row.id==opt.current then
-        label(pane,"生效中",532,h/2-31,111,33,18,acid,"Right")
-      elseif row.id==s.pick then
-        label(pane,"已选",536,h/2-31,107,33,18,amber,"Right")
+    if k=="fault" then
+      label(p,"选择期数",33,149,300,38,21,amber)
+      label(p,"本周已通关层数",475,149,215,38,18,dim,"Right")
+      for i,row in ipairs(opt.rows) do
+        local pane=tile(p,30+((i-1)%5)*135,194+((i-1)//5)*79,126,70,
+          function() s.pick=row.id;render() end,s.pick==row.id and "on" or nil)
+        local active=row.id==opt.current
+        label(pane,(active and "◆ " or "")..row.name,1,4,124,33,19,active and acid or white,"Center")
+        label(pane,("%d / 10"):format(row.passed),1,36,124,28,17,dim,"Center")
       end
-    end
-    if k~="raid" then
-      label(p,k=="war" and "选择阵容后，可在会战地图中挑选目标。" or "最高伤害与出战阵容按首领分别记录。",
-        32,531,656,44,19,dim)
+    else
+      label(p,k=="war" and "选择首领阵容" or "选择首领",33,149,300,38,21,amber)
+      label(p,(k=="war" and "%d 组可选" or "%d 位可选"):format(#opt.rows),519,149,171,38,18,dim,"Right")
+      local stride=k=="raid" and 79 or 106
+      for i,row in ipairs(opt.rows) do
+        local h=stride-10
+        local pane=tile(p,30,194+(i-1)*stride,666,h,function() s.pick=row.id;render() end,
+          s.pick==row.id and "on" or nil)
+        local c=s.pick==row.id and amber or dim
+        label(pane,("%02d"):format(i),7,0,70,h,24,c,"Center")
+        block(pane,74,14,1,h-28,edge)
+        label(pane,row.name,96,h/2-32,412,35,23,white)
+        label(pane,row.note,96,h/2+3,549,29,17,dim)
+        if row.id==opt.current then
+          label(pane,"生效中",532,h/2-31,111,33,18,acid,"Right")
+        elseif row.id==s.pick then
+          label(pane,"已选",536,h/2-31,107,33,18,amber,"Right")
+        end
+      end
+      if k~="raid" then
+        label(p,k=="war" and "选择阵容后，可在会战地图中挑选目标。" or "最高伤害与出战阵容按首领分别记录。",
+          32,531,656,44,19,dim)
+      end
     end
     block(p,720,157,410,432,0x1D1F22)
     diamond(p,748,187,8,amber)
@@ -655,7 +683,7 @@ local function workshop(slots,trace,forge)
     end or nil)
     btn(p,pending and "应用切换" or "前往挑战",744,520,362,52,
         pending and function()apply(s.pick)end or openMode,(pending or not opt.locked) and "go" or nil,22)
-    label(p,"首领选择仅对本存档生效。切换不会补充次数或重置奖励。",32,593,1096,32,17,dim)
+    label(p,"轮换选择仅对本存档生效。切换不会补充次数或重置奖励。",32,593,1096,32,17,dim)
   end
 
 
@@ -702,24 +730,28 @@ local function attachWorkshop(slots,trace)
         item.localEntry=true
         item.name,item.btnTxt,item.tips=name,action,tips
         item.clickFunc=function()
-          local ok,err=xpcall(function()workshop(slots,trace,forge)end,debug.traceback)
+          local ok,err=xpcall(function()
+            if forge=="festival" then return View.openFestival() end
+            workshop(slots,trace,forge)
+          end,debug.traceback)
           if not ok then View.close();trace("workshop-open "..tostring(err));FloatTipsUtil.ShowWarnTips("打开失败，请重试") end
         end
         rows[#rows+1]=item
       end
       add(rows[1],"GM 物品发放","GM 入口","搜索物品并指定数量，发送至本档邮箱。",false)
       add(rows[3],"徽章制作","制作徽章","选择套装、位置与属性，分配强化点数后通过邮件领取。",true)
-      add(rows[2],"首领轮换","切换首领","切换噩梦投影、幻象禁地和强敌来袭的首领。","rotation")
+      add(rows[2],"首领轮换","切换首领","切换噩梦投影、幻象禁地、强敌来袭和灾兆断层。","rotation")
+      add(rows[1],"活动切换","切换活动","选择主页展示的活动，各活动的进度独立保留。","festival")
     end
     -- Leave the original settings rows intact. Keep their descriptions
-    -- clear of the bottom fade on the six-row account page only.
+    -- clear of the bottom fade on the seven-row account page only.
     if uis then
       local ok,err=pcall(function()
         local list=uis.Main.GameSet.SetUI.SetTipsList
         normalGap=normalGap or list.lineGap
         normalY,normalHeight=normalY or list.y,normalHeight or list.height
         local account=type(rows)=="table" and rows[6] and rows[6].localEntry
-        list.lineGap=account and normalGap-19 or normalGap
+        list.lineGap=account and normalGap-25 or normalGap
         list.y=normalY-(account and 35 or 0)
         list.height=normalHeight+(account and 68 or 0)
       end)
@@ -830,14 +862,53 @@ local function bindBanner(trace)
     if not root then return end
     local region=root:GetChild("Main"):GetChild("CardShowRegion")
     local list=region:GetChild("BannerList")
-    local item=list:GetChildAt(list.numChildren-1)
-    if not item or item:GetChild("cn-choice") then return end
+    if list.numChildren==0 then return end
+    -- D415 recycles the buttons. Clear stale labels even when the order changes.
+    for i=0,list.numChildren-1 do
+      local old=list:GetChildAt(i):GetChild("cn-choice")
+      if old then old:Dispose() end
+    end
+    local activity=70060295
+    local index
+    for i,row in ipairs(window.SortGacha()) do
+      if row.actId==activity then index=i-1;break end
+    end
+    if not index or index>=list.numChildren then return end
+    local item=list:GetChildAt(index)
+    local choice=LotteryData.GetGachaPoolByActId(activity)
+    local pool=choice and (choice.poolId or 0)>0 and TableData.GetConfig(choice.poolId,"BaseGacha")
     local w,h=item.width,item.height
     local tab=container(item,"cn-choice",0,0,w,h)
     tab.touchable=false
-    block(tab,2,2,w-4,h-4,ink,.89)
-    block(tab,2,2,3,h-4,gold)
-    text(tab,"五星自选",0,0,w,h,22,gold,"Center")
+    if not pool then
+      block(tab,2,2,w-4,h-4,ink)
+      block(tab,2,2,3,h-4,gold)
+      text(tab,"五星自选",0,0,w,h,22,gold,"Center")
+      return
+    end
+    -- A refresh can leave the last 25 pixels of the portrait outside the list.
+    if LotteryData.curPage==index and list.scrollPane then
+      list:ScrollToView(index,false)
+    end
+    local loader=item:GetChild("BannerLoader")
+    loader.url=UIUtil.GetResUrl(pool.banner)
+    if pool.banner==TableData.GetConfig(24000002,"BaseGacha").banner then
+      local card=TableData.GetConfig(pool.main_card_ids[1],"BaseCard")
+      local portrait=CS.FairyGUI.UIObjectFactory.NewObject(CS.FairyGUI.ObjectType.Loader)
+      block(tab,2,2,w-4,h-4,ink)
+      block(tab,2,2,3,h-4,gold)
+      -- The rectangular head is designed for the wide UP strip. A square
+      -- portrait fits this shorter tile without cropping or covering the face.
+      local side=h-8
+      portrait.fill=CS.FairyGUI.FillType.Scale
+      portrait.align=CS.FairyGUI.AlignType.Center
+      portrait.verticalAlign=CS.FairyGUI.VertAlignType.Middle
+      place(tab,portrait,w-side-5,4,side,side)
+      UIUtil.SetHeadByFaceId(card.fashion_id+1,portrait,HEAD_ICON_TYPE_ENUM.SQUARE)
+      text(tab,card.name(),6,22,w-side-14,h-26,21,ivory,"Center")
+    end
+    block(tab,2,2,46,23,ink,.8)
+    text(tab,"自选",2,2,46,23,15,gold,"Center")
   end
   window.InitBannerList=function(...)
     init(...)
@@ -904,6 +975,51 @@ local function festivalPicker(slots,selected,update,page)
   text(panel,"切换后保留各活动进度",450,516,498,50,19,muted,"Right")
 end
 
+local function festivalWindow(event,kind)
+  return WinResConfig["Activity"..(event.show==1 and "" or event.show)..kind.."Window"]
+end
+
+local function openFestivalPass(event)
+  ld("Passport",function()
+    PassportService.GetBattlePassInfoReq(function()
+      if ActivityDungeonData.GetShowId()~=event.show then return end
+      local pass=PassportData.GetActivityPassport()
+      if not pass or pass.passPortId~=event.config.pass_port_id then
+        FloatTipsUtil.ShowWarnTips("当前活动凭证尚未解锁")
+        return
+      end
+      ActivityDungeonMgr.activityIndex=0
+      OpenWindow(festivalWindow(event,"Passport").name)
+    end)
+  end)
+end
+
+-- The first four D415 controllers hide the native PassBtn when setting
+-- up the active event. Story review skips InitBtnTxt and stays unchanged.
+local function bindEarlyPass(event)
+  local entry=festivalWindow(event,"Dungeon")
+  local window=require(entry.name)
+  local init=window.InitBtnTxt
+  if window.localPassInit==init then return end
+  local getter="Get"..entry.package.."_ActivityDungeonWindowUis"
+  local create=_G[getter]
+  local refs=setmetatable({},{__mode="v"})
+  _G[getter]=function(...)
+    local controls=create(...)
+    refs.controls=controls
+    return controls
+  end
+  window.InitBtnTxt=function(...)
+    init(...)
+    local pass=refs.controls and refs.controls.Main.PassBtn
+    if not pass then return end
+    pass.visible=true
+    UIUtil.SetText(pass,TableData.GetConfig(event.config.pass_port_id,"BaseBattlePassport").name())
+    pass.onClick:Set(function() openFestivalPass(event) end)
+  end
+  window.localPassInit=window.InitBtnTxt
+end
+
 -- Seven events normally open a separate network-driven manor. Their
 -- D415 sign-in, challenge, task and exchange windows can run independently.
 local function mapMenu(event)
@@ -935,8 +1051,12 @@ local function mapMenu(event)
   local info=ActivityDungeonData.GetActivityInfo()
   text(panel,event.name(),395,94,411,54,32,ivory)
   text(panel,"已通关  "..#info.finishStages.."  关",395,148,398,38,20,gold)
+  button(panel,"route-Passport","活动凭证",395,191,227,45,function()
+    View.close()
+    openFestivalPass(event)
+  end)
   local function enter(kind)
-    local win=WinResConfig["Activity"..event.show..kind.."Window"]
+    local win=festivalWindow(event,kind)
     if not win then FloatTipsUtil.ShowWarnTips("此活动没有对应的窗口");return end
     View.close()
     OpenWindow(win.name)
@@ -961,6 +1081,10 @@ local function bindEventRoutes(events)
   local original=ActivityDungeonMgr.OpenWindow
   View.openEvent=function(show,...)
     for _,event in ipairs(events.catalog()) do
+      if event.show==show and show<=4 then
+        bindEarlyPass(event)
+        break
+      end
       if event.show==show and event.map and ActivityDungeonData.GetActivityStageByShowId(show) then
         ActivityDungeonData.SaveShowId(show)
         local ok,why=pcall(mapMenu,event)
@@ -1021,20 +1145,18 @@ local function homeEvents(bottom,slots,trace)
   origin:AddChild(banner)
   banner:SetXY(115,2)
   ChangeUIController(banner,"lock",0)
-  local switch=container(origin,"change-event",130+banner.width,30,132,53)
-  block(switch,0,0,132,53,0xAE9366,.9)
-  block(switch,1,1,130,51,0x18151B,.94)
-  diamond(switch,17,21,8,gold)
-  text(switch,"切换活动",23,0,105,53,21,ivory,"Center")
-  switch.onClick:Set(function()
-    local ok,err=pcall(festivalPicker,slots,selected,function(nextEvent)
+  banner.name="local-festival"
+  View.openFestival=function()
+    festivalPicker(slots,events.current(slots.session:read().profile),function(nextEvent)
       selected=nextEvent
       home.ShowActivityDungeon()
       ActivityDungeonData.ClearData()
       ActivityDungeonService.GetActivityAllReq()
+      if PassportService and PassportService.GetBattlePassInfoReq then
+        PassportService.GetBattlePassInfoReq()
+      end
     end)
-    if not ok then View.close();trace("event-picker "..tostring(err)) end
-  end)
+  end
   local function show()
     ChangeController(bottom.ScheduleCtr,1)
     UIUtil.SetText(bottom.ScheduleBtn,T(1731),"NameTxt")
@@ -1084,6 +1206,7 @@ local function bindAccount(open, trace, slots)
       FloatTipsUtil.ShowWarnTips("剧情原文打开失败，请重试")
     end
   end
+  local tipY
   View.drawSetting = function(item, definition, ...)
     local icon = definition.iconName
     if not definition.localEntry and (icon == "Account_2" or (icon == "Account_3" and View.books)) then
@@ -1098,7 +1221,17 @@ local function bindAccount(open, trace, slots)
       end
       definition = row
     end
-    return draw(item, definition, ...)
+    local result = draw(item, definition, ...)
+    -- Row objects are reused on other tabs. Restore their normal text baseline.
+    if item and item.GetChild then
+      local tips = item:GetChild("TipsTxt")
+      if tips then
+        tipY = tipY or tips.y
+        local account = definition.localEntry or (icon and icon:match("^Account_"))
+        tips.y = tipY - (account and 6 or 0)
+      end
+    end
+    return result
   end
   window.UpdateSetTips = View.drawSetting
 end
@@ -1117,7 +1250,7 @@ function View.bindHome(open, trace, slots)
     local ok, message = pcall(bindAccount, open, trace, slots)
     if not ok then trace("account-settings-error " .. tostring(message)) end
     local bottom = controls.Main and controls.Main.BottomLeft
-    if bottom and not bottom.root:GetChild("change-event") then
+    if bottom and not bottom.root:GetChild("local-festival") then
       ok, message = pcall(homeEvents, bottom, slots, trace)
       if not ok then trace("home-events-error " .. tostring(message)) end
     end
