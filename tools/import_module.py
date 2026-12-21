@@ -70,6 +70,16 @@ def _client(src: str) -> str:
             "   return MainActivity.readSnapshot(socket,reply.body);\n  }\n }\n}\n")
 
 
+def build_documents() -> bytes:
+    """Local file picker with no login or network dependency."""
+    sdk = build_host.require_android_sdk()
+    android = sdk / "platforms/android-35/android.jar"
+    with tempfile.TemporaryDirectory(prefix="starfall-files-") as stage:
+        tmp = Path(stage)
+        classes = build_host.javac(android, tmp / "classes", ROOT / "tools/android-documents")
+        return build_host.dex(sdk / "build-tools/35.0.0", android, tmp / "dex", classes).read_bytes()
+
+
 def build(config: Path | None = None) -> dict[str, bytes]:
     sdk = build_host.require_android_sdk()
     android = sdk / "platforms/android-35/android.jar"

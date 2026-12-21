@@ -1,5 +1,9 @@
 # 星落单 APK 施工状态
 
+## 2026-12-21 · 本地存档文件
+
+- [#140](https://github.com/luckyking232/starfall-standalone/issues/140) 在选档和游戏内存档管理增加[文件导入和导出](docs/save-manager.md#文件备份与恢复)。使用 Android 系统文件选择器，纯离线包同样可用。校验后另建存档，保留原档、实例编号及已处理操作记录。
+
 ## 2026-12-21 · 日服联动与存档兼容
 
 - [日服功能](docs/jp-merge.md)接入 Jp1、两期常开联动池和中文词表。资源仓 [#5](https://github.com/luckyking232/starfall-standalone-assets/pull/5) 已晋级，主仓固定同树提交 `6aace374`。快照标识沿用 D415，目录为 D416。

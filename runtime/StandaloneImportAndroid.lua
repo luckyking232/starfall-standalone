@@ -1,7 +1,9 @@
 -- Unity bridge to the one fixed importer packaged in the signed APK.
 -- No path, class name or code can be supplied by the network, a save or an intent.
-local panel
-return function(trace)
+local panels = {}
+return function(trace, documents)
+  local key = documents and "documents" or "import"
+  local panel = panels[key]
   local engine = CS.UnityEngine
   local J = engine.AndroidJNI
   local stage = "unity"
@@ -37,7 +39,7 @@ return function(trace)
     if not panel then
       stage="asset"
       local assets=get(activity,"getAssets","()Landroid/content/res/AssetManager;")
-      input=get(assets,"open","(Ljava/lang/String;)Ljava/io/InputStream;",J.NewStringUTF("standalone/import.dex"))
+      input=get(assets,"open","(Ljava/lang/String;)Ljava/io/InputStream;",J.NewStringUTF("standalone/"..key..".dex"))
       close=method(input,"close","()V")
       local size=J.CallIntMethod(input,method(input,"available","()I"),args())
       assert(size>0 and size<2097152)
@@ -58,8 +60,9 @@ return function(trace)
       local create=required(J.GetMethodID(loader,"<init>","(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V"))
       local app=required(J.NewObject(loader,create,args(buffer,parent)))
       local view=get(app,"loadClass","(Ljava/lang/String;)Ljava/lang/Class;",
-        J.NewStringUTF("cn.starfall.gacha.local.ImportPanel"))
+        J.NewStringUTF(documents and "dev.fallstar.storage.SaveDocuments" or "cn.starfall.gacha.local.ImportPanel"))
       panel=required(J.NewGlobalRef(view))
+      panels[key]=panel
     end
     stage="open"
     local open=required(J.GetStaticMethodID(panel,"open","(Landroid/app/Activity;)V"))

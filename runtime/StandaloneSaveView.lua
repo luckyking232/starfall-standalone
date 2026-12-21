@@ -85,6 +85,8 @@ local function status(row)
 end
 
 local dialogs = {
+  ["file-wait"] = {"存档文件", "请在系统文件选择器中选择文件或保存位置。"},
+  ["file-load"] = {"确认导入文件", "将创建一份独立存档，保留所有现有存档。", "新建并导入"},
   preset = {"创建满配测试档", "独立新建一份测试进度，不会覆盖已有存档。", "创建"},
   waiting = {"等待授权", "请在授权页完成登录，返回后可核对进度。"},
   import = {"确认导入", "将另存为新档，已有进度保持不变。", "新建并导入"},
@@ -114,6 +116,14 @@ local function dialog(panel, state, send)
     block(card, 36, 138, 508, 62, surface)
     block(card, 36, 198, 508, 2, gold)
     input = text(card, op == "rename" and row.name or "", 50, 141, 478, 55, 24, ivory, "Left", true)
+  elseif op == "file-wait" then
+    text(card,"请只使用自己的存档文件。",36,133,508,64,20,gold)
+    button(card,"cancel","取消",170,230,240,56,send)
+    return
+  elseif op == "file-load" then
+    local p=state.preview.profile
+    text(card,("%s    Lv.%d"):format(state.preview.slotName,p.actor.level),36,120,508,38,22,gold)
+    text(card,("成员 %d   物品 %d   徽章 %d"):format(#p.cards,#p.items,#p.badges),36,166,508,38,18,ivory)
   elseif op == "import" then
     local p=state.preview
     text(card, ("%s    Lv.%d"):format(p.actor.name,p.actor.level),36,120,508,38,22,gold)
@@ -186,9 +196,11 @@ local function detail(panel, state, send)
     if not row.purging then button(panel, "restore", "恢复存档", 572, 421, 171, 49, send) end
     button(panel, "purge", "永久删除", 765, 421, 180, 49, send, "danger")
   elseif not state.bin then
-    if not row.error and not row.recovered then button(panel, "rename", "重命名", 572, 421, 171, 49, send) end
+    local portable = state.files and not row.error and not row.recovered
+    if not row.error and not row.recovered then button(panel,"rename","重命名",572,421,portable and 114 or 171,49,send) end
+    if portable then button(panel,"file-export","导出文件",698,421,126,49,send) end
     if row.id ~= state.active and (not row.error or row.error == "STORAGE_INVALID_PROFILE") then
-      button(panel, "delete", "删除", 765, 421, 180, 49, send, "danger")
+      button(panel,"delete","删除",portable and 836 or 765,421,portable and 109 or 180,49,send,"danger")
     end
     local title = state.active and (row.id == state.active and "继续游戏" or "切换存档") or "进入游戏"
     button(panel, "play", row.error and "查看原因" or title, 685, 498, 260, 58, send, "primary")
@@ -221,17 +233,20 @@ function View.render(state, send)
   diamond(panel, 55, 44, 10, ink)
   text(panel, state.bin and "回收站" or state.active and "存档管理" or "选择存档", 86, 18, 186, 66, 31, ivory)
   text(panel, ("本机  /  %d 份"):format(#state.items), 275, 24, 126, 57, 18, muted)
-  if state.preset and not state.bin and not state.failure then
-    button(panel, "preset", "满配测试", 405, state.canImport and 503 or 26, 152, 48, send)
+  if state.preset and not state.bin and not state.failure and not state.error and not state.fileSaved then
+    button(panel, "preset", "满配测试", 405, (state.canImport or state.files) and 503 or 26, 152, 48, send)
+  end
+  if state.files and not state.bin and not state.failure then
+    button(panel,"file-import","文件导入",405,26,110,48,send)
   end
   if state.canImport and not state.bin and not state.failure then
-    button(panel, "import", "导入存档", 405, 26, 152, 48, send)
+    button(panel,"import","在线导入",state.files and 526 or 405,26,110,48,send)
   end
-  button(panel, "bin", state.bin and "存档列表" or ("回收站  " .. state.binCount), 570, 26, 154, 48, send)
+  button(panel,"bin",state.bin and "存档列表" or ("回收站 "..state.binCount),647,26,112,48,send)
   if state.failure then
-    button(panel, "retry", "重试", 737, 26, 148, 48, send)
+    button(panel, "retry", "重试", 770, 26, 115, 48, send)
   elseif not state.bin then
-    button(panel, "create", "＋ 新建存档", 737, 26, 148, 48, send)
+    button(panel, "create", "新建存档", 770, 26, 115, 48, send)
   end
   button(panel, "close", "×", 898, 26, 48, 48, send)
   if state.row then
@@ -253,6 +268,8 @@ function View.render(state, send)
   if state.active then button(panel, "logout", "退出存档", 193, 503, 147, 48, send) end
   if state.error then
     text(panel, state.error, 350, 504, 329, 46, 17, danger, "Center").name = "slot-error"
+  elseif state.fileSaved then
+    text(panel,"存档文件已导出",350,504,329,46,18,gold,"Center").name="file-saved"
   end
   if state.dialog then dialog(panel, state, send) end
 end

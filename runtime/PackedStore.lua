@@ -290,6 +290,37 @@ function PackedStore.new(root, json, seed, makeDirectory, validateProfile, migra
     return row
   end, true)
 
+  -- Only a healthy, committed snapshot is portable. The chooser revision
+  -- guards against exporting a different save after a concurrent change.
+  store.exportFile = serialized(function(expected)
+    local current, reason, bytes = readCurrent()
+    if not current then return nil, reason end
+    if current.recovered then return nil, "RECOVER_FIRST" end
+    if current.revision ~= expected then return nil, "REVISION_CONFLICT" end
+    return bytes
+  end)
+
+  local function portable(bytes)
+    if type(bytes) ~= "string" or #bytes == 0 or not utf8.len(bytes) then return nil, "FILE_INVALID" end
+    if #bytes > 16*1024*1024 then return nil, "FILE_LARGE" end
+    local snapshot, reason, ledger = decodeSnapshot(json, bytes, validateProfile, migrateLegacy)
+    if not snapshot then return nil, reason or "FILE_INVALID" end
+    if snapshot.revision == math.maxinteger or ledger.lastUid == math.maxinteger
+        or ledger.lastAction == math.maxinteger then return nil, "FILE_INVALID" end
+    return snapshot, nil, ledger
+  end
+  store.previewFile = serialized(portable, true)
+  store.importFile = serialized(function(bytes, name)
+    local _, failure = readCurrent()
+    if failure ~= "PROFILE_UNINITIALIZED" then return nil, failure or "SLOT_EXISTS" end
+    local snapshot, reason, ledger = portable(bytes)
+    if not snapshot then return nil, reason end
+    -- Keep operation receipts and the UID floor so rewards cannot be replayed.
+    -- The new slot must never inherit an active session or a stale last-played date.
+    ledger.slotName, ledger.lastPlayed = name, nil
+    return commit(snapshot.revision, 0, snapshot.profile, ledger, nil, "FILE_INVALID", true)
+  end)
+
   store.create = serialized(function(name, preset)
     local _, failure = readCurrent()
     if failure ~= "PROFILE_UNINITIALIZED" then return nil, failure or "SLOT_EXISTS" end

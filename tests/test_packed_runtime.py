@@ -55,7 +55,8 @@ def fixture(tmp_path, bootstrap):
     modules = tmp_path / "modules"
     modules.mkdir()
     for name in ("StandaloneJson", "StandaloneItems", "StandaloneClock", "StandaloneSlots", "StandaloneSaveMenu",
-                 "StandaloneSaveView", "StandaloneWallet", "StandaloneEnergy", "StandaloneMembers",
+                 "StandaloneSaveView", "StandaloneImportAndroid", "StandaloneDocuments",
+                 "StandaloneWallet", "StandaloneEnergy", "StandaloneMembers",
                  "StandaloneTeams", "StandaloneGrowth", "StandaloneBadges", "StandaloneStory", "StandaloneGuild",
                  "StandaloneGuildBattle", "StandaloneMainline", "StandaloneDungeons", "StandaloneTutorial", "StandaloneTowers", "StandaloneCarnival", "StandaloneEncounters", "StandaloneSocial", "StandaloneOptions", "StandaloneSeals", "StandaloneSealSynthesis",
                  "StandaloneMail", "StandaloneNotices", "StandaloneRewards", "StandaloneShop",

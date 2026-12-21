@@ -403,6 +403,12 @@ def prepare(source_path: Path, stage_root: Path, output_dir: Path, runtime: byte
                                                                  if re.fullmatch(r"classes[0-9]*\.dex", name)} != build.ORIGINAL_DEX:
                 raise ValueError("source APK does not have the six fixed DEX files and 38 native libraries")
             stock.update(build.ORIGINAL_DEX | {build.SDK_CONFIG} | {ASSETS + key + ".bundle" for key in videos})
+            if b"slots.documents = Documents.new(" in runtime:
+                from tools.import_module import build_documents
+                key = "assets/standalone/documents.dex"
+                if key in source.namelist() or key in additions:
+                    raise ValueError("document picker conflicts with original APK")
+                additions[key] = build_documents()
             if import_files:
                 from tools.import_module import MODULE_FILES
                 if set(import_files) - {"assets/bilibili-client.json"} != MODULE_FILES:

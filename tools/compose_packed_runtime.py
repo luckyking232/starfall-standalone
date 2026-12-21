@@ -167,10 +167,13 @@ local ok, failure = xpcall(function()
   local slots = Slots.new(factory)
   local clock = Clock.new()
 '''
+    sources["StandaloneImportAndroid"] = (runtime / "StandaloneImportAndroid.lua").read_text(encoding="utf-8")
+    sources["StandaloneDocuments"] = (runtime / "StandaloneDocuments.lua").read_text(encoding="utf-8")
+    source += "  local ImportAndroid = " + module("StandaloneImportAndroid") + "\n"
+    source += "  local Documents = " + module("StandaloneDocuments") + "\n"
+    source += "  slots.documents = Documents.new(standalone, function() ImportAndroid(trace, true) end)\n"
     if include_account_import:
-        sources["StandaloneImportAndroid"] = (runtime / "StandaloneImportAndroid.lua").read_text(encoding="utf-8")
         sources["StandaloneImport"] = (runtime / "StandaloneImport.lua").read_text(encoding="utf-8")
-        source += "  local ImportAndroid = " + module("StandaloneImportAndroid") + "\n"
         source += "  local Import = " + module("StandaloneImport") + "\n"
         source += "  slots.importer = Import.new(standalone, json, seed, validate, function() ImportAndroid(trace) end)\n"
     if include_test_slot:

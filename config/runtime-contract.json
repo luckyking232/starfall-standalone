@@ -8,6 +8,13 @@
   "unityActivityClass": "com.unity3d.player.UnityPlayerActivity",
   "originalCode": "All original six root DEX and all 38 native library compressed payloads remain byte-identical to the pinned official APK.",
   "removedPermissions": ["android.permission.INTERNET", "android.permission.READ_PHONE_STATE"],
+  "localSaveFiles": {
+    "asset": "assets/standalone/documents.dex",
+    "format": "PackedStore JSON",
+    "maximumBytes": 16777216,
+    "importPolicy": "Validate, preview, then create an independent new slot.",
+    "additionalPermissions": []
+  },
   "accountImportBuild": {
     "flag": "--with-account-import",
     "removedPermissions": ["android.permission.READ_PHONE_STATE"],

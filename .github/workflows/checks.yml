@@ -67,6 +67,7 @@ jobs:
           tests/test_rogue_config.py
           tests/test_seal_config.py
           tests/test_packed_runtime.py tests/test_packed_store.py
+          tests/test_save_files.py
           tests/test_cultivation_config.py
           tests/test_localization.py tests/test_jp_merge.py
           tests/test_gacha_config.py tests/test_gacha.py::test_gacha_rules_from_snapshots

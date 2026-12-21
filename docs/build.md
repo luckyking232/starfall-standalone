@@ -99,6 +99,8 @@ python -m pytest -q -rs --tb=short
 
 ## 4. 本地构建和签名
 
+两种正式构建均需 JDK 17、Android SDK Platform 35 和 Build Tools 35.0.0。打包时从 `tools/android-documents/SaveDocuments.java` 编译本地文件选择器，放在 `assets/standalone/documents.dex`。此部分不依赖 XL 的登录客户端，也不申请联网或额外存储权限。
+
 以下命令构建无联网权限的版本。同一 APK 内需要官服、TapTap 和 B 服授权导入时，请使用[存档导入构建说明](save-import.md)中的两个命令，沿用本节对齐签名步骤。
 
 ```sh

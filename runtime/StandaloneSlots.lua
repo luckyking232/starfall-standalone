@@ -57,6 +57,28 @@ function Slots.new(factory)
     return describe(id)
   end
 
+  function slots:exportFile(row)
+    if not row or not validId(row.id) or row.deleted or row.error then return nil, "INVALID_SLOT" end
+    return factory(row.id):exportFile(row.revision)
+  end
+
+  function slots:previewFile(bytes)
+    local snapshot, reason = factory(1):previewFile(bytes)
+    if not snapshot then return nil, reason end
+    snapshot.slotName = cleanName(snapshot.slotName) or "导入存档"
+    return snapshot
+  end
+
+  function slots:importFile(bytes, name)
+    local _, failure, max = self:list()
+    if failure then return nil, failure end
+    if max == math.maxinteger then return nil, "COUNTER_EXHAUSTED" end
+    local slot = max + 1
+    local result, reason = factory(slot):importFile(bytes, cleanName(name) or "导入存档")
+    if not result then return nil, reason end
+    return describe(slot)
+  end
+
   function slots:rename(row, name)
     if not validId(row.id) then return nil, "INVALID_SLOT" end
     local label = cleanName(name)
